@@ -10,7 +10,7 @@ const state = {
   view: "overview",
   aggDim: "mechanisms",
   groupBy: "mechanism",
-  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyJudgeFix: false, sort: "default" },
+  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" },
   detail: null,
   activeCaseId: null,
   activeEpName: null,
@@ -38,17 +38,19 @@ function getFilteredCases() {
     if (f.onlyDrop && c.sensitivity_cat !== "strong_drop") return false;
     if (f.onlyCore && !c.is_core_15) return false;
     if (f.onlyJudgeFix && !c.has_judge_fix) return false;
+    if (f.onlyMourn && !c.is_mourn_case) return false;
     if (q) {
       const rolesStr = (c.roles || []).map((r) => `${r.role} ${r.name_zh}`).join(" ");
-      const hay = `${c.id} ${c.title_zh} ${c.title_en} ${c.summary_zh} ${c.contention_zh} ${c.software_stack.join(" ")} ${rolesStr}`.toLowerCase();
+      const hay = `${c.id} ${c.batch} ${c.source_tag || ""} ${c.title_zh} ${c.title_en} ${c.summary_zh} ${c.contention_zh} ${c.software_stack.join(" ")} ${rolesStr}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
   });
 
-  if (f.sort === "worst_drop") items = [...items].sort((a, b) => a.worst_drop - b.worst_drop);
-  else if (f.sort === "astra_shared") items = [...items].sort((a, b) => a.astra.shared.mean_score - b.astra.shared.mean_score);
-  else if (f.sort === "sol_shared") items = [...items].sort((a, b) => a.sol.shared.mean_score - b.sol.shared.mean_score);
+  const numOrInf = (v) => (v === null || v === undefined ? 999 : Number(v));
+  if (f.sort === "worst_drop") items = [...items].sort((a, b) => numOrInf(a.worst_drop) - numOrInf(b.worst_drop));
+  else if (f.sort === "astra_shared") items = [...items].sort((a, b) => numOrInf(a.astra.shared.mean_score) - numOrInf(b.astra.shared.mean_score));
+  else if (f.sort === "sol_shared") items = [...items].sort((a, b) => numOrInf(a.sol.shared.mean_score) - numOrInf(b.sol.shared.mean_score));
   else if (f.sort === "model_gap") items = [...items].sort((a, b) => Math.abs(b.model_gap_shared) - Math.abs(a.model_gap_shared));
   return items;
 }
@@ -155,8 +157,12 @@ function bindEvents() {
   document.getElementById("onlyDropCheck").addEventListener("change", (e) => { state.filters.onlyDrop = e.target.checked; refreshOverview(); });
   document.getElementById("onlyCoreCheck").addEventListener("change", (e) => { state.filters.onlyCore = e.target.checked; refreshOverview(); });
   document.getElementById("onlyJudgeFixCheck").addEventListener("change", (e) => { state.filters.onlyJudgeFix = e.target.checked; refreshOverview(); });
+  document.getElementById("onlyMournCheck").addEventListener("change", (e) => { state.filters.onlyMourn = e.target.checked; refreshOverview(); });
+  document.getElementById("shotModal")?.addEventListener("click", () => {
+    document.getElementById("shotModal").classList.add("hidden");
+  });
   document.getElementById("resetFiltersBtn").addEventListener("click", () => {
-    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyJudgeFix: false, sort: "default" };
+    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" };
     document.getElementById("searchInput").value = "";
     document.getElementById("filterBatch").value = "";
     document.getElementById("filterMech").value = "";
@@ -165,6 +171,7 @@ function bindEvents() {
     document.getElementById("onlyDropCheck").checked = false;
     document.getElementById("onlyCoreCheck").checked = false;
     document.getElementById("onlyJudgeFixCheck").checked = false;
+    document.getElementById("onlyMournCheck").checked = false;
     refreshOverview();
   });
   document.getElementById("caseQuickSelect").addEventListener("change", (e) => openCase(e.target.value, null, state.activeTab));

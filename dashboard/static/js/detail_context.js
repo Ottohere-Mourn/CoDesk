@@ -76,6 +76,18 @@ export function renderContextTab(ctx, mountEl) {
           <pre class="code-pre light">${esc(JSON.stringify(ctx.service_state, null, 2))}</pre>
         </details>`
       : "";
+    const specBlock = ctx.spec_zh_markdown
+      ? `<details class="fold-box" style="margin-top:16px" open>
+          <summary>查看 Mourn-Case 完整中文任务规格书（SPEC.zh.md）</summary>
+          <div class="md-view" style="margin-top:8px">${renderMarkdown(ctx.spec_zh_markdown)}</div>
+        </details>`
+      : "";
+    const yamlBlock = ctx.case_design_yaml
+      ? `<details class="fold-box" style="margin-top:10px">
+          <summary>查看任务设计配置（case_design.yaml）</summary>
+          <pre class="code-pre light">${esc(ctx.case_design_yaml)}</pre>
+        </details>`
+      : "";
 
     mountEl.innerHTML = `
       <div class="ctx-toolbar">
@@ -95,6 +107,8 @@ export function renderContextTab(ctx, mountEl) {
       <div class="ctx-grid ${layout === "side" ? "side-by-side" : ""}">
         ${visibleRoles.map(renderRoleCard).join("")}
       </div>
+      ${specBlock}
+      ${yamlBlock}
       ${serviceBlock}`;
 
     mountEl.querySelectorAll("[data-layout]").forEach((btn) => {

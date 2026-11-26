@@ -34,6 +34,11 @@ function renderStepCard(step, expandAll) {
     if (step.base64_omitted && step.base64_omitted.length) {
       bodyHtml += `<div class="b64-pill">🖼️ 原始 Base64 截图已脱敏轻量化省略（${esc(step.base64_omitted.join(" · "))}），完整保留文本与无障碍树输出</div>`;
     }
+    if (step.screenshot_url) {
+      bodyHtml += `<div class="shot-wrap">
+        <img class="shot-thumb" loading="lazy" src="${esc(step.screenshot_url)}" data-shot-cap="STEP #${step.step_no} · ${esc(step.title)}" alt="桌面截屏 STEP #${step.step_no}" />
+      </div>`;
+    }
     if (step.error) {
       bodyHtml += `<div class="err-box">${esc(typeof step.error === "string" ? step.error : JSON.stringify(step.error, null, 2))}</div>`;
     }
@@ -105,6 +110,19 @@ export async function renderTrajectoryTab(caseId, activeEp, mountEl) {
     listEl.innerHTML = steps.length
       ? steps.map((s) => renderStepCard(s, expandAll)).join("")
       : `<div class="loading-banner">未找到匹配的轨迹步骤。</div>`;
+
+    listEl.querySelectorAll(".shot-thumb").forEach((img) => {
+      img.addEventListener("click", () => {
+        const modal = document.getElementById("shotModal");
+        const mImg = document.getElementById("shotModalImg");
+        const mCap = document.getElementById("shotModalCap");
+        if (modal && mImg) {
+          mImg.src = img.src;
+          if (mCap) mCap.textContent = img.dataset.shotCap || "";
+          modal.classList.remove("hidden");
+        }
+      });
+    });
   }
 
   function draw() {

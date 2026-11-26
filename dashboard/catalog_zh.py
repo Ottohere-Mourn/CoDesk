@@ -30,6 +30,12 @@ BATCH_META: dict[str, dict[str, str]] = {
         "color": "#d97706",
         "desc": "聚焦 Qt5 Assistant、Blender VSE、FreeCAD 装配、QGIS 3.22 SpatiaLite 与铁路 ETCS Qt5 工具链的 5 道二期前沿题。",
     },
+    "Mourn-Case": {
+        "label": "Mourn-Case · CONC Batch 1 (8 题)",
+        "short": "Mourn-Case",
+        "color": "#e11d48",
+        "desc": "来自 commit ed4615b 的 8 道高强度独立并发桌面基准（CONC-01..08，gpt-6-sol Shared-Only），完整收录逐步真实桌面截屏与中文规格书。",
+    },
 }
 
 MECHANISM_META: dict[str, dict[str, str]] = {

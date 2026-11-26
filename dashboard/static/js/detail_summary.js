@@ -23,10 +23,14 @@ export function renderCaseHeader(detail) {
       <div>
         <div class="badge-row">
           <span class="case-id">${esc(c.id)}</span>
-          <span class="badge badge-blue">${esc(c.batch_label)}</span>
+          <span class="badge ${c.is_mourn_case ? "badge-mourn" : "badge-blue"}">${esc(c.batch_label)}</span>
           <span class="badge badge-purple">${esc(c.mechanism_label)}</span>
           <span class="badge badge-cyan">${esc(c.domain_label)}</span>
-          <span class="badge ${c.is_core_15 ? "badge-amber" : "badge-green"}">${c.is_core_15 ? "15 题核心区分集" : "双模满平 (1.0→1.0)"}</span>
+          ${
+            c.is_mourn_case
+              ? `<span class="badge badge-mourn">Mourn-Case</span><span class="badge badge-slate">📸 ${c.mourn_run?.screenshots_total || 0} 张真实截屏</span>`
+              : `<span class="badge ${c.is_core_15 ? "badge-amber" : "badge-green"}">${c.is_core_15 ? "15 题核心区分集" : "双模满平 (1.0→1.0)"}</span>`
+          }
           ${c.has_judge_fix ? `<span class="badge badge-green">Judge 已修订</span>` : ""}
         </div>
         <h1 class="detail-title">${esc(c.title_zh)}</h1>

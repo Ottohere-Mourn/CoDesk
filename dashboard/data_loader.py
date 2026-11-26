@@ -21,6 +21,15 @@ from dashboard.catalog_zh import (
     translate_check_key,
     translate_tool_name,
 )
+from dashboard.mourn_loader import (
+    get_mourn_case_detail,
+    get_mourn_context,
+    get_mourn_overview_cases,
+    get_mourn_summary,
+    get_mourn_timeline,
+    get_mourn_trajectory,
+    is_mourn_case,
+)
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "lists" / "curated_23cases_and_trajectories_20261125.json"
@@ -408,6 +417,7 @@ def get_overview_payload() -> dict[str, Any]:
             "episode_dirs": c["episode_dirs"],
             "sensitivity_cat": sensitivity_cat,
             "sensitivity_zh": sensitivity_zh,
+            "is_mourn_case": False,
             "is_core_15": not is_saturated_all4,
             "has_judge_fix": bool(case_fixes),
             "judge_audit_fixes": case_fixes,
@@ -445,10 +455,18 @@ def get_overview_payload() -> dict[str, Any]:
         "astra_shared_pass": f"{ns_ast_sp}/{len(nonsat)} ({ns_ast_sp / n_ns * 100:.1f}%)",
     }
 
+    # 并入 Mourn-Case (CONC Batch 1: CONC-01..CONC-08)
+    mourn_cases = get_mourn_overview_cases()
+    mourn_summary = get_mourn_summary()
+    for mc in mourn_cases:
+        for sw in mc["software_stack"]:
+            software_counts[sw] = software_counts.get(sw, 0) + 1
+    all_cases = cases_out + mourn_cases
+
     # 按批次、机制、领域聚合统计
     def _agg(field: str, meta_map: dict[str, dict[str, str]]) -> list[dict[str, Any]]:
         buckets: dict[str, list[dict[str, Any]]] = {}
-        for item in cases_out:
+        for item in all_cases:
             buckets.setdefault(item[field], []).append(item)
         rows = []
         for key, meta in meta_map.items():
@@ -456,32 +474,64 @@ def get_overview_payload() -> dict[str, Any]:
             if not items:
                 continue
             n = len(items)
-            sol_b = sum(i["sol"]["baseline"]["mean_score"] for i in items) / n
-            sol_s = sum(i["sol"]["shared"]["mean_score"] for i in items) / n
-            ast_b = sum(i["astra"]["baseline"]["mean_score"] for i in items) / n
-            ast_s = sum(i["astra"]["shared"]["mean_score"] for i in items) / n
-            sol_bp = sum(1 for i in items if i["sol"]["baseline"].get("joint_pass"))
-            sol_sp = sum(1 for i in items if i["sol"]["shared"].get("joint_pass"))
-            ast_bp = sum(1 for i in items if i["astra"]["baseline"].get("joint_pass"))
-            ast_sp = sum(1 for i in items if i["astra"]["shared"].get("joint_pass"))
-            rows.append({
-                "key": key,
-                "label": meta.get("label", key),
-                "short": meta.get("short", key),
-                "color": meta.get("color", "#2563eb"),
-                "desc": meta.get("desc", ""),
-                "count": n,
-                "sol_baseline": round(sol_b, 4),
-                "sol_shared": round(sol_s, 4),
-                "sol_delta": round(sol_s - sol_b, 4),
-                "sol_baseline_pass_rate": round(sol_bp / n, 4),
-                "sol_shared_pass_rate": round(sol_sp / n, 4),
-                "astra_baseline": round(ast_b, 4),
-                "astra_shared": round(ast_s, 4),
-                "astra_delta": round(ast_s - ast_b, 4),
-                "astra_baseline_pass_rate": round(ast_bp / n, 4),
-                "astra_shared_pass_rate": round(ast_sp / n, 4),
-            })
+            dual = [i for i in items if not i.get("is_mourn_case")]
+            mourn_n = n - len(dual)
+            if dual:
+                dn = len(dual)
+                sol_b = sum(i["sol"]["baseline"]["mean_score"] for i in dual) / dn
+                sol_s = sum(i["sol"]["shared"]["mean_score"] for i in dual) / dn
+                ast_b = sum(i["astra"]["baseline"]["mean_score"] for i in dual) / dn
+                ast_s = sum(i["astra"]["shared"]["mean_score"] for i in dual) / dn
+                sol_bp = sum(1 for i in dual if i["sol"]["baseline"].get("joint_pass"))
+                sol_sp = sum(1 for i in dual if i["sol"]["shared"].get("joint_pass"))
+                ast_bp = sum(1 for i in dual if i["astra"]["baseline"].get("joint_pass"))
+                ast_sp = sum(1 for i in dual if i["astra"]["shared"].get("joint_pass"))
+                rows.append({
+                    "key": key,
+                    "label": meta.get("label", key),
+                    "short": meta.get("short", key),
+                    "color": meta.get("color", "#2563eb"),
+                    "desc": meta.get("desc", ""),
+                    "count": n,
+                    "dual_count": dn,
+                    "mourn_count": mourn_n,
+                    "is_mourn_only": False,
+                    "sol_baseline": round(sol_b, 4),
+                    "sol_shared": round(sol_s, 4),
+                    "sol_delta": round(sol_s - sol_b, 4),
+                    "sol_baseline_pass_rate": round(sol_bp / dn, 4),
+                    "sol_shared_pass_rate": round(sol_sp / dn, 4),
+                    "astra_baseline": round(ast_b, 4),
+                    "astra_shared": round(ast_s, 4),
+                    "astra_delta": round(ast_s - ast_b, 4),
+                    "astra_baseline_pass_rate": round(ast_bp / dn, 4),
+                    "astra_shared_pass_rate": round(ast_sp / dn, 4),
+                })
+            else:
+                scored = [i["mourn_run"]["mean_score"] for i in items if i["mourn_run"]["mean_score"] is not None]
+                m_mean = round(sum(scored) / max(len(scored), 1), 4) if scored else 0.0
+                rows.append({
+                    "key": key,
+                    "label": meta.get("label", key),
+                    "short": meta.get("short", key),
+                    "color": meta.get("color", "#e11d48"),
+                    "desc": meta.get("desc", ""),
+                    "count": n,
+                    "dual_count": 0,
+                    "mourn_count": n,
+                    "is_mourn_only": True,
+                    "mourn_scored_count": len(scored),
+                    "sol_baseline": None,
+                    "sol_shared": m_mean,
+                    "sol_delta": None,
+                    "sol_baseline_pass_rate": None,
+                    "sol_shared_pass_rate": 0.0,
+                    "astra_baseline": None,
+                    "astra_shared": None,
+                    "astra_delta": None,
+                    "astra_baseline_pass_rate": None,
+                    "astra_shared_pass_rate": None,
+                })
         return rows
 
     top_software = sorted(software_counts.items(), key=lambda kv: (-kv[1], kv[0]))
@@ -489,9 +539,11 @@ def get_overview_payload() -> dict[str, Any]:
     return {
         "suite": manifest["suite"],
         "date": manifest["date"],
-        "total_cases": manifest["total_cases"],
-        "total_episodes": manifest["total_episodes"],
-        "total_agent_trajectories": manifest["total_agent_trajectories"],
+        "total_cases": manifest["total_cases"] + len(mourn_cases),
+        "dual_model_cases": manifest["total_cases"],
+        "mourn_cases_count": len(mourn_cases),
+        "total_episodes": manifest["total_episodes"] + len(mourn_cases),
+        "total_agent_trajectories": manifest["total_agent_trajectories"] + len(mourn_cases) * 2,
         "models": manifest["models"],
         "reasoning_effort": manifest["reasoning_effort"],
         "pass_standard": manifest.get("pass_standard", ""),
@@ -500,6 +552,7 @@ def get_overview_payload() -> dict[str, Any]:
         "judge_fixed_case_count": sum(1 for x in cases_out if x["has_judge_fix"]),
         "overall_summary": manifest["overall_summary"],
         "nonsat_summary": nonsat_summary,
+        "mourn_summary": mourn_summary,
         "taxonomy": {
             "batches": _agg("batch", BATCH_META),
             "mechanisms": _agg("mechanism", MECHANISM_META),
@@ -508,30 +561,38 @@ def get_overview_payload() -> dict[str, Any]:
                 {
                     "key": "strong_drop",
                     "label": "显著共享退化 (Δ≤-5%)",
-                    "count": sum(1 for x in cases_out if x["sensitivity_cat"] == "strong_drop"),
+                    "count": sum(1 for x in all_cases if x["sensitivity_cat"] == "strong_drop"),
                     "color": "#dc2626",
                 },
                 {
                     "key": "nonsat_mild",
                     "label": "其他核心区分题",
-                    "count": sum(1 for x in cases_out if x["sensitivity_cat"] == "nonsat_mild"),
+                    "count": sum(1 for x in all_cases if x["sensitivity_cat"] == "nonsat_mild"),
                     "color": "#d97706",
                 },
                 {
                     "key": "saturated",
                     "label": "双模满平 (1.0→1.0)",
-                    "count": sum(1 for x in cases_out if x["sensitivity_cat"] == "saturated"),
+                    "count": sum(1 for x in all_cases if x["sensitivity_cat"] == "saturated"),
                     "color": "#059669",
+                },
+                {
+                    "key": "mourn_shared",
+                    "label": "Mourn-Case · 共享压测 (8 题)",
+                    "count": len(mourn_cases),
+                    "color": "#e11d48",
                 },
             ],
             "software": [{"name": k, "count": v} for k, v in top_software],
         },
-        "cases": cases_out,
+        "cases": all_cases,
     }
 
 
 @lru_cache(maxsize=32)
 def get_case_detail(case_id: str) -> dict[str, Any] | None:
+    if is_mourn_case(case_id):
+        return get_mourn_case_detail(case_id)
     overview = get_overview_payload()
     case_summary = next((c for c in overview["cases"] if c["id"] == case_id), None)
     if not case_summary:
@@ -562,6 +623,8 @@ def get_case_detail(case_id: str) -> dict[str, Any] | None:
 
 @lru_cache(maxsize=128)
 def get_episode_context(case_id: str, ep_name: str) -> dict[str, Any] | None:
+    if is_mourn_case(case_id):
+        return get_mourn_context(case_id, ep_name)
     detail = get_case_detail(case_id)
     if not detail:
         return None
@@ -624,6 +687,8 @@ def get_episode_context(case_id: str, ep_name: str) -> dict[str, Any] | None:
 
 @lru_cache(maxsize=128)
 def get_episode_timeline(case_id: str, ep_name: str) -> dict[str, Any] | None:
+    if is_mourn_case(case_id):
+        return get_mourn_timeline(case_id, ep_name)
     detail = get_case_detail(case_id)
     if not detail:
         return None
@@ -788,6 +853,8 @@ def _clean_mcp_result(result: Any) -> dict[str, Any]:
 
 @lru_cache(maxsize=128)
 def get_actor_trajectory(case_id: str, ep_name: str, role: str) -> dict[str, Any] | None:
+    if is_mourn_case(case_id):
+        return get_mourn_trajectory(case_id, ep_name, role)
     detail = get_case_detail(case_id)
     if not detail:
         return None

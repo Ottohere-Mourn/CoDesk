@@ -23,6 +23,7 @@ from dashboard.data_loader import (
     get_episode_timeline,
     get_overview_payload,
 )
+from dashboard.mourn_loader import MOURN_ASSETS_ROOT
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -76,6 +77,16 @@ class DashboardHandler(BaseHTTPRequestHandler):
 
         if path == "/api/overview":
             self._send_json(get_overview_payload())
+            return
+
+        if path.startswith("/api/mourn-assets/"):
+            rel = path[len("/api/mourn-assets/"):].lstrip("/")
+            target = (MOURN_ASSETS_ROOT / rel).resolve()
+            if not str(target).startswith(str(MOURN_ASSETS_ROOT.resolve())) or not target.is_file():
+                self._send_json({"error": "截屏资产不存在"}, status=HTTPStatus.NOT_FOUND)
+                return
+            ctype, _ = mimetypes.guess_type(str(target))
+            self._send_bytes(target.read_bytes(), ctype or "application/octet-stream")
             return
 
         parts = [p for p in path.split("/") if p]
