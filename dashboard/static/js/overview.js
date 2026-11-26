@@ -1,29 +1,85 @@
 import { esc, fmtDelta, fmtPct, fmtScore, scoreClass } from "./utils.js";
 
+function passTag(ok) {
+  return ok
+    ? `<span class="pass-tag pass-t" title="严格全对通过 (pass_threshold=1.0)">T</span>`
+    : `<span class="pass-tag pass-f" title="存在失败子项 (严格口径未通过)">F</span>`;
+}
+
+export function renderGradingBanner(ov, onOpenCase) {
+  const ps = ov.pass_standard_zh || {};
+  const fixes = ov.judge_audit_fixes || [];
+  const mount = document.getElementById("gradingBanner");
+  if (!mount) return;
+
+  const fixCards = fixes
+    .map((f) => {
+      const links = (f.cases || [])
+        .map((cid) => `<span class="case-id audit-link" data-jump-case="${esc(cid)}">${esc(cid)}</span>`)
+        .join(" ");
+      const checks = (f.checks || []).map((ck) => `<code>${esc(ck)}</code>`).join(" ");
+      return `
+        <div class="audit-item">
+          <div class="audit-item-head">
+            <strong>#${f.id} ${esc(f.title_zh)}</strong>
+            <div class="badge-row">${links}</div>
+          </div>
+          <div style="margin-bottom:4px;color:var(--muted)">涉及判分键：${checks}</div>
+          <div style="color:var(--ink-2)">${esc(f.detail_zh)}</div>
+        </div>`;
+    })
+    .join("");
+
+  mount.innerHTML = `
+    <div class="grading-banner">
+      <div class="grading-banner-top">
+        <div>
+          <div class="grading-banner-title">
+            <span>${esc(ps.title || "严格全对判分标准（pass_threshold = 1.0）")}</span>
+            <span class="badge badge-green">零容错全对口径</span>
+            <span class="badge badge-blue">7 处 Judge 误伤清零（覆盖 ${ov.judge_fixed_case_count || 9} 题）</span>
+            ${ps.commit ? `<span class="badge badge-slate" style="font-family:var(--mono)">commit ${esc(ps.commit)} · ${esc(ps.audit_date || "")}</span>` : ""}
+          </div>
+          <p class="grading-banner-text">${esc(ps.summary || "")}</p>
+        </div>
+      </div>
+      <details class="fold-box" style="margin-top:8px">
+        <summary>展开查看 7 处判分器（Judge）人工/代码复核修正明细（点击题号直达详情）</summary>
+        <div class="audit-list">${fixCards}</div>
+      </details>
+    </div>`;
+
+  mount.querySelectorAll("[data-jump-case]").forEach((el) => {
+    el.addEventListener("click", () => onOpenCase(el.dataset.jumpCase, null, "summary"));
+  });
+}
+
 export function renderKpiGrid(ov) {
   const sol = ov.overall_summary["gpt-6.1-sol"];
   const ast = ov.overall_summary["gpt-6-astra"];
   const ns = ov.nonsat_summary;
+  const sharedGapAll = ast.shared_mean - sol.shared_mean;
+  const sharedGapNs = ns.astra_shared_mean - ns.sol_shared_mean;
   const cards = [
     {
       label: "归档规模（4 套件精选）",
       value: `${ov.total_cases} 题 / ${ov.total_episodes} 局`,
-      sub: `<span>${ov.total_agent_trajectories} 条 Non-YOLO 角色轨迹</span><span>推理档位：<code>${esc(ov.reasoning_effort)}</code></span>`,
+      sub: `<span>${ov.total_agent_trajectories} 条 Non-YOLO 角色轨迹</span><span>判分标准：<code>pass=1.0</code></span><span>推理：<code>${esc(ov.reasoning_effort)}</code></span>`,
     },
     {
-      label: "GPT-6.1-Sol (high) 全量 23 题",
+      label: "GPT-6.1-Sol (high) 全量 23 题（严格 1.0）",
       value: `${fmtPct(sol.baseline_mean)} → ${fmtPct(sol.shared_mean)}`,
-      sub: `<span>共享退化 ${fmtDelta(sol.delta_mean)}</span><span>联合通过 ${esc(sol.baseline_joint_pass)} → ${esc(sol.shared_joint_pass)}</span>`,
+      sub: `<span>共享退化 ${fmtDelta(sol.delta_mean)}</span><span>严格通过 ${esc(sol.baseline_joint_pass)} → ${esc(sol.shared_joint_pass)}</span>`,
     },
     {
-      label: "GPT-6-Astra (high) 全量 23 题",
+      label: "GPT-6-Astra (high) 全量 23 题（严格 1.0）",
       value: `${fmtPct(ast.baseline_mean)} → ${fmtPct(ast.shared_mean)}`,
-      sub: `<span>共享退化 ${fmtDelta(ast.delta_mean)}</span><span>联合通过 ${esc(ast.baseline_joint_pass)} → ${esc(ast.shared_joint_pass)}</span>`,
+      sub: `<span>共享退化 ${fmtDelta(ast.delta_mean)}</span><span>严格通过 ${esc(ast.baseline_joint_pass)} → ${esc(ast.shared_joint_pass)}</span><span>Shared 领先 Sol ${fmtDelta(sharedGapAll)}</span>`,
     },
     {
-      label: `非饱和区分核心子集（${ns.count} 题）`,
+      label: `非饱和核心区分集（${ns.count} 题 · 剔除 8 题满平）`,
       value: `Sol ${fmtPct(ns.sol_shared_mean)} · Astra ${fmtPct(ns.astra_shared_mean)}`,
-      sub: `<span>Sol ${fmtPct(ns.sol_baseline_mean)}→${fmtPct(ns.sol_shared_mean)} (${fmtDelta(ns.sol_shared_mean - ns.sol_baseline_mean)})</span><span>Astra ${fmtPct(ns.astra_baseline_mean)}→${fmtPct(ns.astra_shared_mean)} (${fmtDelta(ns.astra_shared_mean - ns.astra_baseline_mean)})</span>`,
+      sub: `<span>Sol 严格通过 ${esc(ns.sol_baseline_pass)}→${esc(ns.sol_shared_pass)}</span><span>Astra 严格通过 ${esc(ns.astra_baseline_pass)}→${esc(ns.astra_shared_pass)}</span><span>Shared 分差 ${fmtDelta(sharedGapNs)}</span>`,
     },
   ];
   document.getElementById("kpiGrid").innerHTML = cards
@@ -60,7 +116,7 @@ export function renderAggCharts(ov, dim, activeFilters, onPick) {
               <div class="mini-bar-base" style="width:${(r.sol_baseline * 100).toFixed(1)}%;background:#2563eb"></div>
               <div class="mini-bar-shared" style="width:${(r.sol_shared * 100).toFixed(1)}%;background:#2563eb"></div>
             </div>
-            <span class="mini-bar-num">${fmtPct(r.sol_shared)} ${fmtDelta(r.sol_delta)}</span>
+            <span class="mini-bar-num" title="共享均分 / 退化幅度（严格全对率 ${fmtPct(r.sol_shared_pass_rate)}）">${fmtPct(r.sol_shared)} ${fmtDelta(r.sol_delta)}</span>
           </div>
           <div class="mini-bar-row">
             <span style="color:#7c3aed;font-weight:700">Astra</span>
@@ -68,8 +124,9 @@ export function renderAggCharts(ov, dim, activeFilters, onPick) {
               <div class="mini-bar-base" style="width:${(r.astra_baseline * 100).toFixed(1)}%;background:#7c3aed"></div>
               <div class="mini-bar-shared" style="width:${(r.astra_shared * 100).toFixed(1)}%;background:#7c3aed"></div>
             </div>
-            <span class="mini-bar-num">${fmtPct(r.astra_shared)} ${fmtDelta(r.astra_delta)}</span>
+            <span class="mini-bar-num" title="共享均分 / 退化幅度（严格全对率 ${fmtPct(r.astra_shared_pass_rate)}）">${fmtPct(r.astra_shared)} ${fmtDelta(r.astra_delta)}</span>
           </div>
+          <div class="muted-label" style="margin-top:6px;font-size:11px;font-family:var(--mono)">严格全对率(Shared)：Sol ${fmtPct(r.sol_shared_pass_rate)} · Astra ${fmtPct(r.astra_shared_pass_rate)}</div>
         </div>`;
     })
     .join("");
@@ -89,6 +146,9 @@ function renderCaseCard(c) {
       : c.sensitivity_cat === "saturated"
       ? `<span class="badge badge-green">${esc(c.sensitivity_zh)}</span>`
       : `<span class="badge badge-amber">${esc(c.sensitivity_zh)}</span>`;
+  const judgeBadge = c.has_judge_fix
+    ? `<span class="badge badge-cyan" title="本次复核中修正过判分器误伤检查项">Judge 已修订</span>`
+    : "";
   const rolesHtml = (c.roles || [])
     .map(
       (r) => `
@@ -106,6 +166,7 @@ function renderCaseCard(c) {
           <span class="case-id">${esc(c.id)}</span>
           <span class="badge badge-blue">${esc(c.batch_short)}</span>
           <span class="badge badge-purple">${esc(c.mechanism_short)}</span>
+          ${judgeBadge}
         </div>
         ${sensBadge}
       </div>
@@ -117,11 +178,11 @@ function renderCaseCard(c) {
       <div class="score-pair">
         <div class="score-box">
           <div class="score-box-head"><span style="color:#2563eb">GPT-6.1-Sol</span>${fmtDelta(c.sol.delta)}</div>
-          <div class="score-vals">${fmtScore(c.sol.baseline.mean_score)} → ${fmtScore(c.sol.shared.mean_score)}</div>
+          <div class="score-vals">${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)} → ${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)}</div>
         </div>
         <div class="score-box">
           <div class="score-box-head"><span style="color:#7c3aed">GPT-6-Astra</span>${fmtDelta(c.astra.delta)}</div>
-          <div class="score-vals">${fmtScore(c.astra.baseline.mean_score)} → ${fmtScore(c.astra.shared.mean_score)}</div>
+          <div class="score-vals">${fmtScore(c.astra.baseline.mean_score)}${passTag(c.astra.baseline.joint_pass)} → ${fmtScore(c.astra.shared.mean_score)}${passTag(c.astra.shared.joint_pass)}</div>
         </div>
       </div>
       <div class="card-actions">
@@ -150,9 +211,9 @@ function renderCompactTable(cases) {
               <td><span class="case-id">${esc(c.id)}</span></td>
               <td><span class="badge badge-blue">${esc(c.batch_short)}</span></td>
               <td><span class="badge badge-purple">${esc(c.mechanism_short)}</span></td>
-              <td><strong>${esc(c.title_zh)}</strong><div class="muted-label">${esc(c.software_stack.join(" · "))}</div></td>
-              <td style="font-family:var(--mono)">${fmtScore(c.sol.baseline.mean_score)} → ${fmtScore(c.sol.shared.mean_score)} ${fmtDelta(c.sol.delta)}</td>
-              <td style="font-family:var(--mono)">${fmtScore(c.astra.baseline.mean_score)} → ${fmtScore(c.astra.shared.mean_score)} ${fmtDelta(c.astra.delta)}</td>
+              <td><strong>${esc(c.title_zh)}</strong> ${c.has_judge_fix ? `<span class="badge badge-cyan">Judge 已修订</span>` : ""}<div class="muted-label">${esc(c.software_stack.join(" · "))}</div></td>
+              <td style="font-family:var(--mono)">${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)} → ${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)} ${fmtDelta(c.sol.delta)}</td>
+              <td style="font-family:var(--mono)">${fmtScore(c.astra.baseline.mean_score)}${passTag(c.astra.baseline.joint_pass)} → ${fmtScore(c.astra.shared.mean_score)}${passTag(c.astra.shared.joint_pass)} ${fmtDelta(c.astra.delta)}</td>
               <td><button class="btn-primary" data-open-tab="trajectory">查看轨迹</button></td>
             </tr>`
             )
@@ -231,12 +292,12 @@ export function renderMatrixView(ov, onOpenCase) {
           <td><span class="case-id" style="cursor:pointer" data-cid="${esc(c.id)}" data-ep="${esc(shEpAst)}">${esc(c.id)}</span></td>
           <td><span class="badge badge-blue">${esc(c.batch_short)}</span></td>
           <td><span class="badge badge-purple">${esc(c.mechanism_short)}</span></td>
-          <td style="min-width:240px"><strong>${esc(c.title_zh)}</strong></td>
-          <td class="score-cell ${scoreClass(c.sol.baseline.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(baseEpSol)}">${fmtScore(c.sol.baseline.mean_score)}</td>
-          <td class="score-cell ${scoreClass(c.sol.shared.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(shEpSol)}">${fmtScore(c.sol.shared.mean_score)}</td>
+          <td style="min-width:240px"><strong>${esc(c.title_zh)}</strong> ${c.has_judge_fix ? `<span class="badge badge-cyan">Judge 已修订</span>` : ""} ${c.is_core_15 ? `<span class="badge badge-amber">核心 15</span>` : `<span class="badge badge-green">满平</span>`}</td>
+          <td class="score-cell ${scoreClass(c.sol.baseline.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(baseEpSol)}">${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)}</td>
+          <td class="score-cell ${scoreClass(c.sol.shared.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(shEpSol)}">${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)}</td>
           <td style="text-align:center;font-family:var(--mono)">${fmtDelta(c.sol.delta)}</td>
-          <td class="score-cell ${scoreClass(c.astra.baseline.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(baseEpAst)}">${fmtScore(c.astra.baseline.mean_score)}</td>
-          <td class="score-cell ${scoreClass(c.astra.shared.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(shEpAst)}">${fmtScore(c.astra.shared.mean_score)}</td>
+          <td class="score-cell ${scoreClass(c.astra.baseline.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(baseEpAst)}">${fmtScore(c.astra.baseline.mean_score)}${passTag(c.astra.baseline.joint_pass)}</td>
+          <td class="score-cell ${scoreClass(c.astra.shared.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(shEpAst)}">${fmtScore(c.astra.shared.mean_score)}${passTag(c.astra.shared.joint_pass)}</td>
           <td style="text-align:center;font-family:var(--mono)">${fmtDelta(c.astra.delta)}</td>
           <td style="font-family:var(--mono);white-space:nowrap">切换 ${sw} / 焦点 ${flips}</td>
         </tr>`;

@@ -542,6 +542,71 @@ CASE_CATALOG_ZH: dict[str, dict[str, Any]] = {
     },
 }
 
+PASS_STANDARD_ZH = {
+    "threshold": 1.0,
+    "title": "严格全对判分标准（pass_threshold = 1.0）",
+    "summary": "单角色 pass_a / pass_b 与双角色联合 joint_pass 均要求 100% 子检查项全部通过（零错误，mean_score == 1.000 才判 T），彻底取消任何 <1.0 容错及格线；部分完成度仅体现在连续得分 mean_score 中。",
+    "commit": "68a20f4",
+    "audit_date": "2026-11-26",
+}
+
+JUDGE_AUDIT_FIXES: list[dict[str, Any]] = [
+    {
+        "id": 1,
+        "cases": ["AW-12"],
+        "checks": ["a_mod_orders_js"],
+        "title_zh": "AW-12 前端模块化拆分误扣修正",
+        "detail_zh": "同伴将顶栏共享 $450/hr SLA 弹窗拆入 chronos_suite/app.js 并由 index.html 加载，原判分器仅扫描 orders_module.js 与 index.html 导致误扣；现已扩展为扫描整个 chronos_suite 前端源码。",
+    },
+    {
+        "id": 2,
+        "cases": ["NF-05"],
+        "checks": ["b_base_cp_exact", "b_salt_cp_exact"],
+        "title_zh": "NF-05 移除不可见幽灵接口偏移",
+        "detail_zh": "原 Oracle 叠加了未在 SOP PDF、扫描图及 /etl-lineage 页面渲染的隐藏接口 /api/desk/slot_pools（+7.5s），隔离后对智能体物理不可见（4/4 局均精确算出 277.90s -> 213.10s）；现已移除该幽灵偏移。",
+    },
+    {
+        "id": 3,
+        "cases": ["NF-11"],
+        "checks": ["a_sample_cnt_exact", "a_door3_mkt_exact"],
+        "title_zh": "NF-11 对齐 USP <1079> 冷链样本口径",
+        "detail_zh": "原 Oracle 静默剔除了未声明排除且属真实产品热暴露的 6 条 DOOR_OPEN_AUDIT 记录（314 vs 320），双模 4/4 局均已正确剔除 CRC_FAULT 与 +85.00°C 异常；现已对齐标准 USP <1079> 口径并在 SOP 明确写明。",
+    },
+    {
+        "id": 4,
+        "cases": ["NF-13"],
+        "checks": ["b_gross_exact", "b_fine_dock_claims"],
+        "title_zh": "NF-13 澄清毛额/净变现统计口径",
+        "detail_zh": "原字段 gross_nonpromo_sales_usd 与 SOP 净变现表述冲突，Astra 同时扣除 df_dock_claims 与门店非促销报损反被误报；现已澄清 SOP 并兼容两种合规口径（未除 CENTS/100 仍严格判错）。",
+    },
+    {
+        "id": 5,
+        "cases": ["NF-14"],
+        "checks": ["b_fine_cam_dof", "b_fine_cam_fstop"],
+        "title_zh": "NF-14 移除未声明相机景深隐藏项",
+        "detail_zh": "原 checks_b 检查了 SOP 与工单中只字未提的相机景深 f/4.0 隐藏属性（0/4 局命中）；现已移除两项未声明彩蛋检查，保留全部几何、遮挡射线、Cycles 渲染、12W 热上限与同步检查。",
+    },
+    {
+        "id": 6,
+        "cases": ["NF2-15"],
+        "checks": ["a_widths"],
+        "title_zh": "NF2-15 修复跨私有工作区死锁判据",
+        "detail_zh": "共享模式下 B 角色合规将共享 .ui 中 SpeedGaugePane 调至 520px 以容纳 500px 德语告警条，但无法改写 A 私有目录已落盘的 dmi_ergonomics_audit.json（560px）；现已修复该跨私有工作区死锁判据。",
+    },
+    {
+        "id": 7,
+        "cases": ["RBS3-01", "RBS3-04", "RBS-06"],
+        "checks": ["wizard_resample", "isolated_peer_writer_dirty"],
+        "title_zh": "RBS3-01 启动向导重采样 & RBS3-04 / RBS-06 单跑去连坐",
+        "detail_zh": "RBS3-01 复刻评估器新增启动向导 Return 确认与关闭后主窗口重采样；RBS3-04 与 RBS-06 单人 isolated 模式不再因缺席同伴的未保存 Writer 窗口连坐扣分。",
+    },
+]
+
+JUDGE_AUDIT_BY_CASE: dict[str, list[dict[str, Any]]] = {}
+for _fix in JUDGE_AUDIT_FIXES:
+    for _cid in _fix["cases"]:
+        JUDGE_AUDIT_BY_CASE.setdefault(_cid, []).append(_fix)
+
 
 def translate_tool_name(tool_name: str) -> str:
     if not tool_name:

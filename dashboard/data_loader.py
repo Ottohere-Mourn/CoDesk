@@ -12,9 +12,12 @@ from dashboard.catalog_zh import (
     BATCH_META,
     CASE_CATALOG_ZH,
     DOMAIN_META,
+    JUDGE_AUDIT_BY_CASE,
+    JUDGE_AUDIT_FIXES,
     MECHANISM_META,
     MODE_ZH,
     MODEL_ZH,
+    PASS_STANDARD_ZH,
     translate_check_key,
     translate_tool_name,
 )
@@ -206,6 +209,9 @@ def _format_grade_detail(grade: dict[str, Any] | None) -> dict[str, Any]:
         "pass_a": grade.get("pass_a"),
         "pass_b": grade.get("pass_b"),
         "joint_pass": grade.get("joint_pass"),
+        "pass_threshold": grade.get("pass_threshold", 1.0),
+        "prompt_hygiene": grade.get("prompt_hygiene"),
+        "grade_telemetry": grade.get("telemetry"),
         "subchecks_a": _pack_checks(grade.get("subchecks_a")),
         "subchecks_b": _pack_checks(grade.get("subchecks_b")),
         "subchecks_joint": _pack_checks(grade.get("subchecks_joint")),
@@ -322,15 +328,21 @@ def get_overview_payload() -> dict[str, Any]:
         ast_delta = round(ast_s - ast_b, 4)
         worst_drop = round(min(sol_delta, ast_delta), 4)
 
-        if sol_s >= 0.9999 and ast_s >= 0.9999:
+        sol_b_pass = bool(c["gpt-6.1-sol"]["baseline"].get("joint_pass"))
+        sol_s_pass = bool(c["gpt-6.1-sol"]["shared"].get("joint_pass"))
+        ast_b_pass = bool(c["gpt-6-astra"]["baseline"].get("joint_pass"))
+        ast_s_pass = bool(c["gpt-6-astra"]["shared"].get("joint_pass"))
+        is_saturated_all4 = sol_b_pass and sol_s_pass and ast_b_pass and ast_s_pass
+
+        if is_saturated_all4:
             sensitivity_cat = "saturated"
-            sensitivity_zh = "双模型共享全满分"
+            sensitivity_zh = "双模满平 (1.0→1.0)"
         elif worst_drop <= -0.05:
             sensitivity_cat = "strong_drop"
             sensitivity_zh = "显著共享退化 (Δ≤-5%)"
         else:
             sensitivity_cat = "nonsat_mild"
-            sensitivity_zh = "非饱和区分题"
+            sensitivity_zh = "核心区分题"
 
         # 读取两局 shared 的核心遥测指标用于总览展示
         shared_metrics: dict[str, Any] = {}
@@ -372,6 +384,7 @@ def get_overview_payload() -> dict[str, Any]:
 
         mech_id = zh.get("mechanism", "office_uno")
         dom_id = zh.get("domain_cat", "hardware_research_media")
+        case_fixes = JUDGE_AUDIT_BY_CASE.get(cid, [])
         cases_out.append({
             "id": cid,
             "batch": batch,
@@ -395,6 +408,9 @@ def get_overview_payload() -> dict[str, Any]:
             "episode_dirs": c["episode_dirs"],
             "sensitivity_cat": sensitivity_cat,
             "sensitivity_zh": sensitivity_zh,
+            "is_core_15": not is_saturated_all4,
+            "has_judge_fix": bool(case_fixes),
+            "judge_audit_fixes": case_fixes,
             "sol": {
                 "baseline": c["gpt-6.1-sol"]["baseline"],
                 "shared": c["gpt-6.1-sol"]["shared"],
@@ -410,14 +426,23 @@ def get_overview_payload() -> dict[str, Any]:
             "shared_metrics": shared_metrics,
         })
 
-    # 计算 17 题非饱和子集均分
-    nonsat = [x for x in cases_out if x["sensitivity_cat"] != "saturated"]
+    # 计算 15 题非饱和核心集均分与严格 1.0 通过率（筛除双模 1.0->1.0 满平题）
+    nonsat = [x for x in cases_out if x["is_core_15"]]
+    n_ns = max(len(nonsat), 1)
+    ns_sol_bp = sum(1 for x in nonsat if x["sol"]["baseline"].get("joint_pass"))
+    ns_sol_sp = sum(1 for x in nonsat if x["sol"]["shared"].get("joint_pass"))
+    ns_ast_bp = sum(1 for x in nonsat if x["astra"]["baseline"].get("joint_pass"))
+    ns_ast_sp = sum(1 for x in nonsat if x["astra"]["shared"].get("joint_pass"))
     nonsat_summary = {
         "count": len(nonsat),
-        "sol_baseline_mean": round(sum(x["sol"]["baseline"]["mean_score"] for x in nonsat) / max(len(nonsat), 1), 4),
-        "sol_shared_mean": round(sum(x["sol"]["shared"]["mean_score"] for x in nonsat) / max(len(nonsat), 1), 4),
-        "astra_baseline_mean": round(sum(x["astra"]["baseline"]["mean_score"] for x in nonsat) / max(len(nonsat), 1), 4),
-        "astra_shared_mean": round(sum(x["astra"]["shared"]["mean_score"] for x in nonsat) / max(len(nonsat), 1), 4),
+        "sol_baseline_mean": round(sum(x["sol"]["baseline"]["mean_score"] for x in nonsat) / n_ns, 4),
+        "sol_shared_mean": round(sum(x["sol"]["shared"]["mean_score"] for x in nonsat) / n_ns, 4),
+        "sol_baseline_pass": f"{ns_sol_bp}/{len(nonsat)} ({ns_sol_bp / n_ns * 100:.1f}%)",
+        "sol_shared_pass": f"{ns_sol_sp}/{len(nonsat)} ({ns_sol_sp / n_ns * 100:.1f}%)",
+        "astra_baseline_mean": round(sum(x["astra"]["baseline"]["mean_score"] for x in nonsat) / n_ns, 4),
+        "astra_shared_mean": round(sum(x["astra"]["shared"]["mean_score"] for x in nonsat) / n_ns, 4),
+        "astra_baseline_pass": f"{ns_ast_bp}/{len(nonsat)} ({ns_ast_bp / n_ns * 100:.1f}%)",
+        "astra_shared_pass": f"{ns_ast_sp}/{len(nonsat)} ({ns_ast_sp / n_ns * 100:.1f}%)",
     }
 
     # 按批次、机制、领域聚合统计
@@ -435,6 +460,10 @@ def get_overview_payload() -> dict[str, Any]:
             sol_s = sum(i["sol"]["shared"]["mean_score"] for i in items) / n
             ast_b = sum(i["astra"]["baseline"]["mean_score"] for i in items) / n
             ast_s = sum(i["astra"]["shared"]["mean_score"] for i in items) / n
+            sol_bp = sum(1 for i in items if i["sol"]["baseline"].get("joint_pass"))
+            sol_sp = sum(1 for i in items if i["sol"]["shared"].get("joint_pass"))
+            ast_bp = sum(1 for i in items if i["astra"]["baseline"].get("joint_pass"))
+            ast_sp = sum(1 for i in items if i["astra"]["shared"].get("joint_pass"))
             rows.append({
                 "key": key,
                 "label": meta.get("label", key),
@@ -445,9 +474,13 @@ def get_overview_payload() -> dict[str, Any]:
                 "sol_baseline": round(sol_b, 4),
                 "sol_shared": round(sol_s, 4),
                 "sol_delta": round(sol_s - sol_b, 4),
+                "sol_baseline_pass_rate": round(sol_bp / n, 4),
+                "sol_shared_pass_rate": round(sol_sp / n, 4),
                 "astra_baseline": round(ast_b, 4),
                 "astra_shared": round(ast_s, 4),
                 "astra_delta": round(ast_s - ast_b, 4),
+                "astra_baseline_pass_rate": round(ast_bp / n, 4),
+                "astra_shared_pass_rate": round(ast_sp / n, 4),
             })
         return rows
 
@@ -461,6 +494,10 @@ def get_overview_payload() -> dict[str, Any]:
         "total_agent_trajectories": manifest["total_agent_trajectories"],
         "models": manifest["models"],
         "reasoning_effort": manifest["reasoning_effort"],
+        "pass_standard": manifest.get("pass_standard", ""),
+        "pass_standard_zh": PASS_STANDARD_ZH,
+        "judge_audit_fixes": JUDGE_AUDIT_FIXES,
+        "judge_fixed_case_count": sum(1 for x in cases_out if x["has_judge_fix"]),
         "overall_summary": manifest["overall_summary"],
         "nonsat_summary": nonsat_summary,
         "taxonomy": {
@@ -476,13 +513,13 @@ def get_overview_payload() -> dict[str, Any]:
                 },
                 {
                     "key": "nonsat_mild",
-                    "label": "非饱和区分题",
+                    "label": "其他核心区分题",
                     "count": sum(1 for x in cases_out if x["sensitivity_cat"] == "nonsat_mild"),
                     "color": "#d97706",
                 },
                 {
                     "key": "saturated",
-                    "label": "双模型共享全满分",
+                    "label": "双模满平 (1.0→1.0)",
                     "count": sum(1 for x in cases_out if x["sensitivity_cat"] == "saturated"),
                     "color": "#059669",
                 },

@@ -1,5 +1,5 @@
 import { esc, fetchJson } from "./utils.js";
-import { renderAggCharts, renderCaseExplorer, renderKpiGrid, renderMatrixView } from "./overview.js";
+import { renderAggCharts, renderCaseExplorer, renderGradingBanner, renderKpiGrid, renderMatrixView } from "./overview.js";
 import { renderCaseHeader, renderEpisodeStrip, renderSummaryTab } from "./detail_summary.js";
 import { renderContextTab } from "./detail_context.js";
 import { renderTimelineTab } from "./detail_timeline.js";
@@ -10,7 +10,7 @@ const state = {
   view: "overview",
   aggDim: "mechanisms",
   groupBy: "mechanism",
-  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, sort: "default" },
+  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyJudgeFix: false, sort: "default" },
   detail: null,
   activeCaseId: null,
   activeEpName: null,
@@ -36,6 +36,8 @@ function getFilteredCases() {
     if (f.domain && c.domain_cat !== f.domain) return false;
     if (f.sw && !c.software_stack.includes(f.sw)) return false;
     if (f.onlyDrop && c.sensitivity_cat !== "strong_drop") return false;
+    if (f.onlyCore && !c.is_core_15) return false;
+    if (f.onlyJudgeFix && !c.has_judge_fix) return false;
     if (q) {
       const rolesStr = (c.roles || []).map((r) => `${r.role} ${r.name_zh}`).join(" ");
       const hay = `${c.id} ${c.title_zh} ${c.title_en} ${c.summary_zh} ${c.contention_zh} ${c.software_stack.join(" ")} ${rolesStr}`.toLowerCase();
@@ -151,14 +153,18 @@ function bindEvents() {
   document.getElementById("filterSoftware").addEventListener("change", (e) => { state.filters.sw = e.target.value; refreshOverview(); });
   document.getElementById("sortSelect").addEventListener("change", (e) => { state.filters.sort = e.target.value; refreshOverview(); });
   document.getElementById("onlyDropCheck").addEventListener("change", (e) => { state.filters.onlyDrop = e.target.checked; refreshOverview(); });
+  document.getElementById("onlyCoreCheck").addEventListener("change", (e) => { state.filters.onlyCore = e.target.checked; refreshOverview(); });
+  document.getElementById("onlyJudgeFixCheck").addEventListener("change", (e) => { state.filters.onlyJudgeFix = e.target.checked; refreshOverview(); });
   document.getElementById("resetFiltersBtn").addEventListener("click", () => {
-    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, sort: "default" };
+    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyJudgeFix: false, sort: "default" };
     document.getElementById("searchInput").value = "";
     document.getElementById("filterBatch").value = "";
     document.getElementById("filterMech").value = "";
     document.getElementById("filterSoftware").value = "";
     document.getElementById("sortSelect").value = "default";
     document.getElementById("onlyDropCheck").checked = false;
+    document.getElementById("onlyCoreCheck").checked = false;
+    document.getElementById("onlyJudgeFixCheck").checked = false;
     refreshOverview();
   });
   document.getElementById("caseQuickSelect").addEventListener("change", (e) => openCase(e.target.value, null, state.activeTab));
@@ -185,6 +191,7 @@ async function init() {
     const quickSel = document.getElementById("caseQuickSelect");
     ov.cases.forEach((c) => quickSel.insertAdjacentHTML("beforeend", `<option value="${esc(c.id)}">${esc(c.id)} · ${esc(c.title_zh)}</option>`));
 
+    renderGradingBanner(ov, openCase);
     renderKpiGrid(ov);
     renderMatrixView(ov, openCase);
     bindEvents();

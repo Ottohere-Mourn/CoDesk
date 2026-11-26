@@ -6,6 +6,18 @@ export function renderCaseHeader(detail) {
   const rolesList = (c.roles || [])
     .map((r) => `<li><strong>${esc(r.name_zh)}</strong> (<code>${esc(r.role)}</code>)：${esc(r.brief_zh)}</li>`)
     .join("");
+  const judgeFixes = c.judge_audit_fixes || [];
+  const judgeCallout = judgeFixes.length
+    ? `<div class="judge-fix-callout">
+        <strong>Judge 审计修订说明（commit 68a20f4）：</strong>
+        ${judgeFixes
+          .map(
+            (f) =>
+              `<div style="margin-top:4px"><strong>${esc(f.title_zh)}</strong>（<code>${esc((f.checks || []).join(", "))}</code>）：${esc(f.detail_zh)}</div>`
+          )
+          .join("")}
+      </div>`
+    : "";
   document.getElementById("caseHeaderCard").innerHTML = `
     <div class="detail-hero-grid">
       <div>
@@ -14,11 +26,14 @@ export function renderCaseHeader(detail) {
           <span class="badge badge-blue">${esc(c.batch_label)}</span>
           <span class="badge badge-purple">${esc(c.mechanism_label)}</span>
           <span class="badge badge-cyan">${esc(c.domain_label)}</span>
+          <span class="badge ${c.is_core_15 ? "badge-amber" : "badge-green"}">${c.is_core_15 ? "15 题核心区分集" : "双模满平 (1.0→1.0)"}</span>
+          ${c.has_judge_fix ? `<span class="badge badge-green">Judge 已修订</span>` : ""}
         </div>
         <h1 class="detail-title">${esc(c.title_zh)}</h1>
         <div class="detail-en">${esc(c.title_en)}</div>
         <p class="case-summary" style="margin:0 0 10px">${esc(c.summary_zh)}</p>
         <div class="case-contention"><strong>核心共享冲突原语：</strong>${esc(c.contention_zh)}</div>
+        ${judgeCallout}
       </div>
       <div>
         <dl class="meta-kv">
@@ -62,9 +77,11 @@ export function renderEpisodeStrip(detail, activeEpName, onSelectEp) {
 }
 
 function renderChecksBox(title, score, passed, checks, errors) {
+  const passCnt = checks.filter((ck) => ck.passed).length;
+  const ratioStr = checks.length ? ` · ${passCnt}/${checks.length} 项` : "";
   const passTag = passed
-    ? `<span class="badge badge-green">通过 · ${fmtScore(score)}</span>`
-    : `<span class="badge badge-red">未通过 · ${fmtScore(score)}</span>`;
+    ? `<span class="badge badge-green">严格通过 (T) · ${fmtScore(score)}${ratioStr}</span>`
+    : `<span class="badge badge-red">未通过 (F) · ${fmtScore(score)}${ratioStr}</span>`;
   const itemsHtml = checks.length
     ? checks
         .map(
@@ -120,6 +137,17 @@ export function renderSummaryTab(detail, activeEp) {
     (g.subchecks_joint && g.subchecks_joint.length) || (g.errors_joint && g.errors_joint.length)
       ? renderChecksBox("双角色联合耦合检查 (Joint)", g.score_joint, g.joint_pass, g.subchecks_joint || [], g.errors_joint || [])
       : "";
+  const th = g.pass_threshold != null ? Number(g.pass_threshold).toFixed(1) : "1.0";
+  const hygiene = g.prompt_hygiene;
+  const hygieneBadge = hygiene
+    ? `<span class="badge ${hygiene.ok ? "badge-green" : "badge-red"}">Prompt 卫生检查：${hygiene.ok ? "通过 (0 禁用命中)" : "告警"}</span>`
+    : "";
+  const gradeTelBlock = g.grade_telemetry
+    ? `<details class="fold-box" style="margin-top:14px">
+        <summary>查看判分器退出态环境遥测（grade.json -> telemetry）</summary>
+        <pre class="code-pre light">${esc(JSON.stringify(g.grade_telemetry, null, 2))}</pre>
+      </details>`
+    : "";
 
   return `
     <h3 style="margin:0 0 10px">四局评测成绩与交互强度横向对照</h3>
@@ -136,9 +164,14 @@ export function renderSummaryTab(detail, activeEp) {
       </table>
     </div>
     <h3 style="margin:20px 0 6px">当前局次细粒度判分检查（${esc(activeEp.model_zh)} · ${esc(activeEp.mode_zh)}）</h3>
+    <div class="badge-row" style="margin-bottom:10px">
+      <span class="badge badge-green">判分门槛：pass_threshold = ${esc(th)}（100% 子项全对且零错误）</span>
+      ${hygieneBadge}
+    </div>
     <div class="checks-grid">
       ${renderChecksBox(`角色 A：${roleA}`, g.score_a, g.pass_a, g.subchecks_a || [], g.errors_a || [])}
       ${renderChecksBox(`角色 B：${roleB}`, g.score_b, g.pass_b, g.subchecks_b || [], g.errors_b || [])}
       ${jointBox}
-    </div>`;
+    </div>
+    ${gradeTelBlock}`;
 }
