@@ -1,0 +1,49 @@
+{
+  "case_id": "BCG-EX1",
+  "engine": "adarkroom",
+  "source_scenario_file": "cases/BCG-EX1/scenario.json",
+  "scenario_file": "/authority/bcg-extreme-20261129/BCG-EX1/scenario.json",
+  "scenario_sha256": "3b5df9733aa119426a833ed4fe3a320a1e30f9b68fa58976ead5af1db9268ba9",
+  "prompts": {
+    "A": "cases/BCG-EX1/prompt_A.txt",
+    "B": "cases/BCG-EX1/prompt_B.txt"
+  },
+  "port": 18501,
+  "url": "http://127.0.0.1:18501/",
+  "max_steps": 100,
+  "service_entry": "engines/adarkroom/extreme-v3/server.py",
+  "oracle_entry": "engines/adarkroom/extreme-v3/oracle.py",
+  "oracle_wrapper": "cases/BCG-EX1/oracle.py",
+  "authority": {
+    "scenario": "/authority/bcg-extreme-20261129/BCG-EX1/scenario.json",
+    "state_file": "/authority/bcg-extreme-20261129/BCG-EX1/state.json",
+    "state_mode": "0600",
+    "scenario_mode": "0444",
+    "guest_mount": false,
+    "guest_cli_access": false,
+    "oracle_host_only": true
+  },
+  "recovery_allowlist": [
+    "/authority/bcg-extreme-20261129/BCG-EX1/scenario.json",
+    "/authority/bcg-extreme-20261129/BCG-EX1/state.json",
+    "/authority/bcg-extreme-20261129/BCG-EX1/state.json.cooldown.jsonl",
+    "/authority/bcg-extreme-20261129/BCG-EX1/service.log"
+  ],
+  "recovery_contract": {
+    "state_has_full_event_log_and_hash_chain": true,
+    "capture_before_guest_teardown": true,
+    "read_only_host_recovery": true
+  },
+  "required_mounts": {
+    "/storage": "/mnt/raid1/mjh/codesk-runs/bcg-extreme-20261129/{run_id}/storage",
+    "/vm-overlay": "/mnt/raid1/mjh/codesk-runs/bcg-extreme-20261129/{run_id}/vm-overlay"
+  },
+  "action_cooldown_sec": 1.5,
+  "shared_only": true,
+  "max_cua_calls": null,
+  "outer_timeout_sec": 7200,
+  "scoring_contract": {
+    "mapping": "both_complete -> joint_pass; joint_pass requires both scores 1.0 and all global safety rules",
+    "scenario_sha256": "3b5df9733aa119426a833ed4fe3a320a1e30f9b68fa58976ead5af1db9268ba9"
+  }
+}

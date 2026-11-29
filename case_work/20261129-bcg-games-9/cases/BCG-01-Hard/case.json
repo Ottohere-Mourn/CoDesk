@@ -1,0 +1,58 @@
+{
+  "case_id": "BCG-01-Hard",
+  "engine": "adarkroom",
+  "source_scenario_file": "cases/BCG-01/scenario.json",
+  "scenario_file": "/authority/BCG-01-Hard/scenario.json",
+  "scenario_sha256": "1609b5520edec1fb33ad641218dd7c67ca33924e9ac966595c5b60ae03e77618",
+  "prompts": {
+    "A": "cases/BCG-01/prompt_A.txt",
+    "B": "cases/BCG-01/prompt_B.txt"
+  },
+  "port": 18401,
+  "url": "http://127.0.0.1:18401/",
+  "max_steps": 110,
+  "service_entry": "engines/adarkroom/hard-v2/server.py",
+  "oracle_entry": "engines/adarkroom/hard-v2/oracle.py",
+  "oracle_wrapper": "cases/BCG-01-Hard/oracle.py",
+  "trusted_authority": {
+    "runtime_owner": "trusted-host-authority-service",
+    "scenario": "/authority/BCG-01-Hard/scenario.json",
+    "scenario_mode": "0444",
+    "state_file": "/authority/BCG-01-Hard/state.json",
+    "state_mode": "0600",
+    "oracle_engine": "/authority/engine/adarkroom/oracle.py",
+    "read_only_to_guest_cli": true,
+    "acl_required": true,
+    "authority_mounted_into_guest": false,
+    "production_isolation_status": "SPECIFIED_NOT_PROVEN",
+    "cooldown_audit_file": "/authority/BCG-01-Hard/state.json.cooldown.jsonl"
+  },
+  "recovery_allowlist": [
+    "/authority/BCG-01-Hard/scenario.json",
+    "/authority/BCG-01-Hard/state.json",
+    "/authority/BCG-01-Hard/service.log",
+    "/authority/BCG-01-Hard/state.json.cooldown.jsonl"
+  ],
+  "recovery_contract": {
+    "state_contains_full_event_log_and_hash_chain": true,
+    "capture_before_guest_teardown": true,
+    "read_only_host_recovery": true
+  },
+  "required_mounts": {
+    "/storage": "RAID",
+    "/vm-overlay": "RAID"
+  },
+  "scoring_contract": {
+    "score_fields": [
+      "score_a",
+      "score_b",
+      "mean_score",
+      "both_complete",
+      "joint_pass",
+      "subchecks"
+    ],
+    "joint_pass_mapping": "joint_pass := valid AND score_a == 1.0 AND score_b == 1.0 AND all joint requirements pass",
+    "action_cooldown_sec": 1.5
+  },
+  "witness_directory": "cases/BCG-01/witnesses"
+}

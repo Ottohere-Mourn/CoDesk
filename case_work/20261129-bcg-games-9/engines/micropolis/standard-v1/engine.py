@@ -1,0 +1,171 @@
+"""CoDesk City Workshop: modified micropolisJS construction subset (GPLv3).
+
+Original tile atlas, zone footprints and land construction costs are preserved.
+Deterministic municipal power/commissioning replaces the stochastic simulator.
+See NOTICE.md and README.md for attribution and deliberate differences.
+"""
+import copy
+from pathlib import Path
+from protocol import (RuleError, require, keys, integer, canonical, digest,
+                      new_document, apply_request, replay)
+
+ROOT = Path(__file__).resolve().parent
+SCENARIO = 'micropolis-bc-proto-v1'
+MAX_STEPS = 200
+WIDTH, HEIGHT = 24, 14
+GOALS = {'A': ('residential', 2), 'B': ('industrial', 2)}
+LOTS = [(x, y) for y in (2, 9) for x in (10, 15, 20)]
+COST = {'road': 10, 'wire': 5, 'residential': 100, 'industrial': 100, 'bulldoze': 1}
+COMMISSION = 18
+PLANT = [(x, y) for y in range(1, 5) for x in range(1, 5)]
+ENTRY = (0, 7)
+SCENARIO_CONFIG = None
+SCENARIO_SHA256 = None
+BUILD_COST = dict(COST)
+
+
+def configure_scenario(config, sha256):
+    global SCENARIO, MAX_STEPS, WIDTH, HEIGHT, GOALS, LOTS, COMMISSION, SCENARIO_CONFIG, SCENARIO_SHA256, BUILD_COST
+    from scenario_runtime import exact_keys, natural
+    exact_keys(config, {'case_id','engine','scenario_id','seed','port','max_steps','width','height','cash','power','costs','commission_ticks','lots','initial_roads','initial_wires','targets','variant','conflict'}, 'scenario')
+    if config['engine'] != 'micropolis' or not isinstance(config['scenario_id'], str): raise ValueError('wrong engine/scenario identity')
+    natural(config['seed'],0,2**31-1,'seed'); natural(config['port'],1024,65535,'port')
+    MAX_STEPS=natural(config['max_steps'],1,200,'max_steps'); WIDTH=natural(config['width'],24,24,'width'); HEIGHT=natural(config['height'],14,14,'height')
+    natural(config['cash'],0,2000,'cash'); natural(config['power'],4,20,'power'); COMMISSION=natural(config['commission_ticks'],1,18,'commission_ticks')
+    exact_keys(config['costs'],{'road','wire','residential','industrial','bulldoze'},'costs')
+    if config['costs'] != COST: raise ValueError('Costs are fixed by the base rule version')
+    if set(config['targets']) != {'A','B'} or any(v != 2 for v in config['targets'].values()): raise ValueError('target schema mismatch')
+    lots=config['lots']
+    if not isinstance(lots,list) or not 4 <= len(lots) <= 6 or len({tuple(x) for x in lots})!=len(lots): raise ValueError('lot schema mismatch')
+    allowed={(x,y) for y in (2,9) for x in (10,15,20)}
+    if any(type(x) is not list or len(x)!=2 or tuple(x) not in allowed for x in lots): raise ValueError('lot outside supported map')
+    for field in ('initial_roads','initial_wires'):
+        if type(config[field]) is not list or any(type(p) is not list or len(p)!=2 or any(type(v) is not int for v in p) for p in config[field]): raise ValueError(f'{field} schema mismatch')
+    if any(tuple(p) in PLANT for p in config['initial_roads']+config['initial_wires']): raise ValueError('initial network overlaps plant')
+    SCENARIO, LOTS, GOALS = config['scenario_id'],[tuple(x) for x in lots],{'A':('residential',config['targets']['A']),'B':('industrial',config['targets']['B'])}
+    BUILD_COST=dict(config['costs'])
+    SCENARIO_CONFIG,SCENARIO_SHA256=config,sha256
+
+
+def initial_state():
+    c=SCENARIO_CONFIG or {'seed':1314,'scenario_id':SCENARIO,'cash':850,'power':8,'initial_roads':[list(ENTRY)],'initial_wires':[]}
+    roads={tuple(p) for p in c['initial_roads']}|{ENTRY}
+    wires={tuple(p) for p in c['initial_wires']}
+    return {'schema': 1, 'scenario_id': SCENARIO, 'scenario_sha256':SCENARIO_SHA256,'rules_version': 'bounded-city-v1',
+            'seed': c['seed'], 'step': 0, 'revision': 0, 'time': 0, 'status': 'running',
+            'bounds': {'width': WIDTH, 'height': HEIGHT}, 'cash': c['cash'],
+            'roads': [list(p) for p in sorted(roads)], 'wires': [list(p) for p in sorted(wires)], 'zones': [], 'next_id': 1,
+            'power': {'supply': c['power'], 'demand': 0, 'overload': False},
+            'metrics': {'spent': 0, 'demolished': 0, 'blackout_ticks': 0},
+            'limits': {'max_steps': MAX_STEPS, 'power': c['power'], 'commission_ticks': COMMISSION,
+                       'lots': [list(p) for p in LOTS], 'starting_cash': c['cash']}}
+
+
+def adjacent(p):
+    x, y = p
+    return [(x-1,y), (x+1,y), (x,y-1), (x,y+1)]
+
+
+def footprint(zone):
+    return {(x,y) for y in range(zone['y'],zone['y']+3) for x in range(zone['x'],zone['x']+3)}
+
+
+def flood(cells, start):
+    reached = set(start) & cells
+    queue = list(reached)
+    while queue:
+        p = queue.pop()
+        for q in adjacent(p):
+            if q in cells and q not in reached:
+                reached.add(q); queue.append(q)
+    return reached
+
+
+def position(action):
+    x, y = action['x'], action['y']
+    require(integer(x) and integer(y), 'invalid_schema', 'Coordinates must be integers')
+    require(0 <= x < WIDTH and 0 <= y < HEIGHT, 'out_of_bounds', 'Outside the municipal boundary')
+    return x, y
+
+
+def pay(state, amount):
+    require(state['cash'] >= amount, 'budget_exhausted', 'Municipal treasury is shared and finite')
+    state['cash'] -= amount
+    state['metrics']['spent'] += amount
+
+
+def mutate(state, action):
+    require(type(action) is dict and type(action.get('type')) is str, 'invalid_schema', 'Invalid action')
+    typ = action['type']
+    if typ == 'advance':
+        keys(action, ('type',)); return
+    if typ == 'build':
+        keys(action, ('type','kind','x','y'))
+        kind = action['kind']
+        require(type(kind) is str and kind in ('road','wire','residential','industrial'), 'tool_locked', 'Tool not available')
+        x, y = position(action)
+        p = (x,y)
+        occupied = set(PLANT) | set().union(*(footprint(z) for z in state['zones']))
+        if kind in ('residential','industrial'):
+            require(p in LOTS, 'zoning_boundary', 'Select the top-left cell of a marked 3x3 lot')
+            cells = {(xx,yy) for yy in range(y,y+3) for xx in range(x,x+3)}
+            require(not cells & (occupied | set(map(tuple,state['roads'])) | set(map(tuple,state['wires']))), 'occupied', 'This lot is occupied')
+            pay(state, BUILD_COST[kind])
+            state['zones'].append({'id':state['next_id'], 'kind':kind, 'x':x, 'y':y,
+                                   'progress':0, 'road_access':False, 'powered':False, 'active':False})
+            state['next_id'] += 1
+        else:
+            require(p not in occupied, 'occupied', 'Infrastructure cannot pass through buildings')
+            layer = 'roads' if kind == 'road' else 'wires'
+            require([x,y] not in state[layer], 'occupied', 'Infrastructure already exists')
+            # Opposite-layer crossings are allowed, as in the native road/wire tools.
+            pay(state, BUILD_COST[kind]); state[layer].append([x,y]); state[layer].sort()
+    elif typ == 'bulldoze':
+        keys(action, ('type','layer','x','y'))
+        p = position(action)
+        layer = action['layer']
+        require(type(layer) is str and layer in ('road','wire','zone'), 'invalid_schema', 'Choose the layer to remove')
+        require(p not in PLANT and not (p == ENTRY and layer == 'road'), 'fixed_facility', 'Fixed facility')
+        if layer == 'zone':
+            z = next((z for z in state['zones'] if p in footprint(z)),None)
+            require(z is not None,'empty','No zone here')
+            pay(state,1); state['zones'].remove(z)
+        else:
+            key = 'roads' if layer == 'road' else 'wires'
+            require(list(p) in state[key],'empty','Nothing on this layer')
+            pay(state,1); state[key].remove(list(p))
+        state['metrics']['demolished'] += 1
+    else:
+        raise RuleError('unknown_action','Only build, bulldoze and advance are allowed')
+
+
+def tick(state):
+    road_reached = flood(set(map(tuple,state['roads'])), {ENTRY})
+    conductive = set(PLANT) | set(map(tuple,state['wires'])) | set().union(*(footprint(z) for z in state['zones']))
+    energized = flood(conductive, set(PLANT))
+    connected = [z for z in state['zones'] if footprint(z) & energized]
+    demand = 2 * len(connected)
+    overload = demand > state['power']['supply']
+    state['power'].update(demand=demand, overload=overload)
+    if overload: state['metrics']['blackout_ticks'] += 1
+    for z in state['zones']:
+        z['road_access'] = any(q in road_reached for p in footprint(z) for q in adjacent(p))
+        z['powered'] = z in connected and not overload
+        z['active'] = z['powered'] and z['road_access']
+        z['progress'] = min(COMMISSION,z['progress']+1) if z['active'] else 0
+    state['time'] += 1
+
+
+def transition(state, action):
+    require(state['status']=='running','episode_finished','Episode step budget exhausted')
+    result = copy.deepcopy(state)
+    mutate(result, action); tick(result)
+    result['step'] += 1; result['revision'] += 1
+    if result['step'] >= MAX_STEPS: result['status'] = 'finished'
+    return result
+
+
+def score_state(state):
+    return {a:min(1.0,sum(z['progress']/COMMISSION for z in state['zones']
+                          if z['kind']==kind and z['active'])/count)
+            for a,(kind,count) in GOALS.items()}

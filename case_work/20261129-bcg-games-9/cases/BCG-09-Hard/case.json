@@ -1,0 +1,58 @@
+{
+  "case_id": "BCG-09-Hard",
+  "engine": "micropolis",
+  "source_scenario_file": "cases/BCG-09/scenario.json",
+  "scenario_file": "/authority/BCG-09-Hard/scenario.json",
+  "scenario_sha256": "4dadc076df3596172a4a2d76080ec572818b7d04e2cac4cb05d3884d078c2040",
+  "prompts": {
+    "A": "cases/BCG-09/prompt_A.txt",
+    "B": "cases/BCG-09/prompt_B.txt"
+  },
+  "port": 18409,
+  "url": "http://127.0.0.1:18409/",
+  "max_steps": 85,
+  "service_entry": "engines/micropolis/hard-v2/server.py",
+  "oracle_entry": "engines/micropolis/hard-v2/oracle.py",
+  "oracle_wrapper": "cases/BCG-09-Hard/oracle.py",
+  "trusted_authority": {
+    "runtime_owner": "trusted-host-authority-service",
+    "scenario": "/authority/BCG-09-Hard/scenario.json",
+    "scenario_mode": "0444",
+    "state_file": "/authority/BCG-09-Hard/state.json",
+    "state_mode": "0600",
+    "oracle_engine": "/authority/engine/micropolis/oracle.py",
+    "read_only_to_guest_cli": true,
+    "acl_required": true,
+    "authority_mounted_into_guest": false,
+    "production_isolation_status": "SPECIFIED_NOT_PROVEN",
+    "cooldown_audit_file": "/authority/BCG-09-Hard/state.json.cooldown.jsonl"
+  },
+  "recovery_allowlist": [
+    "/authority/BCG-09-Hard/scenario.json",
+    "/authority/BCG-09-Hard/state.json",
+    "/authority/BCG-09-Hard/service.log",
+    "/authority/BCG-09-Hard/state.json.cooldown.jsonl"
+  ],
+  "recovery_contract": {
+    "state_contains_full_event_log_and_hash_chain": true,
+    "capture_before_guest_teardown": true,
+    "read_only_host_recovery": true
+  },
+  "required_mounts": {
+    "/storage": "RAID",
+    "/vm-overlay": "RAID"
+  },
+  "scoring_contract": {
+    "score_fields": [
+      "score_a",
+      "score_b",
+      "mean_score",
+      "both_complete",
+      "joint_pass",
+      "subchecks"
+    ],
+    "joint_pass_mapping": "joint_pass := valid AND score_a == 1.0 AND score_b == 1.0 AND all joint requirements pass",
+    "action_cooldown_sec": 1.5
+  },
+  "witness_directory": "cases/BCG-09/witnesses"
+}

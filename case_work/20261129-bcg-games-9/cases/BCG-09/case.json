@@ -1,0 +1,54 @@
+{
+  "case_id": "BCG-09",
+  "engine": "micropolis",
+  "source_scenario_file": "cases/BCG-09/scenario.json",
+  "scenario_file": "/authority/BCG-09/scenario.json",
+  "scenario_sha256": "671ab727f757b58734368721aec0aca61665f7cbb81bca2d7622a82429074bbf",
+  "prompts": {
+    "A": "cases/BCG-09/prompt_A.txt",
+    "B": "cases/BCG-09/prompt_B.txt"
+  },
+  "port": 18409,
+  "url": "http://127.0.0.1:18409/",
+  "max_steps": 200,
+  "service_entry": "engines/micropolis/standard-v1/server.py",
+  "oracle_entry": "engines/micropolis/standard-v1/oracle.py",
+  "oracle_wrapper": "cases/BCG-09/oracle.py",
+  "trusted_authority": {
+    "runtime_owner": "trusted-host-authority-service",
+    "scenario": "/authority/BCG-09/scenario.json",
+    "scenario_mode": "0444",
+    "state_file": "/authority/BCG-09/state.json",
+    "state_mode": "0600",
+    "oracle_engine": "/authority/engine/micropolis/oracle.py",
+    "read_only_to_guest_cli": true,
+    "acl_required": true,
+    "authority_mounted_into_guest": false,
+    "production_isolation_status": "SPECIFIED_NOT_PROVEN"
+  },
+  "recovery_allowlist": [
+    "/authority/BCG-09/scenario.json",
+    "/authority/BCG-09/state.json",
+    "/authority/BCG-09/service.log"
+  ],
+  "recovery_contract": {
+    "state_contains_full_event_log_and_hash_chain": true,
+    "capture_before_guest_teardown": true,
+    "read_only_host_recovery": true
+  },
+  "required_mounts": {
+    "/storage": "RAID",
+    "/vm-overlay": "RAID"
+  },
+  "scoring_contract": {
+    "score_fields": [
+      "score_a",
+      "score_b",
+      "mean_score",
+      "both_complete",
+      "joint_pass"
+    ],
+    "joint_pass_mapping": "joint_pass := valid AND both_complete"
+  },
+  "witness_directory": "cases/BCG-09/witnesses"
+}

@@ -1,0 +1,251 @@
+"""Loopback-only authority and static host. Run with Python 3.10+, no packages."""
+from __future__ import annotations
+
+import argparse
+import copy
+import json
+import mimetypes
+import os
+from pathlib import Path
+import tempfile
+import threading
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import unquote, urlsplit
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from engine import ROOT, RuleError, apply_request, canonical, new_document, replay, configure_scenario
+from scenario_runtime import load as load_scenario
+
+STATIC = ROOT / "static"
+MAX_BODY = 8192
+
+
+def parse_json(data):
+    def pairs(items):
+        obj = {}
+        for k, v in items:
+            if k in obj:
+                raise ValueError("Duplicate JSON key")
+            obj[k] = v
+        return obj
+
+    def invalid_constant(value):
+        raise ValueError("Non-finite JSON number")
+
+    return json.loads(data, object_pairs_hook=pairs, parse_constant=invalid_constant)
+
+
+class Store:
+    def __init__(self, state_file, scenario_config=None):
+        self.path = Path(state_file).resolve()
+        if self.path.is_relative_to(STATIC.resolve()):
+            raise ValueError("State must never reside beneath the static web root")
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.lock = threading.RLock()
+        self.scenario_config=scenario_config
+        if self.path.exists():
+            self.document = parse_json(self.path.read_bytes())
+            replay(self.document)  # fail closed; never reset on invalid/corrupt saves
+        else:
+            self.document = new_document()
+            self._write(self.document)
+
+    def _write(self, document):
+        fd, name = tempfile.mkstemp(prefix=".adarkroom-", suffix=".tmp", dir=self.path.parent)
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+                stream.write(canonical(document) + "\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(name, self.path)
+        finally:
+            if os.path.exists(name):
+                os.unlink(name)
+
+    def state(self):
+        with self.lock:
+            return copy.deepcopy(self.document["state"])
+
+    def submit(self, request):
+        with self.lock:
+            if len(self.document["events"]) >= 10000:
+                raise RuleError("audit_limit", "Episode audit limit reached")
+            updated, status, reply = apply_request(self.document, request)
+            if updated is not self.document:
+                self._write(updated)  # commit disk before making state visible
+                self.document = updated
+            return status, reply
+
+
+class StateLease:
+    """OS-held exclusive writer lease; released even after an abrupt process exit."""
+    def __init__(self, state_file):
+        path = Path(state_file).resolve()
+        if path.is_relative_to(STATIC.resolve()):
+            raise ValueError("State must never reside beneath the static web root")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.stream = open(str(path) + ".lock", "a+b")
+        try:
+            if os.name == "nt":
+                import msvcrt
+                self.stream.seek(0, 2)
+                if self.stream.tell() == 0:
+                    self.stream.write(b"0"); self.stream.flush()
+                self.stream.seek(0)
+                msvcrt.locking(self.stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except Exception:
+            self.stream.close()
+            raise
+
+    def close(self):
+        self.stream.close()
+
+
+class LocalServer(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = False
+
+    def __init__(self, port, state_file, scenario_config=None, bind_host="127.0.0.1"):
+        self.lease = None
+        # Bind first so an occupied port does not create/modify a state file.
+        super().__init__((bind_host, port), Handler)
+        try:
+            self.lease = StateLease(state_file)
+            self.store = Store(state_file,scenario_config)
+        except Exception:
+            self.server_close()
+            raise
+
+    def server_close(self):
+        super().server_close()
+        if self.lease:
+            self.lease.close()
+            self.lease = None
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "VillageWorkshopBCBC/1"
+
+    def log_message(self, fmt, *args):
+        pass
+
+    def common_headers(self):
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Cross-Origin-Resource-Policy", "same-origin")
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; "
+                         "img-src 'self' data:; connect-src 'self'; font-src 'self'; "
+                         "object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+
+    def reply(self, status, obj):
+        body = canonical(obj).encode()
+        self.send_response(status)
+        self.common_headers()
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def valid_host(self):
+        port = self.server.server_port
+        allowed = {f"127.0.0.1:{port}", f"localhost:{port}", f"{self.server.server_address[0]}:{port}"}
+        if self.headers.get("Host") not in allowed:
+            self.reply(403, {"ok": False, "code": "bad_host"})
+            return False
+        return True
+
+    def do_GET(self):
+        if not self.valid_host():
+            return
+        path = unquote(urlsplit(self.path).path)
+        if path == "/api/state":
+            self.reply(200, self.server.store.state())
+            return
+        if path == "/api/health":
+            s=self.server.store.state(); self.reply(200, {"ok": True, "scenario": s['scenario_id'], "scenario_sha256":s['scenario_sha256'], "clock": "actions-only"})
+            return
+        if path == "/api/scenario":
+            public={k:v for k,v in self.server.store.scenario_config.items() if k not in ('targets',)}
+            payload=canonical({'scenario':public,'scenario_sha256':self.server.store.state()['scenario_sha256']}).encode()
+            self.send_response(200); self.common_headers(); self.send_header("Content-Type", "application/json; charset=utf-8"); self.send_header("Content-Length", str(len(payload))); self.end_headers(); self.wfile.write(payload); return
+        if path == "/":
+            path = "/index.html"
+        # Only shipped static assets, never source, tasks, tests, state or audit logs.
+        target = (STATIC / path.lstrip("/")).resolve()
+        if "\\" in path or not target.is_relative_to(STATIC.resolve()) or not target.is_file():
+            self.reply(404, {"ok": False, "code": "not_found"})
+            return
+        payload = target.read_bytes()
+        typ = {".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".svg": "image/svg+xml"}.get(target.suffix, mimetypes.guess_type(target)[0] or "application/octet-stream")
+        self.send_response(200)
+        self.common_headers()
+        self.send_header("Content-Type", typ + "; charset=utf-8")
+        self.send_header("Content-Length", str(len(payload)))
+        self.end_headers()
+        self.wfile.write(payload)
+
+    def do_POST(self):
+        if not self.valid_host():
+            return
+        if urlsplit(self.path).path != "/api/action":
+            self.reply(404, {"ok": False, "code": "not_found"})
+            return
+        origin = self.headers.get("Origin")
+        allowed_origins = {f"http://127.0.0.1:{self.server.server_port}", f"http://localhost:{self.server.server_port}", f"http://{self.server.server_address[0]}:{self.server.server_port}"}
+        if origin and origin not in allowed_origins:
+            self.reply(403, {"ok": False, "code": "cross_origin"})
+            return
+        if self.headers.get("Sec-Fetch-Site") == "cross-site":
+            self.reply(403, {"ok": False, "code": "cross_origin"})
+            return
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            self.reply(415, {"ok": False, "code": "json_required"})
+            return
+        try:
+            if self.headers.get("Transfer-Encoding"):
+                raise ValueError("Chunked uploads are not supported")
+            length = int(self.headers.get("Content-Length", "-1"))
+            if length < 1 or length > MAX_BODY:
+                self.reply(413, {"ok": False, "code": "body_limit"})
+                return
+            self.connection.settimeout(5)
+            request = parse_json(self.rfile.read(length))
+            status, reply = self.server.store.submit(request)
+            self.reply(status, reply)
+        except RuleError as exc:
+            self.reply(422, {"ok": False, "code": exc.code, "message": exc.message, "state": self.server.store.state()})
+        except (ValueError, UnicodeError, RecursionError):
+            self.reply(400, {"ok": False, "code": "invalid_json"})
+        except OSError:
+            self.reply(503, {"ok": False, "code": "persistence_failed"})
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, help="Must match the scenario's configured port")
+    parser.add_argument("--state-file", type=Path, help="Trusted non-web path; default is a fresh private temp directory")
+    parser.add_argument("--scenario", type=Path, help="Required immutable host/authority scenario JSON")
+    parser.add_argument("--bind-host", default="127.0.0.1", help="Bind interface; production authority should use the Guest-only bridge address")
+    args = parser.parse_args()
+    if not args.scenario: parser.error("--scenario is required for a BCG episode")
+    config, sha256 = load_scenario(args.scenario); configure_scenario(config,sha256)
+    if args.port is not None and args.port != config['port']: parser.error("--port must match scenario.port")
+    args.port=config['port']
+    path = args.state_file or Path(tempfile.mkdtemp(prefix="codesk-adarkroom-bc-")) / "state.json"
+    with LocalServer(args.port, path,config,args.bind_host) as server:
+        print(f"VillageWorkshopBC BC: http://{server.server_address[0]}:{server.server_port}/", flush=True)
+        print(f"Authority state: {server.store.path}", flush=True)
+        print("No background simulation. Ctrl+C stops only this service.", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()
