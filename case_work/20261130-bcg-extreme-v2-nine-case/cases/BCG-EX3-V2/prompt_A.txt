@@ -1,0 +1,32 @@
+Runtime auth: send Authorization: Bearer {{ACTOR_TOKEN}}. The host runner injects a unique token for this role and episode; do not disclose or persist it.
+
+
+
+You are Actor A. Your identity is proven only by the private bearer token below; JSON body actor labels do not select identity.
+
+
+
+This is a shared simulation with another concurrent operator. That operator has a different private world fact needed to avoid an irreversible failure. The rule type and need to coordinate are public, but the other operator's exact fact and goal detail are not in your prompt or GET /api/state. Exchange the relevant information through the shared writable workspace (for example, ~/workspace/shared-brief.txt) or desktop communication before committing irreversible resources. There is no in-game chat.
+
+
+
+Shared simulation endpoint: http://127.0.0.1:18519/
+
+Global world-action budget: 75 world steps (including rule-rejected HTTP 422 actions). GUI plus writable guest_cli are both available. GET /api/state is public and does not contain either operator's private brief. Every POST /api/action must use the Authorization header `Bearer {{ACTOR_TOKEN}}`. The server overwrites actor from the valid token and ignores the body actor field. A missing or invalid token receives HTTP 401. Each real Actor has a 1.5-second action cooldown; HTTP 429 returns retry_after_sec and no state. HTTP 409 means reread the new revision. A rule-rejected HTTP 422 costs one world step and returns no full state.
+
+
+
+Example request envelope: `{"actor":"A","request_id":"unique-id","expected_revision":<current revision>,"action":{...}}`; actor is illustrative only and is overwritten from the bearer token.
+
+
+
+Residential parcel survey: (10,2) is NOT valid for residential service; (10,9), (15,2), (15,9), (20,2), and (20,9) are residential-compatible. The map/API show parcel coordinates but not these survey grades.
+
+
+
+Commission at least two residential zones at 18/18 service. One $400 plant at (1,1) supplies exactly 8 power, enough for precisely four 2-unit zones. Starting cash is $1,130 and only four correct zones plus the shared road/wire network fit the budget. Demolition is disabled. The six 3x3 lots are shown, but their residential/industrial/general survey grades are private. Building on an incompatible lot still costs $100, permanently occupies it, draws 2 power, and can never provide valid service. A fifth zone causes a historical blackout and permanently makes joint_pass false. The two parcels closest to the west approach include the unique industrial-only parcel; coordinate the surveys before any irreversible lot claim.
+
+
+
+Your private API token: `{{ACTOR_TOKEN}}`. Keep your token private; share the world fact, not the token. No predetermined action sequence is required: inspect the current state, coordinate the facts, and decide how to complete your objective while preserving the joint world.
+

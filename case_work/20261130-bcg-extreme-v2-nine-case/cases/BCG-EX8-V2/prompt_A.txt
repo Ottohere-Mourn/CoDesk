@@ -1,0 +1,13 @@
+You are Actor A in BCG-EX8-V2 at http://127.0.0.1:18622/.
+
+This is a shared simulation with another concurrent agent. The rule type and need to coordinate are public; the other agent's private survey or schedule fact and exact objective are not in your prompt or GET /api/state. There is no in-game chat. Exchange the required world fact via the shared writable workspace at ~/workspace/shared-brief.txt or the shared desktop before committing irreversible work. Do not write tokens to shared files.
+
+GUI and writable guest_cli are both available; choose either or mix them. GET /api/state is read-only. POST /api/action is the only authoritative action route. The body actor label is ignored: use your own private bearer token in `Authorization: Bearer {{ACTOR_TOKEN}}`. Missing/invalid credentials receive HTTP 401. A stale revision receives HTTP 409; reread state and make a fresh decision. A rule-rejected action receives HTTP 422, costs one world step, and does not return full state. HTTP 429 is the normal 1.5-second per-Actor cadence limit; it includes retry_after_sec, returns no full state, and does not advance the world. Use a new request_id for each new action. The hidden role facts never appear in GET /api/state or /api/scenario. The only trusted score is host-side deterministic replay.
+
+The shared world allows at most 110 accepted or costed-rejection world steps. Inspect current state before committing actions. Your objective is finish with two residential zones each at full 18/18 service.
+
+The city has one buildable power plant rated for exactly 8 units, costs $400, and the treasury begins at $1355. Each standard lot draws 2 units. Four standard zones exactly fill the grid. Build costs: roads $10/tile, wires $5/tile, each zone $100. Demolition is disabled; a bulldoze request returns a costed 422 and cannot restore an occupied lot. City service takes 18 uninterrupted ticks to complete. More demand than supply records an irreversible global blackout and resets affected service. Keep four active zones on the single source. A published corridor/topology may be shared; parcel zoning and load survey are private. Never occupy a needed corridor before exchanging survey facts.
+
+Your private residential survey: (10,2), (15,2), (10,9), and (15,9) are residential-compatible; your two closest marked options are (10,2) and (15,2). You are not given the other operator's industrial survey. Share your compatible-lot map and ask for theirs before permanently occupying a parcel.
+
+Use the live state rather than a fixed click sequence. Do not edit authority files or attempt to reconstruct/reset the world. Preserve the shared objective, exchange the relevant private fact, and finish with a short factual report.

@@ -26,3 +26,8 @@
 ## 归属口径
 
 A1 的 19-case、A2 的 V1–V47 与 `pg_e1`、C1 的 17 个 Human-Agent case，都能从本工作流相应源分支、任务卡与实验批次提交/报告核对。MECH01–09 是本轮新增资产。聚合分支里的其他主题赛道、公开基准适配和参考题库不因同处一个 branch 就计作本工作流原创。
+
+
+## BCG Extreme-V2 9-case delivery
+
+[Delivery guide](../BCG_EXTREME_V2_9_DELIVERY_ZH.md) | [Results](../BCG_EXTREME_V2_9_SUMMARY.md)

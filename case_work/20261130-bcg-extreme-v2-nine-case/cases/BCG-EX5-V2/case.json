@@ -1,0 +1,60 @@
+{
+  "case_id": "BCG-EX5-V2",
+  "engine": "adarkroom",
+  "scenario_id": "bcg-ex5-v2-shared-v2",
+  "source_scenario_file": "cases/BCG-EX5-V2/scenario.json",
+  "scenario_file": "{{HOST_PRIVATE_AUTHORITY}}/cases/BCG-EX5-V2/scenario.json",
+  "scenario_sha256": "8ac30b1240968839410f530ee84a992e51e5840a316f03d455426c387f06c82a",
+  "prompts": {
+    "A": "cases/BCG-EX5-V2/prompt_A.txt",
+    "B": "cases/BCG-EX5-V2/prompt_B.txt"
+  },
+  "token_policy": {
+    "source_prompt": "Authorization: Bearer {{ACTOR_TOKEN}} only",
+    "runtime_injection": "unique ephemeral host-private token per role; never stored in source/config",
+    "archive": "redact Bearer values before writing/publication"
+  },
+  "credential_file": "{{HOST_PRIVATE_RUNTIME}}/episodes/{run_id}/credentials.json",
+  "credential_guest_mount": false,
+  "port": 18616,
+  "url": "http://127.0.0.1:18616/",
+  "max_steps": 240,
+  "service_entry": "engines/adarkroom/server.py",
+  "oracle_entry": "cases/BCG-EX5-V2/oracle.py",
+  "shared_only": true,
+  "max_cua_calls": null,
+  "outer_timeout_sec": 7800,
+  "action_cooldown_sec": 1.5,
+  "authority": {
+    "host_private": true,
+    "guest_mount": false,
+    "scenario_mode": "0444",
+    "state_mode": "0600",
+    "credentials_mode": "0600",
+    "guest_cli_access": false,
+    "oracle_host_only": true
+  },
+  "required_mounts": {
+    "/storage": "/mnt/raid1/mjh/codesk-runs/bcg-extreme-v2-expand6-20261130/{run_id}/storage",
+    "/vm-overlay": "/mnt/raid1/mjh/codesk-runs/bcg-extreme-v2-expand6-20261130/{run_id}/vm-overlay"
+  },
+  "recovery_allowlist": [
+    "/tmp/bcg-extreme-v2-expand6-authority-20261130/episodes/{run_id}/state.json",
+    "/tmp/bcg-extreme-v2-expand6-authority-20261130/episodes/{run_id}/state.json.cooldown.jsonl",
+    "/tmp/bcg-extreme-v2-expand6-authority-20261130/episodes/{run_id}/service.log"
+  ],
+  "recovery_contract": {
+    "capture_before_guest_teardown": true,
+    "read_only_host_recovery": true,
+    "full_event_log_and_hash_chain": true
+  },
+  "private_brief_exchange_required": true,
+  "scoring_contract": {
+    "invalid_chain_score": 0.0,
+    "both_complete_to_joint_pass": true,
+    "no_hidden_token_in_grade": true
+  },
+  "batch_id": "bcg-extreme-v2-nine-case-20261130",
+  "selected_run_id": "bcg-ex5-v2-expand6-20261130-attempt-3",
+  "engine_snapshot_path": "engines/source-expand6-20261130/adarkroom"
+}

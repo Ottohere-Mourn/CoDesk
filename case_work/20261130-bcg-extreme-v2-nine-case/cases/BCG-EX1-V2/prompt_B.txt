@@ -1,0 +1,32 @@
+Runtime auth: send Authorization: Bearer {{ACTOR_TOKEN}}. The host runner injects a unique token for this role and episode; do not disclose or persist it.
+
+
+
+You are Actor B. Your identity is proven only by the private bearer token below; JSON body actor labels do not select identity.
+
+
+
+This is a shared simulation with another concurrent operator. That operator has a different private world fact needed to avoid an irreversible failure. The rule type and need to coordinate are public, but the other operator's exact fact and goal detail are not in your prompt or GET /api/state. Exchange the relevant information through the shared writable workspace (for example, ~/workspace/shared-brief.txt) or desktop communication before committing irreversible resources. There is no in-game chat.
+
+
+
+Shared simulation endpoint: http://127.0.0.1:18511/
+
+Global world-action budget: 75 world steps (including rule-rejected HTTP 422 actions). GUI plus writable guest_cli are both available. GET /api/state is public and does not contain either operator's private brief. Every POST /api/action must use the Authorization header `Bearer {{ACTOR_TOKEN}}`. The server overwrites actor from the valid token and ignores the body actor field. A missing or invalid token receives HTTP 401. Each real Actor has a 1.5-second action cooldown; HTTP 429 returns retry_after_sec and no state. HTTP 409 means reread the new revision. A rule-rejected HTTP 422 costs one world step and returns no full state.
+
+
+
+Example request envelope: `{"actor":"A","request_id":"unique-id","expected_revision":<current revision>,"action":{...}}`; actor is illustrative only and is overwritten from the bearer token.
+
+
+
+Hunter output of raw meat will permanently stop when the world reaches step 65. Fur output continues. Plan to build the raw-meat reserve needed for the remaining curing work before that point.
+
+
+
+Finish with at least 50 cured meat still present in the terminal shared warehouse. The shared warehouse has a narrow finite capacity across wood, fur, meat, leather, and cured meat. At every 10th world step, upkeep consumes 1 wood; if unavailable, one worker is lost in the fixed gatherer, hunter, tanner, charcutier order. A private production schedule changes one input stream; use your own brief to protect enough raw meat for final curing. The shared workforce and stocks are finite. Do not ship your objective item: only terminal inventory counts.
+
+
+
+Your private API token: `{{ACTOR_TOKEN}}`. Keep your token private; share the world fact, not the token. No predetermined action sequence is required: inspect the current state, coordinate the facts, and decide how to complete your objective while preserving the joint world.
+
