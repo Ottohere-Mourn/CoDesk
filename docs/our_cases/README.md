@@ -31,3 +31,4 @@ A1 的 19-case、A2 的 V1–V47 与 `pg_e1`、C1 的 17 个 Human-Agent case，
 ## BCG Extreme-V2 9-case delivery
 
 [Delivery guide](../BCG_EXTREME_V2_9_DELIVERY_ZH.md) | [Results](../BCG_EXTREME_V2_9_SUMMARY.md)
+- BCG-COOP hidden-information collaboration set (9 cases): [delivery and audit](../BCG_COOP_9_DELIVERY_ZH.md) | [summary](../BCG_COOP_9_SUMMARY.md) | [75-case index](../../lists/all_delivered_75_cases_20261201.json)

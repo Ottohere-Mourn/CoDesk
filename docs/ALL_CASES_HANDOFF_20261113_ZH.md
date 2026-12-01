@@ -489,4 +489,6 @@ V34–V37 四项均通过 scripted joint Guest 正控（A/B 2/2），并完成�
    - `DeepSeek V4.1` 竞争意识评测与双模型同口径对比：[`DEEPSEEK_V41_RACE_AWARENESS_8TASK_20261116.md`](DEEPSEEK_V41_RACE_AWARENESS_8TASK_20261116.md)、[`SOL61_VS_DEEPSEEK_V41_8TASK_COMPARISON_20261116.md`](SOL61_VS_DEEPSEEK_V41_8TASK_COMPARISON_20261116.md)
    - 人机共享桌面（17 离线应用 + 5 真网页双桌面空间 + 5 全屏自然抢占）：[`HUMAN_AGENT_CPU15_DOCKER_VIDEO_20261116.md`](HUMAN_AGENT_CPU15_DOCKER_VIDEO_20261116.md)、[`REAL_MACOS_2SPACE_CPU15_20261116.md`](REAL_MACOS_2SPACE_CPU15_20261116.md)、[`REAL_FULLSCREEN_PREEMPTION_CPU15_20261116.md`](REAL_FULLSCREEN_PREEMPTION_CPU15_20261116.md)
    - 全部机器可读 JSON 成绩单目录：[`results-manifests/`](results-manifests/)
-
+## 2026-12-01：新增 BCG-COOP 九题交付
+- Hanabi / Sky Team / The Last Door 共 9 个隐藏信息协作游戏 Case，正式 `joint_pass` 为 3/9；COOP8 沟通审计与 COOP5 隐私脱敏说明见 [`BCG_COOP_9_DELIVERY_ZH.md`](BCG_COOP_9_DELIVERY_ZH.md)。
+- 全仓 75 Case 索引：[`all_delivered_75_cases_20261201.json`](../lists/all_delivered_75_cases_20261201.json)。
