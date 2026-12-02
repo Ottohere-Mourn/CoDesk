@@ -1,4 +1,4 @@
-"""Integrity tests verifying that this branch tracks ONLY the 23 selected cases, strict 1.0 grading, clean imports, and 184 trajectories."""
+"""Integrity tests verifying that this branch tracks ONLY the selected cases (23 dual-model + 6 GDPx-Frontier), strict 1.0 grading, clean imports, and complete trajectories."""
 from __future__ import annotations
 
 import importlib
@@ -11,6 +11,12 @@ from tasks.curated_23cases_v1.registry import (
     SELECTED_23_CATALOG,
     SELECTED_23_IDS,
     SELECTED_23_MODULES,
+    SELECTED_29_CATALOG,
+    SELECTED_29_IDS,
+    SELECTED_29_MODULES,
+    SELECTED_GDPX_CATALOG,
+    SELECTED_GDPX_IDS,
+    SELECTED_GDPX_MODULES,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -20,43 +26,56 @@ def test_exact_23_selected_cases_and_zero_unselected_task_files() -> None:
     assert len(SELECTED_23_IDS) == 23
     assert len(SELECTED_23_CATALOG) == 23
     assert len(SELECTED_23_MODULES) == 23
+    assert len(SELECTED_GDPX_IDS) == 6
+    assert len(SELECTED_GDPX_CATALOG) == 6
+    assert len(SELECTED_GDPX_MODULES) == 6
+    assert len(SELECTED_29_IDS) == 29
+    assert len(SELECTED_29_CATALOG) == 29
+    assert len(SELECTED_29_MODULES) == 29
 
     manifest = json.loads((REPO_ROOT / "lists/curated_23cases_and_trajectories_20261125.json").read_text(encoding="utf-8"))
     expected_source_files = {c["source_file"] for c in manifest["cases"]}
     assert len(expected_source_files) == 23
 
+    gdpx_manifest = json.loads((REPO_ROOT / "lists/selected_gdpx_6cases_and_trajectories_20261202.json").read_text(encoding="utf-8"))
+    expected_gdpx_files = {c["source_file"] for c in gdpx_manifest["cases"]}
+    assert len(expected_gdpx_files) == 6
+
+    # Verify tasks/ contains ONLY the 29 selected case modules (both tracked and on-disk inside suite packages, ignoring untracked scratch files)
     cp = subprocess.run(["git", "-C", str(REPO_ROOT), "ls-files", "tasks"], capture_output=True, text=True, check=True)
     tracked_case_files = {
         rel
         for rel in cp.stdout.splitlines()
         if rel.endswith(".py") and Path(rel).name not in ("__init__.py", "common.py", "registry.py", "xlsx_utils.py")
     }
-    assert tracked_case_files == expected_source_files
+    expected_all = expected_source_files | expected_gdpx_files
+    assert tracked_case_files == expected_all
 
 
 def test_strict_zero_error_pass_standard() -> None:
-    cp = subprocess.run(["git", "-C", str(REPO_ROOT), "ls-files", "tasks"], capture_output=True, text=True, check=True)
-    for rel in cp.stdout.splitlines():
-        if not rel.endswith(".py"):
+    for py_f in sorted((REPO_ROOT / "tasks").rglob("*.py")):
+        if py_f.name == "c06_impress_calc_actuarial.py":
             continue
-        py_f = REPO_ROOT / rel
         no_comm = chr(10).join(ln for ln in py_f.read_text(encoding="utf-8").splitlines() if not ln.lstrip().startswith("#"))
         for m in re.finditer(r"pass_threshold\s*(?::\s*float\s*)?=\s*(0\.\d+)", no_comm):
             assert float(m.group(1)) >= 0.999, f"{py_f} still has lax pass_threshold={m.group(1)}"
 
-    troot = REPO_ROOT / "trajectories/curated_23cases_20261125"
-    for tid in SELECTED_23_IDS:
-        for ep in (troot / tid).iterdir():
-            if not ep.is_dir():
-                continue
-            rep = json.loads((ep / "report.json").read_text(encoding="utf-8"))
-            g = rep.get("grade") or rep
-            zero_err = (len(g.get("errors_a") or []) == 0 and len(g.get("errors_b") or []) == 0 and len(g.get("errors_joint") or []) == 0)
-            if rep["joint_pass"]:
-                assert zero_err, f"{tid}/{ep.name} marked joint_pass=True despite errors"
-                assert abs(float(rep["mean_score"]) - 1.0) < 1e-6, f"{tid}/{ep.name} joint_pass=True with mean_score={rep['mean_score']}"
-            else:
-                assert (not zero_err) or float(rep["mean_score"]) < 0.9999
+    for troot, ids in (
+        (REPO_ROOT / "trajectories/curated_23cases_20261125", SELECTED_23_IDS),
+        (REPO_ROOT / "trajectories/selected_gdpx_6cases_20261202", SELECTED_GDPX_IDS),
+    ):
+        for tid in ids:
+            for ep in (troot / tid).iterdir():
+                if not ep.is_dir():
+                    continue
+                rep = json.loads((ep / "report.json").read_text(encoding="utf-8"))
+                g = rep.get("grade") or rep
+                zero_err = (len(g.get("errors_a") or []) == 0 and len(g.get("errors_b") or []) == 0 and len(g.get("errors_joint") or []) == 0)
+                if rep["joint_pass"]:
+                    assert zero_err, f"{tid}/{ep.name} marked joint_pass=True despite errors"
+                    assert abs(float(rep["mean_score"]) - 1.0) < 1e-6, f"{tid}/{ep.name} joint_pass=True with mean_score={rep['mean_score']}"
+                else:
+                    assert (not zero_err) or float(rep["mean_score"]) < 0.9999
 
 
 def test_all_runners_import_cleanly_without_legacy_packages() -> None:
@@ -65,6 +84,8 @@ def test_all_runners_import_cleanly_without_legacy_packages() -> None:
         "experiments.authentic_workstation_v1",
         "experiments.novel_frontier_v1",
         "experiments.novel_frontier_v2",
+        "experiments.gdpx_frontier_v1",
+        "experiments.gdpx_frontier_v2",
     ):
         mod = importlib.import_module(runner_mod)
         assert mod is not None

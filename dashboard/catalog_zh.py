@@ -30,6 +30,18 @@ BATCH_META: dict[str, dict[str, str]] = {
         "color": "#d97706",
         "desc": "聚焦 Qt5 Assistant、Blender VSE、FreeCAD 装配、QGIS 3.22 SpatiaLite 与铁路 ETCS Qt5 工具链的 5 道二期前沿题。",
     },
+    "GDPx-v1 (2h uncapped)": {
+        "label": "GDPx-v1 · 第一性原理专业一期精选 (2 题)",
+        "short": "GDPx-v1",
+        "color": "#0284c7",
+        "desc": "对标 OpenAI GDPval 高价值专业岗位的真实桌面长程任务精选：360 文件并购 VDR QoE + SPA 法务红线（GF-04）与 GIMP/MuseScore/Audacity 视听精修（GF-06）。",
+    },
+    "GDPx-v2 (2h uncapped)": {
+        "label": "GDPx-v2 · 超难第一性原理二期精选 (4 题)",
+        "short": "GDPx-v2",
+        "color": "#4f46e5",
+        "desc": "全栈原生科学工程与攻防重器精选：ImageJ 电镜衍射与电芯选批（GF2-03）、四轴 CAM 与 CalculiX 热弹耦合（GF2-05）、Blender PnP 摄影机反求与母带响度（GF2-06）、Wireshark 55 流 TLS 取证与双微服务热修复（GF2-07）。",
+    },
     "Mourn-Case": {
         "label": "Mourn-Case · CONC Batch 1 (8 题)",
         "short": "Mourn-Case",
@@ -546,6 +558,114 @@ CASE_CATALOG_ZH: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "GF-04": {
+        "title_zh": "360 份并购 VDR 尽调账册与单实例 LibreOffice：权责发生制 QoE 数据簿 vs. 抵制邮件毁约的 SPA 法务红线",
+        "summary_zh": "私募股权尽调经理与并购税务法务顾问共用 360 份混排 VDR 档案门户、Evince 已签条款清单与单实例 LibreOffice（Calc + Writer）：前者完成关联方存货未实现毛利消除、ASC 855 期后破产坏账与死区走廊 NWC 调整，后者抵制卖方催促邮件单边毁约，完成 SPA 独立条款切片红线修订并严守银团授信总额上限。",
+        "mechanism": "office_uno",
+        "domain_cat": "finance_enterprise",
+        "software_stack": ["Chromium (360-Doc VDR)", "Evince PDF", "LibreOffice Calc", "LibreOffice Writer"],
+        "contention_zh": "单进程 soffice.bin 同时承载 QoE Calc 工作簿与 SPA Writer 红线合同，叠加共享浏览器视口争抢与银团授信总额硬约束。",
+        "roles_zh": {
+            "pe_qoe_associate": {
+                "name_zh": "PE 财务尽调 QoE 经理",
+                "brief_zh": "从 360 份混排 VDR 档案核验截止性调整、内部存货未实现毛利剔除、3% 协同上限与死区 NWC 走廊并提交循环授信额度。",
+            },
+            "ma_tax_spa_counsel": {
+                "name_zh": "并购税务与 SPA 法务顾问",
+                "brief_zh": "对照 Evince 已签 Term Sheet 抵制邮件单边篡改赔偿上限，修订 SPA 第 6.4/8.2 条款红线并核定卖方交易费用与托管保函额度。",
+            },
+        },
+    },
+    "GF-06": {
+        "title_zh": "GoldiBench 多媒体视听精修室：GIMP 相机色彩匹配 + MuseScore 3 降 B 调单簧管移调 vs. Audacity 工频陷波与去咔哒",
+        "summary_zh": "调色制谱师与音频修复母带师共享同一专业多媒体桌面（GIMP 2.10、MuseScore 3、Audacity 3.2 与单实例 LibreOffice Writer）：前者完成场记板 3D 色彩校准与降 B 调单簧管移调乐谱导出，后者消除离网发电机非整频嗡声与脉冲咔哒并完成播控垫片配额协同。",
+        "mechanism": "cad_3d_media",
+        "domain_cat": "hardware_research_media",
+        "software_stack": ["GIMP 2.10", "MuseScore 3", "Audacity 3.2", "LibreOffice Writer"],
+        "contention_zh": "GIMP、MuseScore 3、Audacity 与单实例 Writer 四大重量级原生 GUI 焦点互抢、快捷键误路由及播控总时长上限耦合（Sol 共享狂跌 -90.6%）。",
+        "roles_zh": {
+            "colorist_score_engraver": {
+                "name_zh": "调色与乐谱制谱师",
+                "brief_zh": "在 GIMP 校准实拍画面色彩并在 MuseScore 3 完成降 B 调单簧管声部移调、速度核定与播控时长申报。",
+            },
+            "restoration_mastering_mixer": {
+                "name_zh": "音频修复与母带混音师",
+                "brief_zh": "在 Audacity 定位离网发电机基波/谐波陷波去噪、修复脉冲爆音，并与同伴协同控制播控垫片总时长及保存共享文档。",
+            },
+        },
+    },
+    "GF2-03": {
+        "title_zh": "ValenceForge 材料表征与寿命信息学：ImageJ 遮挡偏心电子衍射标定 vs. SQLite/Calc 48 电芯 Severson P10 选批",
+        "summary_zh": "透射电镜晶体学工程师与电化学寿命工程师共享桌面：前者在 ImageJ 读取束斑挡板遮挡的 16-bit SAED 电子衍射图，完成金多晶环相机常数漂移校正、正交像散抵消与 Ti Kβ 重叠峰剥离；后者在 DB Browser for SQLite、Evince 温箱故障日志与 Qt5 Assistant 手册中剔除污染架位电芯，求解非均匀电压插值 Severson 下十分位 P10 寿命选批并共守干燥房 14.50 kW 变压器上限。",
+        "mechanism": "qt_x11_input",
+        "domain_cat": "hardware_research_media",
+        "software_stack": ["ImageJ (16-bit SAED)", "DB Browser for SQLite", "Qt5 Assistant", "Evince PDF", "LibreOffice Calc"],
+        "contention_zh": "ImageJ 多模态测量窗、SQLiteBrowser、Qt5 Assistant 与共享单实例 Calc 工作簿 50 次焦点翻转争用，叠加干燥房 14.50 kW 总功率上限。",
+        "roles_zh": {
+            "tem_crystallography_eng": {
+                "name_zh": "TEM 电子衍射晶体学工程师",
+                "brief_zh": "在 ImageJ 拟合偏心遮挡衍射环圆心、用 Au 标样校正磁滞漂移、剥离 EDS 重叠峰并提交烧结窑功率与 Calc 晶胞参数。",
+            },
+            "electrochem_lifetime_eng": {
+                "name_zh": "电化学化成与寿命选批工程师",
+                "brief_zh": "结合 SQLite 化成台账与 Evince 温箱日志剔除异常电芯，按 Severson 对数特征回归计算批次 P10 下十分位寿命并写入共享 Calc。",
+            },
+        },
+    },
+    "GF2-05": {
+        "title_zh": "四轴转台防碰撞 CAM、CalculiX 68°C 热弹耦合有限元与 Inkscape MMC 公差：参数化 CAD/FEM vs. 颤振叶瓣图补偿 G 代码",
+        "summary_zh": "结构热力 FEM 工程师与四轴 CAM/三坐标工程师协同交付航空转台耳座：前者重算参数化 FreeCAD B-Rep 实体（判分器动态扰动重算防静态硬编码）、运行 CalculiX ccx 求解 68°C 螺栓约束非线性热拱起并在 Inkscape 审定 ASME Y14.5 MMC 最大实体补偿公差；后者从 GIMP 颤振稳定叶瓣图选定无颤转速，合成 A0/A90/A-90 三工位防撞摆动包络并叠加 28.5°C CMM 热膨胀与悬臂让刀双补偿。",
+        "mechanism": "cad_3d_media",
+        "domain_cat": "hardware_research_media",
+        "software_stack": ["FreeCAD 0.20", "CalculiX ccx", "Inkscape 1.2", "GIMP 2.10", "Evince PDF", "LibreOffice Calc"],
+        "contention_zh": "FreeCAD、Inkscape、GIMP 与共享单实例 Calc 多专业重软件并发抢焦（25 次焦点翻转 / 11 次误按键），叠加加工单元 5.80 kW 冷却功率上限。",
+        "roles_zh": {
+            "cad_thermo_fem_eng": {
+                "name_zh": "参数化 CAD 与热弹 FEM 工程师",
+                "brief_zh": "更新关联参数化 FreeCAD 模型、运行 CalculiX 68°C 热力耦合仿真并在 Inkscape 图纸签注 ASME MMC 公差结论。",
+            },
+            "cam_4axis_cmm_eng": {
+                "name_zh": "四轴转台 CAM 与三坐标工程师",
+                "brief_zh": "依据 GIMP 颤振叶瓣图选定稳定转速，生成 A0/A90/A-90 防碰撞四轴 G 代码并补偿 28.5°C 热缩与刀具悬臂让刀。",
+            },
+        },
+    },
+    "GF2-06": {
+        "title_zh": "GoldiBench 影视视效与母带：GIMP 非线性暗角调色 + Blender 3.4 3D PnP 摄影机反求 vs. Audacity 双麦相位对齐与 -24 LUFS",
+        "summary_zh": "VFX 摄影机跟踪调色师与对白修复母带师共用同一工作站：前者在 GIMP 校正 cos^4 镜头暗角与 3x3 色彩矩阵，并在运行中的 Blender 3.4 场景内利用 6 个三维靶标反求相机焦距与位姿（重投影 RMSE <= 1.8px）；后者修复双麦 84 采样反相梳状滤波、53/159Hz 陷波保留 110Hz 乐音基频，并按 ITU-R BS.1770-4 完成 -24.0 LUFS / -2.0 dBTP 母带交付与 22 GB 显存配额协同。",
+        "mechanism": "cad_3d_media",
+        "domain_cat": "hardware_research_media",
+        "software_stack": ["Blender 3.4", "GIMP 2.10", "Audacity 3.2", "LibreOffice Writer", "Chromium"],
+        "contention_zh": "在线 Blender 3.4 3D 视口、GIMP、Audacity 与共享单实例 Writer 质检报告并发抢焦，叠加工作站 22 GB GPU 显存预算耦合。",
+        "roles_zh": {
+            "vfx_matchmove_color_artist": {
+                "name_zh": "VFX 摄影机反求与调色师",
+                "brief_zh": "在 GIMP 平场暗角调色并在在线 Blender 3.4 中完成 6 靶标 PnP 相机位姿焦距反求，同步写入共享 Writer 质检报告。",
+            },
+            "dialogue_phase_mastering_eng": {
+                "name_zh": "对白相位修复与广播母带师",
+                "brief_zh": "校正双麦 84 采样极性梳状滤波、精准陷波去嗡声与削波修复，达成 BS.1770-4 -24 LUFS 响度并写入共享 Writer 报告。",
+            },
+        },
+    },
+    "GF2-07": {
+        "title_zh": "55 流 TLS Wireshark 分片重组取证 + SQLiteBrowser 去蜜罐 vs. 双在线微服务 4 漏洞热修复与零触碰 RoE",
+        "summary_zh": "DFIR 流量取证分析师与应用安全热修复工程师协同应急响应：前者在 Wireshark 4.0 解密 55 条 TLS 流，结合 DB Browser for SQLite 剔除双欺骗蜜罐、紫队演练流与 RFC 9110 ETag 中止草稿，按字节偏移去重拼接真实外泄载荷；后者在不触碰任何欺骗蜜罐的严格交战规则（RoE）下，读取 SQLite 策略表热修复在线守护进程的 JWT kid 路径穿越、GraphQL 循环片段放大、跨租户 IDOR 与最右跳 XFF 伪造，并合写单实例 Writer 取证报告。",
+        "mechanism": "qt_x11_input",
+        "domain_cat": "finance_enterprise",
+        "software_stack": ["Wireshark 4.0 (TLS)", "DB Browser for SQLite", "LibreOffice Writer", "Chromium SSO", "Evince PDF"],
+        "contention_zh": "Wireshark 4.0、SQLiteBrowser 与共享单实例 Writer 取证报告高频抢焦（47 次误路由按键，Token 暴涨 +69% 至 29.13M），叠加 SOC 384 MB 内存配额与零蜜罐 RoE。",
+        "roles_zh": {
+            "dfir_pcap_iam_analyst": {
+                "name_zh": "DFIR 网络流量与 IAM 取证分析师",
+                "brief_zh": "在 Wireshark 解密 55 条 TLS 会话并对照 SQLite 排除蜜罐、紫队与中止草稿，按 Content-Range 精确重组外泄密文并撰写取证章节。",
+            },
+            "mesh_appsec_remediation_eng": {
+                "name_zh": "微服务应用安全热修复工程师",
+                "brief_zh": "在零触碰蜜罐 RoE 下依据 SQLite 密钥与配额表热修复在线 IdP 与 GraphQL 网关四类高危漏洞，并完成共享 Writer 处置报告。",
+            },
+        },
+    },
 }
 
 PASS_STANDARD_ZH = {
@@ -605,6 +725,34 @@ JUDGE_AUDIT_FIXES: list[dict[str, Any]] = [
         "checks": ["wizard_resample", "isolated_peer_writer_dirty"],
         "title_zh": "RBS3-01 启动向导重采样 & RBS3-04 / RBS-06 单跑去连坐",
         "detail_zh": "RBS3-01 复刻评估器新增启动向导 Return 确认与关闭后主窗口重采样；RBS3-04 与 RBS-06 单人 isolated 模式不再因缺席同伴的未保存 Writer 窗口连坐扣分。",
+    },
+    {
+        "id": 8,
+        "cases": ["GF2-05"],
+        "checks": ["gcode_chatter_free_spindle_pocket", "freecad_nominal_manifold_volume", "inkscape_asme_mmc_bonus_and_stamp"],
+        "title_zh": "GF2-05 四轴立式运动学重构、G 代码模态正则修复与 GIMP 叶瓣图挂载",
+        "detail_zh": "移除 _eval_4axis_gcode 正则 \\b 误杀与末尾 S0 M5 误判；将原平行于 A 轴无法立式对刀的通孔重构为 A0.0 顶面立式沉孔 MainBoreZ；清理 task.md 表达式剧透并在启动时用 GIMP 真实挂载颤振叶瓣图。",
+    },
+    {
+        "id": 9,
+        "cases": ["GF-04"],
+        "checks": ["a_ic_inventory_profit_elim", "a_presyn_qoe_traps", "b_protective_and_sub_parity"],
+        "title_zh": "GF-04 360 份 VDR 去排序捷径、吸收内部未实现毛利难点与独立条款切片核验",
+        "detail_zh": "消除 VDR 目录前排编号捷径并迁入关联方 120% 加成期末存货未实现毛利剔除、ASC 855 期后破产坏账与死区走廊 NWC；移除 999.0M 哨兵值并对 SPA 启用 _slice_spa_clauses() 章节级核验。",
+    },
+    {
+        "id": 10,
+        "cases": ["GF2-03"],
+        "checks": ["severson_ols_batch_means", "winning_batch_c_p10_selected", "dryroom_transformer_cap_le_14p50kw"],
+        "title_zh": "GF2-03 补齐 Severson 对数特征手册定义、双插值兼容与 SQLite GUI 纵深加固",
+        "detail_zh": "补齐手册漏写的 log10(Var(DeltaQ)) 纯数理定义（零代码字面量）并兼容分段线性与三次样条电压插值；解除 TEM 表格对 14.50 kW 功率门禁的误级联，并将 48 电芯台账迁入 0700 SQLiteBrowser。",
+    },
+    {
+        "id": 11,
+        "cases": ["GF2-07"],
+        "checks": ["dechunked_payload_sha256_exact", "live_idp_jwt_kid_traversal_and_alg_fixed", "live_admin_xff_gateway_secret_enforced"],
+        "title_zh": "GF2-07 彻底清除密钥/白名单剧透、新增 ETag 中止草稿陷阱与最右跳 XFF 耦合",
+        "detail_zh": "清空工单与源码注释中的漏洞提示及网关密钥原文并迁入共享 SQLiteBrowser；新增 RFC 9110 ETag 中止草稿分片去重陷阱、吊销密钥生命周期校验与 _slice_ir_sections() 独立章节核验。",
     },
 ]
 
@@ -678,6 +826,40 @@ def translate_check_key(key: str) -> str:
         "reconcile": "对账一致",
         "audit": "审计通过",
         "pass": "通过",
+        "qoe": "QoE 尽调调整",
+        "synergy": "协同上限",
+        "nwc": "净营运资本领口",
+        "collar": "死区走廊",
+        "debt": "净负债核定",
+        "retrade": "抵制邮件毁约",
+        "covenant": "银团授信契约",
+        "uno": "单实例 UNO 同步",
+        "musescore": "MuseScore 移调乐谱",
+        "clarinet": "单簧管声部",
+        "hum": "工频嗡声陷波",
+        "declick": "脉冲爆音修复",
+        "saed": "SAED 电子衍射",
+        "lattice": "尖晶石晶格常数",
+        "eds": "EDS 重叠峰剥离",
+        "severson": "Severson 寿命回归",
+        "decile": "P10 下十分位选批",
+        "perturbed": "动态参数重算防作弊",
+        "ccx": "CalculiX 热弹有限元",
+        "mmc": "ASME MMC 实体补偿",
+        "gcode": "四轴防撞 G 代码",
+        "rotary": "转台摆动包络",
+        "deflection": "悬臂让刀补偿",
+        "pnp": "3D PnP 相机反求",
+        "vignette": "镜头暗角平场",
+        "lufs": "BS.1770-4 响度母带",
+        "wireshark": "Wireshark TLS 取证",
+        "dechunked": "HTTP 206 分片重组",
+        "jwt": "JWT kid 穿越修复",
+        "graphql": "GraphQL 配额防御",
+        "idor": "跨租户 IDOR 修复",
+        "xff": "最右跳 XFF 鉴权",
+        "honeypot": "零蜜罐触碰合规",
+        "roe": "RoE 交战规则",
     }
     clean = re.sub(r"^[abj]_", "", key)
     parts = [p for p in clean.split("_") if p]

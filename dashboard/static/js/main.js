@@ -10,7 +10,7 @@ const state = {
   view: "overview",
   aggDim: "mechanisms",
   groupBy: "mechanism",
-  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" },
+  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyGdpx: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" },
   detail: null,
   activeCaseId: null,
   activeEpName: null,
@@ -37,6 +37,7 @@ function getFilteredCases() {
     if (f.sw && !c.software_stack.includes(f.sw)) return false;
     if (f.onlyDrop && c.sensitivity_cat !== "strong_drop") return false;
     if (f.onlyCore && !c.is_core_15) return false;
+    if (f.onlyGdpx && !c.is_gdpx_case) return false;
     if (f.onlyJudgeFix && !c.has_judge_fix) return false;
     if (f.onlyMourn && !c.is_mourn_case) return false;
     if (q) {
@@ -49,9 +50,9 @@ function getFilteredCases() {
 
   const numOrInf = (v) => (v === null || v === undefined ? 999 : Number(v));
   if (f.sort === "worst_drop") items = [...items].sort((a, b) => numOrInf(a.worst_drop) - numOrInf(b.worst_drop));
-  else if (f.sort === "astra_shared") items = [...items].sort((a, b) => numOrInf(a.astra.shared.mean_score) - numOrInf(b.astra.shared.mean_score));
-  else if (f.sort === "sol_shared") items = [...items].sort((a, b) => numOrInf(a.sol.shared.mean_score) - numOrInf(b.sol.shared.mean_score));
-  else if (f.sort === "model_gap") items = [...items].sort((a, b) => Math.abs(b.model_gap_shared) - Math.abs(a.model_gap_shared));
+  else if (f.sort === "astra_shared") items = [...items].sort((a, b) => numOrInf(a.astra?.shared?.mean_score) - numOrInf(b.astra?.shared?.mean_score));
+  else if (f.sort === "sol_shared") items = [...items].sort((a, b) => numOrInf(a.sol?.shared?.mean_score) - numOrInf(b.sol?.shared?.mean_score));
+  else if (f.sort === "model_gap") items = [...items].sort((a, b) => Math.abs(b.model_gap_shared ?? 0) - Math.abs(a.model_gap_shared ?? 0));
   return items;
 }
 
@@ -115,7 +116,9 @@ async function openCase(caseId, epName = null, tab = "summary") {
   state.detail = detail;
   state.activeEpName = epName && detail.episodes.some((e) => e.ep_name === epName)
     ? epName
-    : (detail.episodes.find((e) => e.mode === "shared" && e.model === "gpt-6-astra")?.ep_name || detail.episodes[0]?.ep_name);
+    : (detail.episodes.find((e) => e.mode === "shared" && e.model === "gpt-6-astra")?.ep_name ||
+       detail.episodes.find((e) => e.mode === "shared")?.ep_name ||
+       detail.episodes[0]?.ep_name);
 
   renderCaseHeader(detail);
   const onSelectEp = (pickedEp) => {
@@ -156,13 +159,14 @@ function bindEvents() {
   document.getElementById("sortSelect").addEventListener("change", (e) => { state.filters.sort = e.target.value; refreshOverview(); });
   document.getElementById("onlyDropCheck").addEventListener("change", (e) => { state.filters.onlyDrop = e.target.checked; refreshOverview(); });
   document.getElementById("onlyCoreCheck").addEventListener("change", (e) => { state.filters.onlyCore = e.target.checked; refreshOverview(); });
+  document.getElementById("onlyGdpxCheck")?.addEventListener("change", (e) => { state.filters.onlyGdpx = e.target.checked; refreshOverview(); });
   document.getElementById("onlyJudgeFixCheck").addEventListener("change", (e) => { state.filters.onlyJudgeFix = e.target.checked; refreshOverview(); });
   document.getElementById("onlyMournCheck").addEventListener("change", (e) => { state.filters.onlyMourn = e.target.checked; refreshOverview(); });
   document.getElementById("shotModal")?.addEventListener("click", () => {
     document.getElementById("shotModal").classList.add("hidden");
   });
   document.getElementById("resetFiltersBtn").addEventListener("click", () => {
-    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" };
+    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyGdpx: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" };
     document.getElementById("searchInput").value = "";
     document.getElementById("filterBatch").value = "";
     document.getElementById("filterMech").value = "";
@@ -170,6 +174,8 @@ function bindEvents() {
     document.getElementById("sortSelect").value = "default";
     document.getElementById("onlyDropCheck").checked = false;
     document.getElementById("onlyCoreCheck").checked = false;
+    const gdpxChk = document.getElementById("onlyGdpxCheck");
+    if (gdpxChk) gdpxChk.checked = false;
     document.getElementById("onlyJudgeFixCheck").checked = false;
     document.getElementById("onlyMournCheck").checked = false;
     refreshOverview();

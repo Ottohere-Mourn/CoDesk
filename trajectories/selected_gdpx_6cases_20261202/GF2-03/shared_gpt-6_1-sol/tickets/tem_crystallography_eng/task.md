@@ -1,0 +1,8 @@
+# Principal Electron Microscopy & Phase Qualification Work Order (`tem_crystallography_eng`)
+
+## Mandate
+Identify the crystal phase, calibrated cubic/pseudo-cubic lattice constant, true specimen alpha-tilt, and transition-metal doping stoichiometry of Pilot Lot `CATH-2026-Q4`. Inspect the 16-bit `Au` calibration diffraction pattern (``/srv/desk_studio/au_poly_calib_16bit.tif``) and unknown cathode SAED pattern (``/srv/desk_studio/cathode_saed_unknown_16bit.tif``) open in **ImageJ**, the **TEM Session Log** open in **Evince** (``/srv/desk_studio/TEM_Session_and_DryRoom_Log.pdf``), the **Crystallography & EDS Deconvolution Manual** open in **Qt5 Assistant**, and the raw EDS ROI spectrum ``/workspace/tem_eds/eds_counts.csv``.
+
+## Deliverables
+1. **Crystallographic & EDS Sign-Off (``/workspace/tem_phase_report.json``)**: JSON with keys `tem_log_code` (str), `vault_ref_code` (str), `calibrated_camera_const_px_ang` (float), `corrected_lattice_a_ang` (float), `true_alpha_tilt_deg` (float), `deconvolved_v_at_pct` (float, atomic % Vanadium among transition metals `Mn + Ni + V` excluding the `Ti` sample-holder grid), `qualified_phase_id` (str, exact phase ID from the Qt5 Assistant catalog), and `selected_kiln_mode` (str).
+2. **Pilot Line Workbook (``/srv/desk_studio/Cathode_Pilot_Qualification.xlsx``)**: Populate `TEM_Crystallography` (`B2`: `calibrated_camera_const_px_ang`, `B3`: `corrected_lattice_a_ang`, `B4`: `deconvolved_v_at_pct`, `B5`: `qualified_phase_id`) and commit `Sintering_Kiln` (`B3`: `Mode_ID`, `C3`: `Power_kW`, `D3`: `'COMMITTED'`) on `Pilot_Power_Quota` in **LibreOffice Calc** within the `14.50 kW` dry-room transformer limit.

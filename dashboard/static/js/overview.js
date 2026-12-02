@@ -37,14 +37,14 @@ export function renderGradingBanner(ov, onOpenCase) {
           <div class="grading-banner-title">
             <span>${esc(ps.title || "严格全对判分标准（pass_threshold = 1.0）")}</span>
             <span class="badge badge-green">零容错全对口径</span>
-            <span class="badge badge-blue">7 处 Judge 误伤清零（覆盖 ${ov.judge_fixed_case_count || 9} 题）</span>
+            <span class="badge badge-blue">${fixes.length} 处 Judge/源码复核修订（覆盖 ${ov.judge_fixed_case_count || 13} 题）</span>
             ${ps.commit ? `<span class="badge badge-slate" style="font-family:var(--mono)">commit ${esc(ps.commit)} · ${esc(ps.audit_date || "")}</span>` : ""}
           </div>
           <p class="grading-banner-text">${esc(ps.summary || "")}</p>
         </div>
       </div>
       <details class="fold-box" style="margin-top:8px">
-        <summary>展开查看 7 处判分器（Judge）人工/代码复核修正明细（点击题号直达详情）</summary>
+        <summary>展开查看 ${fixes.length} 处判分器（Judge）与第一性原理题库复核修正明细（点击题号直达详情）</summary>
         <div class="audit-list">${fixCards}</div>
       </details>
     </div>`;
@@ -58,24 +58,31 @@ export function renderKpiGrid(ov) {
   const sol = ov.overall_summary["gpt-6.1-sol"];
   const ast = ov.overall_summary["gpt-6-astra"];
   const ns = ov.nonsat_summary;
+  const gf = ov.gdpx_summary || { count: 0 };
+  const s29 = ov.selected_29_sol_summary;
   const ms = ov.mourn_summary || { count: 0 };
   const sharedGapAll = ast.shared_mean - sol.shared_mean;
   const sharedGapNs = ns.astra_shared_mean - ns.sol_shared_mean;
   const cards = [
     {
-      label: "归档总规模（23 题双模 + 8 题 Mourn-Case）",
+      label: `归档总规模（${ov.selected_cases_count || 29} 题精选 + ${ms.count} 题 Mourn-Case）`,
       value: `${ov.total_cases} 题 / ${ov.total_episodes} 局`,
       sub: `<span>${ov.total_agent_trajectories} 条角色轨迹</span><span>判分标准：<code>pass=1.0</code></span><span>推理：<code>${esc(ov.reasoning_effort)}</code></span>`,
     },
     {
       label: "GPT-6.1-Sol (high) 全量 23 题（严格 1.0）",
       value: `${fmtPct(sol.baseline_mean)} → ${fmtPct(sol.shared_mean)}`,
-      sub: `<span>共享退化 ${fmtDelta(sol.delta_mean)}</span><span>严格通过 ${esc(sol.baseline_joint_pass)} → ${esc(sol.shared_joint_pass)}</span>`,
+      sub: `<span>共享退化 ${fmtDelta(sol.delta_mean)}</span><span>严格通过 ${esc(sol.baseline_joint_pass)} → ${esc(sol.shared_joint_pass)}</span>${s29 ? `<span>含 GDPx 共 ${s29.count} 题：${fmtPct(s29.sol_baseline_mean)}→${fmtPct(s29.sol_shared_mean)}</span>` : ""}`,
     },
     {
       label: "GPT-6-Astra (high) 全量 23 题（严格 1.0）",
       value: `${fmtPct(ast.baseline_mean)} → ${fmtPct(ast.shared_mean)}`,
       sub: `<span>共享退化 ${fmtDelta(ast.delta_mean)}</span><span>严格通过 ${esc(ast.baseline_joint_pass)} → ${esc(ast.shared_joint_pass)}</span><span>Shared 领先 Sol ${fmtDelta(sharedGapAll)}</span>`,
+    },
+    {
+      label: `GDPx-Frontier 精选（${gf.count} 题 · GF / GF2）`,
+      value: `${fmtPct(gf.sol_baseline_mean)} → ${fmtPct(gf.sol_shared_mean)}`,
+      sub: `<span>Sol 共享退化 ${fmtDelta(gf.sol_delta_mean)}</span><span>严格通过 ${esc(gf.sol_baseline_pass)} → ${esc(gf.sol_shared_pass)}</span><span>显著掉分 ${gf.drop_cases_count}/${gf.count} 题</span>`,
     },
     {
       label: `非饱和核心区分集（${ns.count} 题 · 剔除 8 题满平）`,
@@ -134,15 +141,19 @@ export function renderAggCharts(ov, dim, activeFilters, onPick) {
                   </div>
                   <span class="mini-bar-num" title="共享均分 / 退化幅度（严格全对率 ${fmtPct(r.sol_shared_pass_rate)}）">${fmtPct(r.sol_shared)} ${fmtDelta(r.sol_delta)}</span>
                 </div>
-                <div class="mini-bar-row">
-                  <span style="color:#7c3aed;font-weight:700">Astra</span>
-                  <div class="mini-bar-track">
-                    <div class="mini-bar-base" style="width:${((r.astra_baseline || 0) * 100).toFixed(1)}%;background:#7c3aed"></div>
-                    <div class="mini-bar-shared" style="width:${((r.astra_shared || 0) * 100).toFixed(1)}%;background:#7c3aed"></div>
-                  </div>
-                  <span class="mini-bar-num" title="共享均分 / 退化幅度（严格全对率 ${fmtPct(r.astra_shared_pass_rate)}）">${fmtPct(r.astra_shared)} ${fmtDelta(r.astra_delta)}</span>
-                </div>
-                <div class="muted-label" style="margin-top:6px;font-size:11px;font-family:var(--mono)">严格全对率(Shared)：Sol ${fmtPct(r.sol_shared_pass_rate)} · Astra ${fmtPct(r.astra_shared_pass_rate)}${r.mourn_count ? `（另含 ${r.mourn_count} 题 Mourn-Case）` : ""}</div>`
+                ${
+                  r.has_astra
+                    ? `<div class="mini-bar-row">
+                        <span style="color:#7c3aed;font-weight:700">Astra</span>
+                        <div class="mini-bar-track">
+                          <div class="mini-bar-base" style="width:${((r.astra_baseline || 0) * 100).toFixed(1)}%;background:#7c3aed"></div>
+                          <div class="mini-bar-shared" style="width:${((r.astra_shared || 0) * 100).toFixed(1)}%;background:#7c3aed"></div>
+                        </div>
+                        <span class="mini-bar-num" title="共享均分 / 退化幅度（严格全对率 ${fmtPct(r.astra_shared_pass_rate)}）">${fmtPct(r.astra_shared)} ${fmtDelta(r.astra_delta)}</span>
+                      </div>
+                      <div class="muted-label" style="margin-top:6px;font-size:11px;font-family:var(--mono)">严格全对率(Shared)：Sol ${fmtPct(r.sol_shared_pass_rate)} · Astra ${fmtPct(r.astra_shared_pass_rate)}${r.astra_count < r.dual_count ? `（Astra 覆盖 ${r.astra_count}/${r.dual_count} 题）` : ""}${r.mourn_count ? `（另含 ${r.mourn_count} 题 Mourn-Case）` : ""}</div>`
+                    : `<div class="muted-label" style="margin-top:6px;font-size:11px;font-family:var(--mono)">严格全对率(Shared)：Sol ${fmtPct(r.sol_shared_pass_rate)} · 第一性原理精选（GPT-6.1-Sol 已完测）</div>`
+                }`
           }
         </div>`;
     })
@@ -213,6 +224,17 @@ function renderCaseCard(c) {
                 <div class="score-vals" style="font-size:12px">A:${c.mourn_run.steps_a} 步 · B:${c.mourn_run.steps_b} 步</div>
               </div>
             </div>`
+          : !c.astra
+          ? `<div class="score-pair">
+              <div class="score-box">
+                <div class="score-box-head"><span style="color:#2563eb">GPT-6.1-Sol</span>${fmtDelta(c.sol.delta)}</div>
+                <div class="score-vals">${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)} → ${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)}</div>
+              </div>
+              <div class="score-box">
+                <div class="score-box-head"><span>Shared 竞争遥测</span><span class="muted-label">${esc(c.batch_short)}</span></div>
+                <div class="score-vals" style="font-size:12px">焦点 ${c.shared_metrics?.["gpt-6.1-sol"]?.focus_flips ?? 0} · 误键 ${c.shared_metrics?.["gpt-6.1-sol"]?.misrouted_keystrokes ?? 0}</div>
+              </div>
+            </div>`
           : `<div class="score-pair">
               <div class="score-box">
                 <div class="score-box-head"><span style="color:#2563eb">GPT-6.1-Sol</span>${fmtDelta(c.sol.delta)}</div>
@@ -252,7 +274,7 @@ function renderCompactTable(cases) {
               <td><span class="badge badge-purple">${esc(c.mechanism_short)}</span></td>
               <td><strong>${esc(c.title_zh)}</strong> ${c.has_judge_fix ? `<span class="badge badge-cyan">Judge 已修订</span>` : ""}<div class="muted-label">${esc(c.software_stack.join(" · "))}</div></td>
               <td style="font-family:var(--mono)">${c.is_mourn_case ? `6-Sol Shared: ${fmtScore(c.mourn_run.score_a)} / ${fmtScore(c.mourn_run.score_b)}` : `${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)} → ${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)} ${fmtDelta(c.sol.delta)}`}</td>
-              <td style="font-family:var(--mono)">${c.is_mourn_case ? `📸 ${c.mourn_run.screenshots_total} 截屏 (Shared-Only)` : `${fmtScore(c.astra.baseline.mean_score)}${passTag(c.astra.baseline.joint_pass)} → ${fmtScore(c.astra.shared.mean_score)}${passTag(c.astra.shared.joint_pass)} ${fmtDelta(c.astra.delta)}`}</td>
+              <td style="font-family:var(--mono)">${c.is_mourn_case ? `📸 ${c.mourn_run.screenshots_total} 截屏 (Shared-Only)` : !c.astra ? `焦点 ${c.shared_metrics?.["gpt-6.1-sol"]?.focus_flips ?? 0} · 误键 ${c.shared_metrics?.["gpt-6.1-sol"]?.misrouted_keystrokes ?? 0} (待补测 Astra)` : `${fmtScore(c.astra.baseline.mean_score)}${passTag(c.astra.baseline.joint_pass)} → ${fmtScore(c.astra.shared.mean_score)}${passTag(c.astra.shared.joint_pass)} ${fmtDelta(c.astra.delta)}`}</td>
               <td><button class="btn-primary" data-open-tab="trajectory">查看轨迹</button></td>
             </tr>`
             )
@@ -342,6 +364,25 @@ export function renderMatrixView(ov, onOpenCase) {
       const shEpSol = c.episode_dirs.find((e) => e.startsWith("shared_") && e.includes("sol")) || "";
       const baseEpAst = c.episode_dirs.find((e) => !e.startsWith("shared_") && e.includes("astra")) || "";
       const shEpAst = c.episode_dirs.find((e) => e.startsWith("shared_") && e.includes("astra")) || "";
+      if (!c.astra) {
+        const solTel = (c.shared_metrics && c.shared_metrics["gpt-6.1-sol"]) || {};
+        const sw = solTel.interleaving_role_switches ?? "—";
+        const flips = solTel.focus_flips ?? "—";
+        return `
+          <tr>
+            <td><span class="case-id" style="cursor:pointer" data-cid="${esc(c.id)}" data-ep="${esc(shEpSol)}">${esc(c.id)}</span></td>
+            <td><span class="badge badge-blue">${esc(c.batch_short)}</span></td>
+            <td><span class="badge badge-purple">${esc(c.mechanism_short)}</span></td>
+            <td style="min-width:240px"><strong>${esc(c.title_zh)}</strong> ${c.has_judge_fix ? `<span class="badge badge-cyan">已深修</span>` : ""} <span class="badge badge-amber">GDPx 精选</span></td>
+            <td class="score-cell ${scoreClass(c.sol.baseline.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(baseEpSol)}">${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)}</td>
+            <td class="score-cell ${scoreClass(c.sol.shared.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(shEpSol)}">${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)}</td>
+            <td style="text-align:center;font-family:var(--mono)">${fmtDelta(c.sol.delta)}</td>
+            <td style="text-align:center;color:var(--muted)">—</td>
+            <td style="text-align:center;color:var(--muted)">—</td>
+            <td style="text-align:center;color:var(--muted)">—</td>
+            <td style="font-family:var(--mono);white-space:nowrap">Sol 切换 ${sw} / 焦点 ${flips}</td>
+          </tr>`;
+      }
       const astTel = (c.shared_metrics && c.shared_metrics["gpt-6-astra"]) || {};
       const sw = astTel.interleaving_role_switches ?? "—";
       const flips = astTel.focus_flips ?? "—";

@@ -29,6 +29,8 @@ export function renderCaseHeader(detail) {
           ${
             c.is_mourn_case
               ? `<span class="badge badge-mourn">Mourn-Case</span><span class="badge badge-slate">📸 ${c.mourn_run?.screenshots_total || 0} 张真实截屏</span>`
+              : c.is_gdpx_case
+              ? `<span class="badge badge-amber">GDPx 第一性原理精选</span><span class="badge ${c.sensitivity_cat === "strong_drop" ? "badge-red" : "badge-green"}">${esc(c.sensitivity_zh)}</span>`
               : `<span class="badge ${c.is_core_15 ? "badge-amber" : "badge-green"}">${c.is_core_15 ? "15 题核心区分集" : "双模满平 (1.0→1.0)"}</span>`
           }
           ${c.has_judge_fix ? `<span class="badge badge-green">Judge 已修订</span>` : ""}
@@ -154,7 +156,7 @@ export function renderSummaryTab(detail, activeEp) {
     : "";
 
   return `
-    <h3 style="margin:0 0 10px">四局评测成绩与交互强度横向对照</h3>
+    <h3 style="margin:0 0 10px">各局评测成绩与交互强度横向对照</h3>
     <div class="table-scroll">
       <table class="data-table">
         <thead>

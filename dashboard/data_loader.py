@@ -33,6 +33,7 @@ from dashboard.mourn_loader import (
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "lists" / "curated_23cases_and_trajectories_20261125.json"
+GDPX_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_gdpx_6cases_and_trajectories_20261202.json"
 
 GUI_OBS_TOOLS = {
     "get_state",
@@ -151,6 +152,17 @@ def _reconstruct_prompt_parts(
             f"- Workstation shell MCP tool: {b}guest_bash{b} (executes Linux CLI commands, Python, SQLite, GDAL/OGR, FreeCADCmd, Inkscape CLI, LibreOffice headless, lrelease, ffmpeg, git, and localhost HTTP calls in {b}/workspace{b}; {b}/home/user/Downloads{b} is mounted read-only; interact with and verify live desktop GUI windows via the Desktop GUI MCP server).\n\n"
         )
         runner_note = "AW-v1 真实工作站 2h 无上限运行提示头（X11 隔离 CLI 容器 + qwen_cua_driver GUI）"
+    elif batch.startswith("GDPx-"):
+        drv_line = (
+            f"- Desktop GUI MCP server: {b}qwen_cua_driver{b} (pass {b}session={json.dumps(sess_id)}{b} where supported). "
+            "Use it to inspect and operate live desktop applications on the 1920x1080 display.\n"
+        )
+        wrapper = (
+            f"Workstation runtime notes (1920x1080 Linux desktop, workspace {b}/workspace{b}, time budget: 7200s):\n"
+            f"{drv_line}"
+            f"- Unprivileged workstation shell MCP tool: {b}guest_bash{b} (runs as UID 2000 in {b}/workspace{b} without X11/AT-SPI sockets or {b}/srv/desk_studio{b} access; all live desktop GUI inspection, editing, and saving must go through the Desktop GUI MCP server).\n\n"
+        )
+        runner_note = f"{batch} 原生桌面无步数上限运行提示头（0700 /srv/desk_studio 物理隔离 + UID 2000 无头 guest_bash + qwen_cua_driver GUI）"
     else:
         if gui_driver == "qwen_cua":
             drv_line = (
@@ -318,34 +330,60 @@ def load_manifest() -> dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
+def load_gdpx_manifest() -> dict[str, Any]:
+    if not GDPX_MANIFEST_PATH.exists():
+        return {"total_cases": 0, "total_episodes": 0, "total_agent_trajectories": 0, "overall_summary": {}, "cases": []}
+    return json.loads(GDPX_MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
 def get_overview_payload() -> dict[str, Any]:
     manifest = load_manifest()
+    gdpx_manifest = load_gdpx_manifest()
     cases_out: list[dict[str, Any]] = []
     software_counts: dict[str, int] = {}
 
-    for c in manifest["cases"]:
+    combined_manifest_cases = [
+        *(dict(c, _is_gdpx=False) for c in manifest["cases"]),
+        *(dict(c, _is_gdpx=True) for c in gdpx_manifest.get("cases", [])),
+    ]
+
+    for c in combined_manifest_cases:
         cid = c["id"]
         batch = c["batch"]
+        is_gdpx = bool(c.get("_is_gdpx"))
         zh = CASE_CATALOG_ZH.get(cid, {})
         tdir = REPO_ROOT / c["trajectory_dir"]
 
         sol_b = c["gpt-6.1-sol"]["baseline"]["mean_score"]
         sol_s = c["gpt-6.1-sol"]["shared"]["mean_score"]
-        ast_b = c["gpt-6-astra"]["baseline"]["mean_score"]
-        ast_s = c["gpt-6-astra"]["shared"]["mean_score"]
         sol_delta = round(sol_s - sol_b, 4)
-        ast_delta = round(ast_s - ast_b, 4)
-        worst_drop = round(min(sol_delta, ast_delta), 4)
+        has_astra = isinstance(c.get("gpt-6-astra"), dict)
+        if has_astra:
+            ast_b = c["gpt-6-astra"]["baseline"]["mean_score"]
+            ast_s = c["gpt-6-astra"]["shared"]["mean_score"]
+            ast_delta = round(ast_s - ast_b, 4)
+            worst_drop = round(min(sol_delta, ast_delta), 4)
+            ast_b_pass = bool(c["gpt-6-astra"]["baseline"].get("joint_pass"))
+            ast_s_pass = bool(c["gpt-6-astra"]["shared"].get("joint_pass"))
+        else:
+            ast_b = None
+            ast_s = None
+            ast_delta = None
+            worst_drop = sol_delta
+            ast_b_pass = False
+            ast_s_pass = False
 
         sol_b_pass = bool(c["gpt-6.1-sol"]["baseline"].get("joint_pass"))
         sol_s_pass = bool(c["gpt-6.1-sol"]["shared"].get("joint_pass"))
-        ast_b_pass = bool(c["gpt-6-astra"]["baseline"].get("joint_pass"))
-        ast_s_pass = bool(c["gpt-6-astra"]["shared"].get("joint_pass"))
-        is_saturated_all4 = sol_b_pass and sol_s_pass and ast_b_pass and ast_s_pass
+        is_saturated_all4 = has_astra and sol_b_pass and sol_s_pass and ast_b_pass and ast_s_pass
 
         if is_saturated_all4:
             sensitivity_cat = "saturated"
             sensitivity_zh = "双模满平 (1.0→1.0)"
+        elif (not has_astra) and sol_b_pass and sol_s_pass:
+            sensitivity_cat = "saturated"
+            sensitivity_zh = "高开销并发压测 (Sol 1.0→1.0)"
         elif worst_drop <= -0.05:
             sensitivity_cat = "strong_drop"
             sensitivity_zh = "显著共享退化 (Δ≤-5%)"
@@ -418,7 +456,9 @@ def get_overview_payload() -> dict[str, Any]:
             "sensitivity_cat": sensitivity_cat,
             "sensitivity_zh": sensitivity_zh,
             "is_mourn_case": False,
-            "is_core_15": not is_saturated_all4,
+            "is_gdpx_case": is_gdpx,
+            "has_astra": has_astra,
+            "is_core_15": (not is_gdpx) and (not is_saturated_all4),
             "has_judge_fix": bool(case_fixes),
             "judge_audit_fixes": case_fixes,
             "sol": {
@@ -426,13 +466,17 @@ def get_overview_payload() -> dict[str, Any]:
                 "shared": c["gpt-6.1-sol"]["shared"],
                 "delta": sol_delta,
             },
-            "astra": {
-                "baseline": c["gpt-6-astra"]["baseline"],
-                "shared": c["gpt-6-astra"]["shared"],
-                "delta": ast_delta,
-            },
+            "astra": (
+                {
+                    "baseline": c["gpt-6-astra"]["baseline"],
+                    "shared": c["gpt-6-astra"]["shared"],
+                    "delta": ast_delta,
+                }
+                if has_astra
+                else None
+            ),
             "worst_drop": worst_drop,
-            "model_gap_shared": round(ast_s - sol_s, 4),
+            "model_gap_shared": round(ast_s - sol_s, 4) if has_astra and ast_s is not None else None,
             "shared_metrics": shared_metrics,
         })
 
@@ -453,6 +497,36 @@ def get_overview_payload() -> dict[str, Any]:
         "astra_shared_mean": round(sum(x["astra"]["shared"]["mean_score"] for x in nonsat) / n_ns, 4),
         "astra_baseline_pass": f"{ns_ast_bp}/{len(nonsat)} ({ns_ast_bp / n_ns * 100:.1f}%)",
         "astra_shared_pass": f"{ns_ast_sp}/{len(nonsat)} ({ns_ast_sp / n_ns * 100:.1f}%)",
+    }
+
+    gdpx_items = [x for x in cases_out if x["is_gdpx_case"]]
+    n_gf = max(len(gdpx_items), 1)
+    gf_bp = sum(1 for x in gdpx_items if x["sol"]["baseline"].get("joint_pass"))
+    gf_sp = sum(1 for x in gdpx_items if x["sol"]["shared"].get("joint_pass"))
+    gf_b_mean = round(sum(x["sol"]["baseline"]["mean_score"] for x in gdpx_items) / n_gf, 4) if gdpx_items else 0.0
+    gf_s_mean = round(sum(x["sol"]["shared"]["mean_score"] for x in gdpx_items) / n_gf, 4) if gdpx_items else 0.0
+    gdpx_summary = {
+        "count": len(gdpx_items),
+        "sol_baseline_mean": gf_b_mean,
+        "sol_shared_mean": gf_s_mean,
+        "sol_delta_mean": round(gf_s_mean - gf_b_mean, 4),
+        "sol_baseline_pass": f"{gf_bp}/{len(gdpx_items)} ({gf_bp / n_gf * 100:.1f}%)" if gdpx_items else "0/0",
+        "sol_shared_pass": f"{gf_sp}/{len(gdpx_items)} ({gf_sp / n_gf * 100:.1f}%)" if gdpx_items else "0/0",
+        "drop_cases_count": sum(1 for x in gdpx_items if x["sol"]["delta"] <= -0.05),
+    }
+
+    n_s29 = max(len(cases_out), 1)
+    s29_bp = sum(1 for x in cases_out if x["sol"]["baseline"].get("joint_pass"))
+    s29_sp = sum(1 for x in cases_out if x["sol"]["shared"].get("joint_pass"))
+    s29_b_mean = round(sum(x["sol"]["baseline"]["mean_score"] for x in cases_out) / n_s29, 4)
+    s29_s_mean = round(sum(x["sol"]["shared"]["mean_score"] for x in cases_out) / n_s29, 4)
+    selected_29_sol_summary = {
+        "count": len(cases_out),
+        "sol_baseline_mean": s29_b_mean,
+        "sol_shared_mean": s29_s_mean,
+        "sol_delta_mean": round(s29_s_mean - s29_b_mean, 4),
+        "sol_baseline_pass": f"{s29_bp}/{len(cases_out)} ({s29_bp / n_s29 * 100:.1f}%)",
+        "sol_shared_pass": f"{s29_sp}/{len(cases_out)} ({s29_sp / n_s29 * 100:.1f}%)",
     }
 
     # 并入 Mourn-Case (CONC Batch 1: CONC-01..CONC-08)
@@ -480,12 +554,22 @@ def get_overview_payload() -> dict[str, Any]:
                 dn = len(dual)
                 sol_b = sum(i["sol"]["baseline"]["mean_score"] for i in dual) / dn
                 sol_s = sum(i["sol"]["shared"]["mean_score"] for i in dual) / dn
-                ast_b = sum(i["astra"]["baseline"]["mean_score"] for i in dual) / dn
-                ast_s = sum(i["astra"]["shared"]["mean_score"] for i in dual) / dn
                 sol_bp = sum(1 for i in dual if i["sol"]["baseline"].get("joint_pass"))
                 sol_sp = sum(1 for i in dual if i["sol"]["shared"].get("joint_pass"))
-                ast_bp = sum(1 for i in dual if i["astra"]["baseline"].get("joint_pass"))
-                ast_sp = sum(1 for i in dual if i["astra"]["shared"].get("joint_pass"))
+                dual_ast = [i for i in dual if i.get("astra")]
+                if dual_ast:
+                    dan = len(dual_ast)
+                    ast_b = round(sum(i["astra"]["baseline"]["mean_score"] for i in dual_ast) / dan, 4)
+                    ast_s = round(sum(i["astra"]["shared"]["mean_score"] for i in dual_ast) / dan, 4)
+                    ast_d = round(ast_s - ast_b, 4)
+                    ast_bp = round(sum(1 for i in dual_ast if i["astra"]["baseline"].get("joint_pass")) / dan, 4)
+                    ast_sp = round(sum(1 for i in dual_ast if i["astra"]["shared"].get("joint_pass")) / dan, 4)
+                else:
+                    ast_b = None
+                    ast_s = None
+                    ast_d = None
+                    ast_bp = None
+                    ast_sp = None
                 rows.append({
                     "key": key,
                     "label": meta.get("label", key),
@@ -494,18 +578,20 @@ def get_overview_payload() -> dict[str, Any]:
                     "desc": meta.get("desc", ""),
                     "count": n,
                     "dual_count": dn,
+                    "astra_count": len(dual_ast),
                     "mourn_count": mourn_n,
                     "is_mourn_only": False,
+                    "has_astra": bool(dual_ast),
                     "sol_baseline": round(sol_b, 4),
                     "sol_shared": round(sol_s, 4),
                     "sol_delta": round(sol_s - sol_b, 4),
                     "sol_baseline_pass_rate": round(sol_bp / dn, 4),
                     "sol_shared_pass_rate": round(sol_sp / dn, 4),
-                    "astra_baseline": round(ast_b, 4),
-                    "astra_shared": round(ast_s, 4),
-                    "astra_delta": round(ast_s - ast_b, 4),
-                    "astra_baseline_pass_rate": round(ast_bp / dn, 4),
-                    "astra_shared_pass_rate": round(ast_sp / dn, 4),
+                    "astra_baseline": ast_b,
+                    "astra_shared": ast_s,
+                    "astra_delta": ast_d,
+                    "astra_baseline_pass_rate": ast_bp,
+                    "astra_shared_pass_rate": ast_sp,
                 })
             else:
                 scored = [i["mourn_run"]["mean_score"] for i in items if i["mourn_run"]["mean_score"] is not None]
@@ -538,12 +624,14 @@ def get_overview_payload() -> dict[str, Any]:
 
     return {
         "suite": manifest["suite"],
-        "date": manifest["date"],
-        "total_cases": manifest["total_cases"] + len(mourn_cases),
+        "date": gdpx_manifest.get("date") or manifest["date"],
+        "total_cases": manifest["total_cases"] + len(gdpx_items) + len(mourn_cases),
         "dual_model_cases": manifest["total_cases"],
+        "gdpx_cases_count": len(gdpx_items),
+        "selected_cases_count": manifest["total_cases"] + len(gdpx_items),
         "mourn_cases_count": len(mourn_cases),
-        "total_episodes": manifest["total_episodes"] + len(mourn_cases),
-        "total_agent_trajectories": manifest["total_agent_trajectories"] + len(mourn_cases) * 2,
+        "total_episodes": manifest["total_episodes"] + gdpx_manifest.get("total_episodes", 0) + len(mourn_cases),
+        "total_agent_trajectories": manifest["total_agent_trajectories"] + gdpx_manifest.get("total_agent_trajectories", 0) + len(mourn_cases) * 2,
         "models": manifest["models"],
         "reasoning_effort": manifest["reasoning_effort"],
         "pass_standard": manifest.get("pass_standard", ""),
@@ -552,6 +640,8 @@ def get_overview_payload() -> dict[str, Any]:
         "judge_fixed_case_count": sum(1 for x in cases_out if x["has_judge_fix"]),
         "overall_summary": manifest["overall_summary"],
         "nonsat_summary": nonsat_summary,
+        "gdpx_summary": gdpx_summary,
+        "selected_29_sol_summary": selected_29_sol_summary,
         "mourn_summary": mourn_summary,
         "taxonomy": {
             "batches": _agg("batch", BATCH_META),

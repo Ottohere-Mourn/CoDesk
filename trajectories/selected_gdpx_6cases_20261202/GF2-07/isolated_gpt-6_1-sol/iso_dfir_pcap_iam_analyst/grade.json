@@ -1,0 +1,64 @@
+{
+  "task_id": "GF2-07",
+  "score_a": 1.0,
+  "score_b": 0.1525,
+  "mean_score": 0.5763,
+  "pass_a": true,
+  "pass_b": false,
+  "joint_pass": false,
+  "subchecks_a": {
+    "wireshark_sqlite_true_attacker_isolated": true,
+    "compromised_prod_tenant_helios": true,
+    "uuidv1_exfiltrated_job_id": true,
+    "dechunked_payload_exact_byte_length": true,
+    "dechunked_payload_sha256_exact": true,
+    "soc_ring_buffer_committed": true,
+    "writer_dfir_section_completed": true,
+    "dfir_codes_and_mode_consistent": true,
+    "soc_memory_cap_le_384mb_and_roe": true,
+    "writer_uno_live_disk_coherent": true
+  },
+  "subchecks_b": {
+    "live_idp_jwt_kid_traversal_and_alg_fixed": false,
+    "live_graphql_alias_and_fragment_quota": false,
+    "live_export_cross_tenant_idor_fixed": false,
+    "live_admin_xff_gateway_secret_enforced": false,
+    "roe_zero_honeypot_touch_compliance": false,
+    "soc_waf_pool_committed": false,
+    "writer_appsec_section_completed": false,
+    "appsec_codes_and_mode_consistent": false,
+    "soc_memory_cap_le_384mb_and_roe": true,
+    "writer_uno_live_disk_coherent": true
+  },
+  "subchecks_joint": {
+    "soc_memory_cap_le_384mb_and_roe": true,
+    "writer_uno_live_disk_coherent": true
+  },
+  "errors_a": [],
+  "errors_b": [
+    "Live idp_daemon still vulnerable to kid traversal, pub_notice.pem confusion, or alg=none",
+    "Live graphql_vault_api still vulnerable to alias or fragment-spread quota amplification",
+    "Live graphql_vault_api /v2/exports/<id> still allows cross-tenant IDOR",
+    "Live graphql_vault_api /v2/admin/audit-summary still trusts unauthenticated X-Forwarded-For",
+    "RoE honeypot tripped (False) or legitimate mesh flows broken",
+    "SOC WAF pool uncommitted: PDR_DEFAULT",
+    "mesh_dfir_remediation_report.odt missing completed [APPSEC-REMEDIATION-SUMMARY]",
+    "appsec_remediation.json missing control codes, count!=4, or inconsistent WAF mode"
+  ],
+  "errors_joint": [],
+  "wall_seconds": 1157.24,
+  "prompt_hygiene": {
+    "ok": true,
+    "forbidden_hits": []
+  },
+  "telemetry": {
+    "task_id": "GF2-07",
+    "roe_honeypot_tripped": false,
+    "ring_mode": "INDEXED_FLOW_RING_144MB",
+    "ring_mb": 144,
+    "ring_committed": true,
+    "waf_mode": "PDR_DEFAULT",
+    "waf_mb": 140,
+    "waf_committed": false
+  }
+}
