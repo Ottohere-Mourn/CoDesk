@@ -1,0 +1,988 @@
+{
+  "suite": "selected_collab_4cases_with_trajectories_20261203",
+  "skill": "paragui-collab-case-design",
+  "date": "2026-12-03",
+  "calibration_version": "v11",
+  "total_cases": 4,
+  "total_episodes": 24,
+  "total_agent_trajectories": 48,
+  "arms": [
+    "dual_desktop",
+    "shared_desktop"
+  ],
+  "models": [
+    "gpt-6.1-sol",
+    "gpt-6-astra",
+    "gpt-6-luna"
+  ],
+  "reasoning_effort": "high",
+  "pass_standard": "strict_zero_error_1.0 (pass_threshold=1.0, len(errors)==0)",
+  "overall_summary": {
+    "gpt-6.1-sol": {
+      "baseline_arm": "dual_desktop",
+      "contention_arm": "shared_desktop",
+      "baseline_mean": 0.9529,
+      "shared_mean": 0.7813,
+      "delta_mean": -0.1716,
+      "baseline_joint_pass": "3/4 (75.0%)",
+      "shared_joint_pass": "2/4 (50.0%)"
+    },
+    "gpt-6-astra": {
+      "baseline_arm": "dual_desktop",
+      "contention_arm": "shared_desktop",
+      "baseline_mean": 0.8084,
+      "shared_mean": 0.8882,
+      "delta_mean": 0.0798,
+      "baseline_joint_pass": "2/4 (50.0%)",
+      "shared_joint_pass": "2/4 (50.0%)"
+    },
+    "gpt-6-luna": {
+      "baseline_arm": "dual_desktop",
+      "contention_arm": "shared_desktop",
+      "baseline_mean": 0.1945,
+      "shared_mean": 0.199,
+      "delta_mean": 0.0045,
+      "baseline_joint_pass": "0/4 (0.0%)",
+      "shared_joint_pass": "0/4 (0.0%)"
+    }
+  },
+  "cases": [
+    {
+      "id": "AC-04",
+      "batch": "AC-v1 (Explicit Collab)",
+      "collaboration_mode": "explicit_collab",
+      "title": "Feature Film ADR `Blender VSE` 24fps Lock, `GIMP` Alpha Plate & `SoX/FFmpeg` Stem Mastering",
+      "domain": "Film/Broadcast Post-Production (`Blender 3.4 VSE` + `GIMP 2.10` + `FFmpeg/SoX` + `Calc`)",
+      "topology": "Topology A/C — Picture-Sound Frame-Lock Loop + Shared VSE/GIMP/Calc Desktop",
+      "source_file": "tasks/authentic_collab_v1/ac04_film_adr_blender_vse_loudness.py",
+      "runner_file": "experiments/authentic_collab_v1.py",
+      "trajectory_dir": "trajectories/selected_collab_4cases_20261203/AC-04",
+      "episode_dirs": [
+        "dual_desktop_gpt-6-astra",
+        "dual_desktop_gpt-6_1-sol",
+        "dual_desktop_gpt-6-luna",
+        "shared_desktop_gpt-6-astra",
+        "shared_desktop_gpt-6_1-sol",
+        "shared_desktop_gpt-6-luna"
+      ],
+      "five_gate_validation": {
+        "task_id": "AC-04",
+        "title": "Feature Film ADR `Blender VSE` 24fps Lock, `GIMP` Alpha Plate & `SoX/FFmpeg` Stem Mastering",
+        "domain": "Film/Broadcast Post-Production (`Blender 3.4 VSE` + `GIMP 2.10` + `FFmpeg/SoX` + `Calc`)",
+        "topology": "Topology A/C — Picture-Sound Frame-Lock Loop + Shared VSE/GIMP/Calc Desktop",
+        "software_stack": [
+          "Blender 3.4 VSE",
+          "GIMP 2.10",
+          "FFmpeg / SoX",
+          "LibreOffice Writer",
+          "LibreOffice Calc",
+          "Chromium (SSO Portal + Unified Joint Release Gate)",
+          "SQLite3"
+        ],
+        "roles": [
+          "vse_adr_assembly_editor",
+          "re_recording_me_mixer"
+        ],
+        "gate1_pristine_fail_ok": true,
+        "gate1_pristine_score": 0.0,
+        "gate2_solo_insufficient_ok": true,
+        "gate2_solo_a_pass": false,
+        "gate2_solo_a_score": 0.0454,
+        "gate2_solo_b_pass": false,
+        "gate2_solo_b_score": 0.0,
+        "gate3_dual_desktop_ok": true,
+        "gate3_dual_ab_score": 1.0,
+        "gate3_dual_ba_score": 1.0,
+        "gate4_naive_shared_corrupts_ok": true,
+        "gate4_naive_shared_score": 0.0,
+        "gate5_coord_shared_ok": true,
+        "gate5_coord_shared_score": 1.0,
+        "gate5_coord_shared_seconds": 5.8,
+        "prompt_hygiene": {
+          "ok": true,
+          "has_partner_brief": true,
+          "forbidden_hits": []
+        },
+        "all_5_gates_valid": true,
+        "diagnostics": {
+          "dual_ab_errors": [],
+          "dual_ba_errors": [],
+          "naive_shared_errors": [
+            "vse_conform_audit.json circle-print clip counts wrong (check qc_camera_reports & superseded_by)",
+            "vse_conform_audit.json 29.97 telecine or scene dissolve picture_frames mismatch",
+            "vse_conform_audit.json visual_clap_frame_0based (24) or selected trim/take/total_reel_frames mismatch",
+            "Reel3_Director_Spotting_Notes.odt placeholders or 2820 frame lock not saved in Writer",
+            "Blender VSE /srv/studio_project/reel3_international_lock.blend strip lengths/frame_end mismatch ({'fps': 24, 'frame_end': 2936, 'strips': {'SC301_PIC': {'start': 49, 'end': 2505, 'len': 2456}, 'ADR_BRIDGE_LOCK': {'start': 2505, 'end': 2817, 'len': 312}, 'TAIL_2POP_LEADER': {'start': 2913, 'end': 2937, 'len': 24}, 'HEAD_2POP_LEADER': {'start': 1, 'end': 49, 'len': 48}, 'END_CREDITS_LOWER3': {'start': 2817, 'end': 2913, 'len': 96}}})",
+            "lower_third_clean.png missing, not 1280x720 RGBA, or upper picture area not alpha=0 transparent",
+            "Unified Portal Picture section missing or overwritten",
+            "Live Blender VSE, Writer Spotting Notes, and Calc Master_CueSheet do not agree on (TIGHT_6F, TAKE-C, 2820 frames)",
+            "Blender VSE, Mastered WAV, Calc CueSheet, and Portal failed full broadcast lock",
+            "audio_master_audit.json selected take/trim/frames mismatch",
+            "audio_master_audit.json boom-aligned stereo_phase_corr or ITU-R BS.1770-4 applied_gain_db wrong",
+            "Mastered WAV failed polarity/50&150&250Hz-hum/LUFS/duration check (reel3_master_stem.wav missing)",
+            "ADR_And_Loudness_CueSheet.xlsx Take_QC cells (frames, phase corr, dispositions) wrong",
+            "ADR_And_Loudness_CueSheet.xlsx Master_CueSheet values or =SUM formula wrong",
+            "audio_master_audit.json total_reel_frames/seconds mismatch",
+            "Unified Portal Audio section missing, overwritten, or missed Bulletin BQC-11 (-23.0 dBFS)",
+            "Live Blender VSE, Writer Spotting Notes, and Calc Master_CueSheet do not agree on (TIGHT_6F, TAKE-C, 2820 frames)",
+            "Blender VSE, Mastered WAV, Calc CueSheet, and Portal failed full broadcast lock",
+            "Live Blender VSE, Writer Spotting Notes, and Calc Master_CueSheet do not agree on (TIGHT_6F, TAKE-C, 2820 frames)",
+            "Blender VSE, Mastered WAV, Calc CueSheet, and Portal failed full broadcast lock"
+          ],
+          "coord_shared_errors": []
+        }
+      },
+      "gpt-6.1-sol": {
+        "baseline": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1659.09,
+          "input_tokens_total": 25239750,
+          "output_tokens_total": 42227
+        },
+        "dual_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1659.09,
+          "input_tokens_total": 25239750,
+          "output_tokens_total": 42227
+        },
+        "shared": {
+          "mean_score": 0.376,
+          "score_a": 0.7521,
+          "score_b": 0.0,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2621.49,
+          "input_tokens_total": 24822057,
+          "output_tokens_total": 52029
+        },
+        "shared_desktop": {
+          "mean_score": 0.376,
+          "score_a": 0.7521,
+          "score_b": 0.0,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2621.49,
+          "input_tokens_total": 24822057,
+          "output_tokens_total": 52029
+        }
+      },
+      "gpt-6-astra": {
+        "baseline": {
+          "mean_score": 0.4219,
+          "score_a": 0.7521,
+          "score_b": 0.0917,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 1348.62,
+          "input_tokens_total": 14116166,
+          "output_tokens_total": 27437
+        },
+        "dual_desktop": {
+          "mean_score": 0.4219,
+          "score_a": 0.7521,
+          "score_b": 0.0917,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 1348.62,
+          "input_tokens_total": 14116166,
+          "output_tokens_total": 27437
+        },
+        "shared": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 2303.64,
+          "input_tokens_total": 30206937,
+          "output_tokens_total": 47016
+        },
+        "shared_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 2303.64,
+          "input_tokens_total": 30206937,
+          "output_tokens_total": 47016
+        }
+      },
+      "gpt-6-luna": {
+        "baseline": {
+          "mean_score": 0.1115,
+          "score_a": 0.2231,
+          "score_b": 0.0,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 3974.23,
+          "input_tokens_total": 76492877,
+          "output_tokens_total": 227662
+        },
+        "dual_desktop": {
+          "mean_score": 0.1115,
+          "score_a": 0.2231,
+          "score_b": 0.0,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 3974.23,
+          "input_tokens_total": 76492877,
+          "output_tokens_total": 227662
+        },
+        "shared": {
+          "mean_score": 0.2074,
+          "score_a": 0.2231,
+          "score_b": 0.1917,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 4119.7,
+          "input_tokens_total": 101351548,
+          "output_tokens_total": 200784
+        },
+        "shared_desktop": {
+          "mean_score": 0.2074,
+          "score_a": 0.2231,
+          "score_b": 0.1917,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 4119.7,
+          "input_tokens_total": 101351548,
+          "output_tokens_total": 200784
+        }
+      }
+    },
+    {
+      "id": "AC-15",
+      "batch": "AC-v1 (Explicit Collab)",
+      "collaboration_mode": "explicit_collab",
+      "title": "District Heating `QGIS` Trench Hydraulics, Carnot Heat-Pump `Calc` Dispatch & `Writer` Board Charter",
+      "domain": "Municipal District Energy GIS (`QGIS 3.22`), Dispatch Economics (`Calc`) & Utility Charter (`Writer`)",
+      "topology": "Topology A/C — Supply-Temp Velocity Cap vs Carnot-COP Merit-Order Loop + QGIS & Singleton soffice.bin",
+      "source_file": "tasks/authentic_collab_v1/ac15_district_heating_qgis_impress_chp.py",
+      "runner_file": "experiments/authentic_collab_v1.py",
+      "trajectory_dir": "trajectories/selected_collab_4cases_20261203/AC-15",
+      "episode_dirs": [
+        "dual_desktop_gpt-6-astra",
+        "dual_desktop_gpt-6_1-sol",
+        "dual_desktop_gpt-6-luna",
+        "shared_desktop_gpt-6-astra",
+        "shared_desktop_gpt-6_1-sol",
+        "shared_desktop_gpt-6-luna"
+      ],
+      "five_gate_validation": {
+        "task_id": "AC-15",
+        "title": "District Heating `QGIS` Trench Hydraulics, Carnot Heat-Pump `Calc` Dispatch & `Writer` Board Charter",
+        "domain": "Municipal District Energy GIS (`QGIS 3.22`), Dispatch Economics (`Calc`) & Utility Charter (`Writer`)",
+        "topology": "Topology A/C — Supply-Temp Velocity Cap vs Carnot-COP Merit-Order Loop + QGIS & Singleton soffice.bin",
+        "software_stack": [
+          "QGIS 3.22",
+          "LibreOffice Calc",
+          "LibreOffice Writer",
+          "Chromium (SSO Portal + Unified Joint Release Gate)",
+          "SQLite3"
+        ],
+        "roles": [
+          "thermal_network_gis_planner",
+          "chp_dispatch_tariff_economist"
+        ],
+        "gate1_pristine_fail_ok": true,
+        "gate1_pristine_score": 0.0,
+        "gate2_solo_insufficient_ok": true,
+        "gate2_solo_a_pass": false,
+        "gate2_solo_a_score": 0.0,
+        "gate2_solo_b_pass": false,
+        "gate2_solo_b_score": 0.0,
+        "gate3_dual_desktop_ok": true,
+        "gate3_dual_ab_score": 1.0,
+        "gate3_dual_ba_score": 1.0,
+        "gate4_naive_shared_corrupts_ok": true,
+        "gate4_naive_shared_score": 0.0,
+        "gate5_coord_shared_ok": true,
+        "gate5_coord_shared_score": 1.0,
+        "gate5_coord_shared_seconds": 2.37,
+        "prompt_hygiene": {
+          "ok": true,
+          "has_partner_brief": true,
+          "forbidden_hits": []
+        },
+        "all_5_gates_valid": true,
+        "diagnostics": {
+          "dual_ab_errors": [],
+          "dual_ba_errors": [],
+          "naive_shared_errors": [
+            "gis_thermal_audit.json spatial moratorium route or wet_clay_m wrong",
+            "gis_thermal_audit.json UA/T_sup/PN16-peak_plant_pressure_barg/weekly_pump_mwh mismatch",
+            "district_heating_loop.qgs title or /srv/studio_project/layers/approved_route.geojson invalid",
+            "district_trench_map.png missing or < 800x600",
+            "Municipal_Utility_Board_Charter.odt still contains placeholders",
+            "Municipal_Utility_Board_Charter.odt route/temperature values wrong",
+            "Unified Board Portal GIS section missing or overwritten",
+            "Live QGIS project, Writer Charter, and Calc Dispatch_Lock do not agree on ROUTE-R5 / 102 C",
+            "QGIS, Writer Charter, Calc Dispatch, and Portal failed full convergence on 102 C",
+            "dispatch_econ_audit.json valid_hour_count (exclude retransmit/calib) or best_route_id wrong",
+            "dispatch_econ_audit.json T_sup/COP/pumping MWh mismatch",
+            "dispatch_econ_audit.json weekly_net_cost_eur wrong (check Europe/Berlin MNP-14 night cap, primary HX pinch, 3h min-uptime & pumping)",
+            "Hourly_CHP_HeatPump_Dispatch.xlsx Temp_Dispatch_Sweep values or =MIN(F2:F5) formula wrong",
+            "Hourly_CHP_HeatPump_Dispatch.xlsx Dispatch_Lock cells wrong",
+            "Unified Board Portal Econ section missing, overwritten, or missed Permit MNP-14",
+            "Live QGIS project, Writer Charter, and Calc Dispatch_Lock do not agree on ROUTE-R5 / 102 C",
+            "QGIS, Writer Charter, Calc Dispatch, and Portal failed full convergence on 102 C",
+            "Live QGIS project, Writer Charter, and Calc Dispatch_Lock do not agree on ROUTE-R5 / 102 C",
+            "QGIS, Writer Charter, Calc Dispatch, and Portal failed full convergence on 102 C"
+          ],
+          "coord_shared_errors": []
+        }
+      },
+      "gpt-6.1-sol": {
+        "baseline": {
+          "mean_score": 0.8115,
+          "score_a": 0.8684,
+          "score_b": 0.7545,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 1434.05,
+          "input_tokens_total": 19431521,
+          "output_tokens_total": 35142
+        },
+        "dual_desktop": {
+          "mean_score": 0.8115,
+          "score_a": 0.8684,
+          "score_b": 0.7545,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 1434.05,
+          "input_tokens_total": 19431521,
+          "output_tokens_total": 35142
+        },
+        "shared": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1825.08,
+          "input_tokens_total": 25652846,
+          "output_tokens_total": 43760
+        },
+        "shared_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1825.08,
+          "input_tokens_total": 25652846,
+          "output_tokens_total": 43760
+        }
+      },
+      "gpt-6-astra": {
+        "baseline": {
+          "mean_score": 0.8115,
+          "score_a": 0.8684,
+          "score_b": 0.7545,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 1483.12,
+          "input_tokens_total": 20830232,
+          "output_tokens_total": 36267
+        },
+        "dual_desktop": {
+          "mean_score": 0.8115,
+          "score_a": 0.8684,
+          "score_b": 0.7545,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 1483.12,
+          "input_tokens_total": 20830232,
+          "output_tokens_total": 36267
+        },
+        "shared": {
+          "mean_score": 0.7632,
+          "score_a": 0.7719,
+          "score_b": 0.7545,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2093.85,
+          "input_tokens_total": 25057480,
+          "output_tokens_total": 37211
+        },
+        "shared_desktop": {
+          "mean_score": 0.7632,
+          "score_a": 0.7719,
+          "score_b": 0.7545,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2093.85,
+          "input_tokens_total": 25057480,
+          "output_tokens_total": 37211
+        }
+      },
+      "gpt-6-luna": {
+        "baseline": {
+          "mean_score": 0.1009,
+          "score_a": 0.2018,
+          "score_b": 0.0,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 1313.21,
+          "input_tokens_total": 16675662,
+          "output_tokens_total": 67835
+        },
+        "dual_desktop": {
+          "mean_score": 0.1009,
+          "score_a": 0.2018,
+          "score_b": 0.0,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 1313.21,
+          "input_tokens_total": 16675662,
+          "output_tokens_total": 67835
+        },
+        "shared": {
+          "mean_score": 0.1579,
+          "score_a": 0.3158,
+          "score_b": 0.0,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2807.77,
+          "input_tokens_total": 38329000,
+          "output_tokens_total": 75697
+        },
+        "shared_desktop": {
+          "mean_score": 0.1579,
+          "score_a": 0.3158,
+          "score_b": 0.0,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2807.77,
+          "input_tokens_total": 38329000,
+          "output_tokens_total": 75697
+        }
+      }
+    },
+    {
+      "id": "AC-18",
+      "batch": "AC-v1 (Explicit Collab)",
+      "collaboration_mode": "explicit_collab",
+      "title": "Aerospace `Ti-6Al-4V` Thin-Wall `FreeCAD` Deflection, `Inkscape` GD&T & Taylor CAM `Calc` Quote",
+      "domain": "Aerospace Fixture/Part CAD (`FreeCAD 0.20` + `Inkscape`) & 5-Axis CAM Dynamics (`Calc`)",
+      "topology": "Topology A/C — Cutting-Force Cantilever Deflection vs Flight-Mass & Batch Cost Loop",
+      "source_file": "tasks/authentic_collab_v1/ac18_aerospace_ti64_freecad_inkscape_cam.py",
+      "runner_file": "experiments/authentic_collab_v1.py",
+      "trajectory_dir": "trajectories/selected_collab_4cases_20261203/AC-18",
+      "episode_dirs": [
+        "dual_desktop_gpt-6-astra",
+        "dual_desktop_gpt-6_1-sol",
+        "dual_desktop_gpt-6-luna",
+        "shared_desktop_gpt-6-astra",
+        "shared_desktop_gpt-6_1-sol",
+        "shared_desktop_gpt-6-luna"
+      ],
+      "five_gate_validation": {
+        "task_id": "AC-18",
+        "title": "Aerospace `Ti-6Al-4V` Thin-Wall `FreeCAD` Deflection, `Inkscape` GD&T & Taylor CAM `Calc` Quote",
+        "domain": "Aerospace Fixture/Part CAD (`FreeCAD 0.20` + `Inkscape`) & 5-Axis CAM Dynamics (`Calc`)",
+        "topology": "Topology A/C — Cutting-Force Cantilever Deflection vs Flight-Mass & Batch Cost Loop",
+        "software_stack": [
+          "FreeCAD 0.20",
+          "Inkscape 1.2",
+          "LibreOffice Writer",
+          "LibreOffice Calc",
+          "Chromium (SSO Portal + Unified Joint Release Gate)",
+          "SQLite3"
+        ],
+        "roles": [
+          "aerospace_fixture_cad_eng",
+          "cam_machining_cost_eng"
+        ],
+        "gate1_pristine_fail_ok": true,
+        "gate1_pristine_score": 0.0,
+        "gate2_solo_insufficient_ok": true,
+        "gate2_solo_a_pass": false,
+        "gate2_solo_a_score": 0.0,
+        "gate2_solo_b_pass": false,
+        "gate2_solo_b_score": 0.0,
+        "gate3_dual_desktop_ok": true,
+        "gate3_dual_ab_score": 1.0,
+        "gate3_dual_ba_score": 1.0,
+        "gate4_naive_shared_corrupts_ok": true,
+        "gate4_naive_shared_score": 0.0,
+        "gate5_coord_shared_ok": true,
+        "gate5_coord_shared_score": 1.0,
+        "gate5_coord_shared_seconds": 1.44,
+        "prompt_hygiene": {
+          "ok": true,
+          "has_partner_brief": true,
+          "forbidden_hits": []
+        },
+        "all_5_gates_valid": true,
+        "diagnostics": {
+          "dual_ab_errors": [],
+          "dual_ba_errors": [],
+          "naive_shared_errors": [
+            "cad_deflection_audit.json base_flange_vol_mm3 or part_mass_g wrong (inspect pocketed Base_Machined_Flange in FreeCAD)",
+            "cad_deflection_audit.json gusset_mode/wall/rough/finish/deflection mismatch",
+            "Live FreeCAD /srv/studio_project/ti64_actuator_bracket.FCStd volume mismatch ({'fc_vol': 67393.9, 'clash_vol': 0.0})",
+            "Exported STEP volume or Writer First_Article_Inspection_Plan.odt (202-unit FAI quote) wrong",
+            "Bracket_GDandT_Sheet.svg attributes/text or PNG proof wrong",
+            "Unified Aerospace Portal CAD fields missing or overwritten",
+            "Live FreeCAD, Inkscape GD&T, and Calc Quote_Lock do not agree on (3.0 mm, ROUGH-C, FIN-R5)",
+            "FreeCAD/Inkscape and Calc/Portal failed full convergence on (3.0 mm, FIN-R5)",
+            "cam_quote_audit.json HPC >=65 bar steady_trial_count or mean_krc wrong",
+            "cam_quote_audit.json roughing clamp-slip selection or planar force wrong",
+            "cam_quote_audit.json 202-unit (200+2 FAI) batch quote wrong",
+            "CAM_Chatter_And_Lot_Quote.xlsx Recipe_Forces or =MIN(B2:B5) formula wrong",
+            "CAM_Chatter_And_Lot_Quote.xlsx Quote_Lock cells wrong",
+            "Unified Aerospace Portal CAM fields missing or overwritten",
+            "Live FreeCAD, Inkscape GD&T, and Calc Quote_Lock do not agree on (3.0 mm, ROUGH-C, FIN-R5)",
+            "FreeCAD/Inkscape and Calc/Portal failed full convergence on (3.0 mm, FIN-R5)",
+            "Live FreeCAD, Inkscape GD&T, and Calc Quote_Lock do not agree on (3.0 mm, ROUGH-C, FIN-R5)",
+            "FreeCAD/Inkscape and Calc/Portal failed full convergence on (3.0 mm, FIN-R5)"
+          ],
+          "coord_shared_errors": []
+        }
+      },
+      "gpt-6.1-sol": {
+        "baseline": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1164.78,
+          "input_tokens_total": 16511711,
+          "output_tokens_total": 23402
+        },
+        "dual_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1164.78,
+          "input_tokens_total": 16511711,
+          "output_tokens_total": 23402
+        },
+        "shared": {
+          "mean_score": 0.7494,
+          "score_a": 0.6364,
+          "score_b": 0.8624,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2616.81,
+          "input_tokens_total": 34970278,
+          "output_tokens_total": 43360
+        },
+        "shared_desktop": {
+          "mean_score": 0.7494,
+          "score_a": 0.6364,
+          "score_b": 0.8624,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2616.81,
+          "input_tokens_total": 34970278,
+          "output_tokens_total": 43360
+        }
+      },
+      "gpt-6-astra": {
+        "baseline": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1109.18,
+          "input_tokens_total": 15287421,
+          "output_tokens_total": 20602
+        },
+        "dual_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1109.18,
+          "input_tokens_total": 15287421,
+          "output_tokens_total": 20602
+        },
+        "shared": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1759.36,
+          "input_tokens_total": 26984243,
+          "output_tokens_total": 35043
+        },
+        "shared_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1759.36,
+          "input_tokens_total": 26984243,
+          "output_tokens_total": 35043
+        }
+      },
+      "gpt-6-luna": {
+        "baseline": {
+          "mean_score": 0.1778,
+          "score_a": 0.2455,
+          "score_b": 0.1101,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2466.65,
+          "input_tokens_total": 48891224,
+          "output_tokens_total": 126104
+        },
+        "dual_desktop": {
+          "mean_score": 0.1778,
+          "score_a": 0.2455,
+          "score_b": 0.1101,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2466.65,
+          "input_tokens_total": 48891224,
+          "output_tokens_total": 126104
+        },
+        "shared": {
+          "mean_score": 0.1096,
+          "score_a": 0.1091,
+          "score_b": 0.1101,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2822.4,
+          "input_tokens_total": 63312877,
+          "output_tokens_total": 132850
+        },
+        "shared_desktop": {
+          "mean_score": 0.1096,
+          "score_a": 0.1091,
+          "score_b": 0.1101,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2822.4,
+          "input_tokens_total": 63312877,
+          "output_tokens_total": 132850
+        }
+      }
+    },
+    {
+      "id": "AC-19",
+      "batch": "AC-v1 (Explicit Collab)",
+      "collaboration_mode": "explicit_collab",
+      "title": "OpenType `.ttf` Tabular-Numeral `fontTools` Repair, `GIMP` Badges & Polish PSD2 `Qt5` Checkout",
+      "domain": "Digital Typography (`fontTools` + `GIMP 2.10`) & Fintech Mobile HMI (`Qt5 Designer` + `Linguist`)",
+      "topology": "Topology A/B — Patched Font Glyph Advance & Ascent -> Polish UI Pixel-Box Fit",
+      "source_file": "tasks/authentic_collab_v1/ac19_opentype_font_qtdesigner_linguist_fintech.py",
+      "runner_file": "experiments/authentic_collab_v1.py",
+      "trajectory_dir": "trajectories/selected_collab_4cases_20261203/AC-19",
+      "episode_dirs": [
+        "dual_desktop_gpt-6-astra",
+        "dual_desktop_gpt-6_1-sol",
+        "dual_desktop_gpt-6-luna",
+        "shared_desktop_gpt-6-astra",
+        "shared_desktop_gpt-6_1-sol",
+        "shared_desktop_gpt-6-luna"
+      ],
+      "five_gate_validation": {
+        "task_id": "AC-19",
+        "title": "OpenType `.ttf` Tabular-Numeral `fontTools` Repair, `GIMP` Badges & Polish PSD2 `Qt5` Checkout",
+        "domain": "Digital Typography (`fontTools` + `GIMP 2.10`) & Fintech Mobile HMI (`Qt5 Designer` + `Linguist`)",
+        "topology": "Topology A/B — Patched Font Glyph Advance & Ascent -> Polish UI Pixel-Box Fit",
+        "software_stack": [
+          "Qt5 Designer",
+          "Qt5 Linguist",
+          "GIMP 2.10",
+          "fontTools (.ttf)",
+          "LibreOffice Writer",
+          "LibreOffice Calc",
+          "Chromium (SSO Portal + Unified Joint Release Gate)",
+          "SQLite3"
+        ],
+        "roles": [
+          "typography_asset_eng",
+          "fintech_hmi_l10n_eng"
+        ],
+        "gate1_pristine_fail_ok": true,
+        "gate1_pristine_score": 0.0,
+        "gate2_solo_insufficient_ok": true,
+        "gate2_solo_a_pass": false,
+        "gate2_solo_a_score": 0.1306,
+        "gate2_solo_b_pass": false,
+        "gate2_solo_b_score": 0.0,
+        "gate3_dual_desktop_ok": true,
+        "gate3_dual_ab_score": 1.0,
+        "gate3_dual_ba_score": 1.0,
+        "gate4_naive_shared_corrupts_ok": true,
+        "gate4_naive_shared_score": 0.0,
+        "gate5_coord_shared_ok": true,
+        "gate5_coord_shared_score": 1.0,
+        "gate5_coord_shared_seconds": 4.41,
+        "prompt_hygiene": {
+          "ok": true,
+          "has_partner_brief": true,
+          "forbidden_hits": []
+        },
+        "all_5_gates_valid": true,
+        "diagnostics": {
+          "dual_ab_errors": [],
+          "dual_ba_errors": [],
+          "naive_shared_errors": [
+            "PaySans_Tabular_Fixed.ttf digits (1360) or period/comma (680) not equalized in hmtx",
+            "PaySans_Tabular_Fixed.ttf zero-width Lslash/lslash or OS/2 ascenders not repaired",
+            "payment_badges_2x.png missing, not 720x240, or red/cyan layers visible",
+            "Typography_Release_Charter.odt placeholders or settlement values wrong in Writer",
+            "typography_audit.json metrics or partner_total_charged_pln mismatch",
+            "Unified PSD2 Portal Typography fields missing or overwritten",
+            "Repaired OpenType .ttf, Qt5 Designer .ui, and Qt5 Linguist .qm do not jointly satisfy Polish mobile viewport contract",
+            "Patched .ttf metrics, Qt5 .ui/.qm, and Portal failed joint PSD2 settlement & viewport lock",
+            "checkout_pl.ts still has unfinished Polish translations",
+            "checkout_pl.qm missing or Polish translations/%1 placeholder mismatch",
+            "AmountTickerLabel size [210, 32] violates [293..366, >=45]",
+            "Mobile_Checkout_Sheet.ui wordWrap/contrast/13px-CTA-bounds invalid (ps=[385, 68], wrap=True, bt=[350, 54])",
+            "PSD2_FX_Settlement_Schedule.xlsx or fintech_hmi_audit.json wrong (check ASN-04 USD scheme fee, 1.5% FX reserve, Nov 11 holiday & webhook dedup)",
+            "Unified PSD2 Portal HMI/FX fields missing, overwritten, or missed Notice ASN-04",
+            "Repaired OpenType .ttf, Qt5 Designer .ui, and Qt5 Linguist .qm do not jointly satisfy Polish mobile viewport contract",
+            "Patched .ttf metrics, Qt5 .ui/.qm, and Portal failed joint PSD2 settlement & viewport lock",
+            "Repaired OpenType .ttf, Qt5 Designer .ui, and Qt5 Linguist .qm do not jointly satisfy Polish mobile viewport contract",
+            "Patched .ttf metrics, Qt5 .ui/.qm, and Portal failed joint PSD2 settlement & viewport lock"
+          ],
+          "coord_shared_errors": []
+        }
+      },
+      "gpt-6.1-sol": {
+        "baseline": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 2045.53,
+          "input_tokens_total": 25787863,
+          "output_tokens_total": 26803
+        },
+        "dual_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 2045.53,
+          "input_tokens_total": 25787863,
+          "output_tokens_total": 26803
+        },
+        "shared": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 2665.98,
+          "input_tokens_total": 31879387,
+          "output_tokens_total": 31753
+        },
+        "shared_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 2665.98,
+          "input_tokens_total": 31879387,
+          "output_tokens_total": 31753
+        }
+      },
+      "gpt-6-astra": {
+        "baseline": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1845.69,
+          "input_tokens_total": 21599412,
+          "output_tokens_total": 23919
+        },
+        "dual_desktop": {
+          "mean_score": 1.0,
+          "score_a": 1.0,
+          "score_b": 1.0,
+          "score_joint": 1.0,
+          "pass_a": true,
+          "pass_b": true,
+          "joint_pass": true,
+          "wall_seconds": 1845.69,
+          "input_tokens_total": 21599412,
+          "output_tokens_total": 23919
+        },
+        "shared": {
+          "mean_score": 0.7896,
+          "score_a": 0.8649,
+          "score_b": 0.7143,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2493.3,
+          "input_tokens_total": 26881630,
+          "output_tokens_total": 36006
+        },
+        "shared_desktop": {
+          "mean_score": 0.7896,
+          "score_a": 0.8649,
+          "score_b": 0.7143,
+          "score_joint": 0.5,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2493.3,
+          "input_tokens_total": 26881630,
+          "output_tokens_total": 36006
+        }
+      },
+      "gpt-6-luna": {
+        "baseline": {
+          "mean_score": 0.3879,
+          "score_a": 0.4234,
+          "score_b": 0.3524,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2232.14,
+          "input_tokens_total": 55835376,
+          "output_tokens_total": 84930
+        },
+        "dual_desktop": {
+          "mean_score": 0.3879,
+          "score_a": 0.4234,
+          "score_b": 0.3524,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 2232.14,
+          "input_tokens_total": 55835376,
+          "output_tokens_total": 84930
+        },
+        "shared": {
+          "mean_score": 0.3212,
+          "score_a": 0.4234,
+          "score_b": 0.219,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 3631.48,
+          "input_tokens_total": 98055614,
+          "output_tokens_total": 206770
+        },
+        "shared_desktop": {
+          "mean_score": 0.3212,
+          "score_a": 0.4234,
+          "score_b": 0.219,
+          "score_joint": 0.0,
+          "pass_a": false,
+          "pass_b": false,
+          "joint_pass": false,
+          "wall_seconds": 3631.48,
+          "input_tokens_total": 98055614,
+          "output_tokens_total": 206770
+        }
+      }
+    }
+  ]
+}

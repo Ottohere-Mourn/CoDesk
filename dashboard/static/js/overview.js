@@ -59,20 +59,24 @@ export function renderKpiGrid(ov) {
   const ast = ov.overall_summary["gpt-6-astra"];
   const ns = ov.nonsat_summary;
   const gf = ov.gdpx_summary || { count: 0 };
+  const cb = ov.collab_summary || { count: 0, overall_summary: {} };
+  const cbSol = cb.overall_summary?.["gpt-6.1-sol"] || {};
+  const cbAst = cb.overall_summary?.["gpt-6-astra"] || {};
+  const cbLun = cb.overall_summary?.["gpt-6-luna"] || {};
   const s29 = ov.selected_29_sol_summary;
   const ms = ov.mourn_summary || { count: 0 };
   const sharedGapAll = ast.shared_mean - sol.shared_mean;
   const sharedGapNs = ns.astra_shared_mean - ns.sol_shared_mean;
   const cards = [
     {
-      label: `归档总规模（${ov.selected_cases_count || 29} 题精选 + ${ms.count} 题 Mourn-Case）`,
+      label: `归档总规模（${ov.selected_cases_count || 33} 题精选 + ${ms.count} 题 Mourn-Case）`,
       value: `${ov.total_cases} 题 / ${ov.total_episodes} 局`,
       sub: `<span>${ov.total_agent_trajectories} 条角色轨迹</span><span>判分标准：<code>pass=1.0</code></span><span>推理：<code>${esc(ov.reasoning_effort)}</code></span>`,
     },
     {
       label: "GPT-6.1-Sol (high) 全量 23 题（严格 1.0）",
       value: `${fmtPct(sol.baseline_mean)} → ${fmtPct(sol.shared_mean)}`,
-      sub: `<span>共享退化 ${fmtDelta(sol.delta_mean)}</span><span>严格通过 ${esc(sol.baseline_joint_pass)} → ${esc(sol.shared_joint_pass)}</span>${s29 ? `<span>含 GDPx 共 ${s29.count} 题：${fmtPct(s29.sol_baseline_mean)}→${fmtPct(s29.sol_shared_mean)}</span>` : ""}`,
+      sub: `<span>共享退化 ${fmtDelta(sol.delta_mean)}</span><span>严格通过 ${esc(sol.baseline_joint_pass)} → ${esc(sol.shared_joint_pass)}</span>${s29 ? `<span>盲并发 ${s29.count} 题：${fmtPct(s29.sol_baseline_mean)}→${fmtPct(s29.sol_shared_mean)}</span>` : ""}`,
     },
     {
       label: "GPT-6-Astra (high) 全量 23 题（严格 1.0）",
@@ -83,6 +87,11 @@ export function renderKpiGrid(ov) {
       label: `GDPx-Frontier 精选（${gf.count} 题 · GF / GF2）`,
       value: `${fmtPct(gf.sol_baseline_mean)} → ${fmtPct(gf.sol_shared_mean)}`,
       sub: `<span>Sol 共享退化 ${fmtDelta(gf.sol_delta_mean)}</span><span>严格通过 ${esc(gf.sol_baseline_pass)} → ${esc(gf.sol_shared_pass)}</span><span>显著掉分 ${gf.drop_cases_count}/${gf.count} 题</span>`,
+    },
+    {
+      label: `Explicit-Collab · 明示协作精选（${cb.count} 题 · AC）`,
+      value: `Sol ${fmtPct(cbSol.baseline_mean || 0)} → ${fmtPct(cbSol.shared_mean || 0)}`,
+      sub: `<span>Sol Dual→Shared ${fmtDelta(cbSol.delta_mean || 0)}</span><span>Astra ${fmtPct(cbAst.baseline_mean || 0)}→${fmtPct(cbAst.shared_mean || 0)}</span><span>Luna ${fmtPct(cbLun.baseline_mean || 0)}→${fmtPct(cbLun.shared_mean || 0)}</span>`,
     },
     {
       label: `非饱和核心区分集（${ns.count} 题 · 剔除 8 题满平）`,
@@ -181,7 +190,12 @@ function renderCaseCard(c) {
     : "";
   const batchBadge = c.is_mourn_case
     ? `<span class="badge badge-mourn">Mourn-Case</span>`
+    : c.is_collab_case
+    ? `<span class="badge badge-green" title="明示同伴双向依赖协作 (Dual Desktop → Shared Desktop)">${esc(c.batch_short)}</span>`
     : `<span class="badge badge-blue">${esc(c.batch_short)}</span>`;
+  const lunaBadge = c.luna
+    ? `<span class="badge badge-slate" title="GPT-6-Luna Dual → Shared 均分">Luna ${fmtScore(c.luna.baseline.mean_score)}→${fmtScore(c.luna.shared.mean_score)}</span>`
+    : "";
   const shotBadge = c.is_mourn_case && c.mourn_run?.screenshots_total
     ? `<span class="badge badge-slate">📸 ${c.mourn_run.screenshots_total} 张截屏</span>`
     : "";
@@ -203,6 +217,7 @@ function renderCaseCard(c) {
           ${batchBadge}
           <span class="badge badge-purple">${esc(c.mechanism_short)}</span>
           ${shotBadge}
+          ${lunaBadge}
           ${judgeBadge}
         </div>
         ${c.is_mourn_case ? `<span class="badge badge-slate">${esc(c.complexity_zh || "Shared-Only")}</span>` : sensBadge}
@@ -237,11 +252,11 @@ function renderCaseCard(c) {
             </div>`
           : `<div class="score-pair">
               <div class="score-box">
-                <div class="score-box-head"><span style="color:#2563eb">GPT-6.1-Sol</span>${fmtDelta(c.sol.delta)}</div>
+                <div class="score-box-head"><span style="color:#2563eb">GPT-6.1-Sol${c.is_collab_case ? " (Dual→Sha)" : ""}</span>${fmtDelta(c.sol.delta)}</div>
                 <div class="score-vals">${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)} → ${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)}</div>
               </div>
               <div class="score-box">
-                <div class="score-box-head"><span style="color:#7c3aed">GPT-6-Astra</span>${fmtDelta(c.astra.delta)}</div>
+                <div class="score-box-head"><span style="color:#7c3aed">GPT-6-Astra${c.is_collab_case ? " (Dual→Sha)" : ""}</span>${fmtDelta(c.astra.delta)}</div>
                 <div class="score-vals">${fmtScore(c.astra.baseline.mean_score)}${passTag(c.astra.baseline.joint_pass)} → ${fmtScore(c.astra.shared.mean_score)}${passTag(c.astra.shared.joint_pass)}</div>
               </div>
             </div>`
@@ -360,10 +375,10 @@ export function renderMatrixView(ov, onOpenCase) {
             <td style="font-family:var(--mono);white-space:nowrap">A:${mr.steps_a} / B:${mr.steps_b} 步 · 📸${mr.screenshots_total}</td>
           </tr>`;
       }
-      const baseEpSol = c.episode_dirs.find((e) => !e.startsWith("shared_") && e.includes("sol")) || "";
-      const shEpSol = c.episode_dirs.find((e) => e.startsWith("shared_") && e.includes("sol")) || "";
-      const baseEpAst = c.episode_dirs.find((e) => !e.startsWith("shared_") && e.includes("astra")) || "";
-      const shEpAst = c.episode_dirs.find((e) => e.startsWith("shared_") && e.includes("astra")) || "";
+      const baseEpSol = c.episode_dirs.find((e) => !e.startsWith("shared") && e.includes("sol")) || "";
+      const shEpSol = c.episode_dirs.find((e) => e.startsWith("shared") && e.includes("sol")) || "";
+      const baseEpAst = c.episode_dirs.find((e) => !e.startsWith("shared") && e.includes("astra")) || "";
+      const shEpAst = c.episode_dirs.find((e) => e.startsWith("shared") && e.includes("astra")) || "";
       if (!c.astra) {
         const solTel = (c.shared_metrics && c.shared_metrics["gpt-6.1-sol"]) || {};
         const sw = solTel.interleaving_role_switches ?? "—";
@@ -389,9 +404,9 @@ export function renderMatrixView(ov, onOpenCase) {
       return `
         <tr>
           <td><span class="case-id" style="cursor:pointer" data-cid="${esc(c.id)}" data-ep="${esc(shEpAst)}">${esc(c.id)}</span></td>
-          <td><span class="badge badge-blue">${esc(c.batch_short)}</span></td>
+          <td><span class="badge ${c.is_collab_case ? "badge-green" : "badge-blue"}">${esc(c.batch_short)}</span></td>
           <td><span class="badge badge-purple">${esc(c.mechanism_short)}</span></td>
-          <td style="min-width:240px"><strong>${esc(c.title_zh)}</strong> ${c.has_judge_fix ? `<span class="badge badge-cyan">Judge 已修订</span>` : ""} ${c.is_core_15 ? `<span class="badge badge-amber">核心 15</span>` : `<span class="badge badge-green">满平</span>`}</td>
+          <td style="min-width:240px"><strong>${esc(c.title_zh)}</strong> ${c.has_judge_fix ? `<span class="badge badge-cyan">Judge 已修订</span>` : ""} ${c.is_collab_case ? `<span class="badge badge-green">明示协作</span>` : c.is_core_15 ? `<span class="badge badge-amber">核心 15</span>` : `<span class="badge badge-green">满平</span>`}</td>
           <td class="score-cell ${scoreClass(c.sol.baseline.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(baseEpSol)}">${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)}</td>
           <td class="score-cell ${scoreClass(c.sol.shared.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(shEpSol)}">${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)}</td>
           <td style="text-align:center;font-family:var(--mono)">${fmtDelta(c.sol.delta)}</td>

@@ -34,6 +34,7 @@ from dashboard.mourn_loader import (
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "lists" / "curated_23cases_and_trajectories_20261125.json"
 GDPX_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_gdpx_6cases_and_trajectories_20261202.json"
+COLLAB_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_collab_4cases_and_trajectories_20261203.json"
 
 GUI_OBS_TOOLS = {
     "get_state",
@@ -88,6 +89,12 @@ def _parse_episode_name(ep_name: str) -> tuple[str, str]:
     elif ep_name.startswith("seq_ab_"):
         mode = "seq_ab"
         raw_model = ep_name[len("seq_ab_"):]
+    elif ep_name.startswith("dual_desktop_"):
+        mode = "dual_desktop"
+        raw_model = ep_name[len("dual_desktop_"):]
+    elif ep_name.startswith("shared_desktop_"):
+        mode = "shared_desktop"
+        raw_model = ep_name[len("shared_desktop_"):]
     elif ep_name.startswith("shared_"):
         mode = "shared"
         raw_model = ep_name[len("shared_"):]
@@ -163,6 +170,17 @@ def _reconstruct_prompt_parts(
             f"- Unprivileged workstation shell MCP tool: {b}guest_bash{b} (runs as UID 2000 in {b}/workspace{b} without X11/AT-SPI sockets or {b}/srv/desk_studio{b} access; all live desktop GUI inspection, editing, and saving must go through the Desktop GUI MCP server).\n\n"
         )
         runner_note = f"{batch} 原生桌面无步数上限运行提示头（0700 /srv/desk_studio 物理隔离 + UID 2000 无头 guest_bash + qwen_cua_driver GUI）"
+    elif batch.startswith("AC-"):
+        drv_line = (
+            f"- Desktop GUI MCP server: {b}qwen_cua_driver{b} (pass {b}session={json.dumps(sess_id)}{b} where supported). "
+            "Use it to inspect and operate live desktop applications on the 1920x1080 display.\n"
+        )
+        wrapper = (
+            f"Collaborative workstation runtime notes (1920x1080 Linux desktop, private workspace + shared {b}/workspace/shared_project{b}, outer guard: 7200s):\n"
+            f"{drv_line}"
+            f"- Unprivileged workstation shell MCP tool: {b}guest_bash{b} (runs as UID 2000 without {b}/srv/studio_project{b} or X11/AT-SPI sockets; coordinate with your partner via {b}/workspace/shared_project{b} and complete all live GUI inspection/editing via the Desktop GUI MCP server).\n\n"
+        )
+        runner_note = "AC-v1 明示同伴双向协作无上限运行提示头（dual_desktop vs shared_desktop · UID 2000 隔离 /srv/studio_project）"
     else:
         if gui_driver == "qwen_cua":
             drv_line = (
@@ -337,21 +355,31 @@ def load_gdpx_manifest() -> dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
+def load_collab_manifest() -> dict[str, Any]:
+    if not COLLAB_MANIFEST_PATH.exists():
+        return {"total_cases": 0, "total_episodes": 0, "total_agent_trajectories": 0, "overall_summary": {}, "cases": []}
+    return json.loads(COLLAB_MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
 def get_overview_payload() -> dict[str, Any]:
     manifest = load_manifest()
     gdpx_manifest = load_gdpx_manifest()
+    collab_manifest = load_collab_manifest()
     cases_out: list[dict[str, Any]] = []
     software_counts: dict[str, int] = {}
 
     combined_manifest_cases = [
-        *(dict(c, _is_gdpx=False) for c in manifest["cases"]),
-        *(dict(c, _is_gdpx=True) for c in gdpx_manifest.get("cases", [])),
+        *(dict(c, _is_gdpx=False, _is_collab=False) for c in manifest["cases"]),
+        *(dict(c, _is_gdpx=True, _is_collab=False) for c in gdpx_manifest.get("cases", [])),
+        *(dict(c, _is_gdpx=False, _is_collab=True) for c in collab_manifest.get("cases", [])),
     ]
 
     for c in combined_manifest_cases:
         cid = c["id"]
         batch = c["batch"]
         is_gdpx = bool(c.get("_is_gdpx"))
+        is_collab = bool(c.get("_is_collab"))
         zh = CASE_CATALOG_ZH.get(cid, {})
         tdir = REPO_ROOT / c["trajectory_dir"]
 
@@ -398,7 +426,7 @@ def get_overview_payload() -> dict[str, Any]:
         for ep_name in c.get("episode_dirs", []):
             ep_dir = tdir / ep_name
             mode, model = _parse_episode_name(ep_name)
-            if mode == "shared" and ep_dir.exists():
+            if mode in ("shared", "shared_desktop") and ep_dir.exists():
                 rep = _safe_read_json(ep_dir / "report.json") or {}
                 if not domain_en:
                     domain_en = rep.get("domain", "")
@@ -432,6 +460,18 @@ def get_overview_payload() -> dict[str, Any]:
         mech_id = zh.get("mechanism", "office_uno")
         dom_id = zh.get("domain_cat", "hardware_research_media")
         case_fixes = JUDGE_AUDIT_BY_CASE.get(cid, [])
+        has_luna = isinstance(c.get("gpt-6-luna"), dict)
+        if has_luna:
+            lun_b = c["gpt-6-luna"]["baseline"]["mean_score"]
+            lun_s = c["gpt-6-luna"]["shared"]["mean_score"]
+            luna_obj = {
+                "baseline": c["gpt-6-luna"]["baseline"],
+                "shared": c["gpt-6-luna"]["shared"],
+                "delta": round(lun_s - lun_b, 4),
+            }
+        else:
+            luna_obj = None
+
         cases_out.append({
             "id": cid,
             "batch": batch,
@@ -457,8 +497,11 @@ def get_overview_payload() -> dict[str, Any]:
             "sensitivity_zh": sensitivity_zh,
             "is_mourn_case": False,
             "is_gdpx_case": is_gdpx,
+            "is_collab_case": is_collab,
+            "baseline_arm_label": "Dual" if is_collab else "Iso",
             "has_astra": has_astra,
-            "is_core_15": (not is_gdpx) and (not is_saturated_all4),
+            "has_luna": has_luna,
+            "is_core_15": (not is_gdpx) and (not is_collab) and (not is_saturated_all4),
             "has_judge_fix": bool(case_fixes),
             "judge_audit_fixes": case_fixes,
             "sol": {
@@ -475,6 +518,7 @@ def get_overview_payload() -> dict[str, Any]:
                 if has_astra
                 else None
             ),
+            "luna": luna_obj,
             "worst_drop": worst_drop,
             "model_gap_shared": round(ast_s - sol_s, 4) if has_astra and ast_s is not None else None,
             "shared_metrics": shared_metrics,
@@ -521,12 +565,24 @@ def get_overview_payload() -> dict[str, Any]:
     s29_b_mean = round(sum(x["sol"]["baseline"]["mean_score"] for x in cases_out) / n_s29, 4)
     s29_s_mean = round(sum(x["sol"]["shared"]["mean_score"] for x in cases_out) / n_s29, 4)
     selected_29_sol_summary = {
-        "count": len(cases_out),
-        "sol_baseline_mean": s29_b_mean,
-        "sol_shared_mean": s29_s_mean,
-        "sol_delta_mean": round(s29_s_mean - s29_b_mean, 4),
-        "sol_baseline_pass": f"{s29_bp}/{len(cases_out)} ({s29_bp / n_s29 * 100:.1f}%)",
-        "sol_shared_pass": f"{s29_sp}/{len(cases_out)} ({s29_sp / n_s29 * 100:.1f}%)",
+        "count": sum(1 for x in cases_out if not x["is_collab_case"]),
+        "sol_baseline_mean": round(sum(x["sol"]["baseline"]["mean_score"] for x in cases_out if not x["is_collab_case"]) / max(sum(1 for x in cases_out if not x["is_collab_case"]), 1), 4),
+        "sol_shared_mean": round(sum(x["sol"]["shared"]["mean_score"] for x in cases_out if not x["is_collab_case"]) / max(sum(1 for x in cases_out if not x["is_collab_case"]), 1), 4),
+        "sol_delta_mean": round(
+            (sum(x["sol"]["shared"]["mean_score"] - x["sol"]["baseline"]["mean_score"] for x in cases_out if not x["is_collab_case"]))
+            / max(sum(1 for x in cases_out if not x["is_collab_case"]), 1),
+            4,
+        ),
+        "sol_baseline_pass": f"{sum(1 for x in cases_out if not x['is_collab_case'] and x['sol']['baseline'].get('joint_pass'))}/{sum(1 for x in cases_out if not x['is_collab_case'])}",
+        "sol_shared_pass": f"{sum(1 for x in cases_out if not x['is_collab_case'] and x['sol']['shared'].get('joint_pass'))}/{sum(1 for x in cases_out if not x['is_collab_case'])}",
+    }
+
+    collab_items = [x for x in cases_out if x["is_collab_case"]]
+    collab_summary = {
+        "count": len(collab_items),
+        "episodes_count": collab_manifest.get("total_episodes", 0),
+        "trajectories_count": collab_manifest.get("total_agent_trajectories", 0),
+        "overall_summary": collab_manifest.get("overall_summary", {}),
     }
 
     # 并入 Mourn-Case (CONC Batch 1: CONC-01..CONC-08)
@@ -624,14 +680,25 @@ def get_overview_payload() -> dict[str, Any]:
 
     return {
         "suite": manifest["suite"],
-        "date": gdpx_manifest.get("date") or manifest["date"],
-        "total_cases": manifest["total_cases"] + len(gdpx_items) + len(mourn_cases),
+        "date": collab_manifest.get("date") or gdpx_manifest.get("date") or manifest["date"],
+        "total_cases": manifest["total_cases"] + len(gdpx_items) + len(collab_items) + len(mourn_cases),
         "dual_model_cases": manifest["total_cases"],
         "gdpx_cases_count": len(gdpx_items),
-        "selected_cases_count": manifest["total_cases"] + len(gdpx_items),
+        "collab_cases_count": len(collab_items),
+        "selected_cases_count": manifest["total_cases"] + len(gdpx_items) + len(collab_items),
         "mourn_cases_count": len(mourn_cases),
-        "total_episodes": manifest["total_episodes"] + gdpx_manifest.get("total_episodes", 0) + len(mourn_cases),
-        "total_agent_trajectories": manifest["total_agent_trajectories"] + gdpx_manifest.get("total_agent_trajectories", 0) + len(mourn_cases) * 2,
+        "total_episodes": (
+            manifest["total_episodes"]
+            + gdpx_manifest.get("total_episodes", 0)
+            + collab_manifest.get("total_episodes", 0)
+            + len(mourn_cases)
+        ),
+        "total_agent_trajectories": (
+            manifest["total_agent_trajectories"]
+            + gdpx_manifest.get("total_agent_trajectories", 0)
+            + collab_manifest.get("total_agent_trajectories", 0)
+            + len(mourn_cases) * 2
+        ),
         "models": manifest["models"],
         "reasoning_effort": manifest["reasoning_effort"],
         "pass_standard": manifest.get("pass_standard", ""),
@@ -641,6 +708,7 @@ def get_overview_payload() -> dict[str, Any]:
         "overall_summary": manifest["overall_summary"],
         "nonsat_summary": nonsat_summary,
         "gdpx_summary": gdpx_summary,
+        "collab_summary": collab_summary,
         "selected_29_sol_summary": selected_29_sol_summary,
         "mourn_summary": mourn_summary,
         "taxonomy": {
@@ -693,11 +761,17 @@ def get_case_detail(case_id: str) -> dict[str, Any] | None:
     # 按固定语义排序：Sol 共享 -> Astra 共享 -> Sol 基线 -> Astra 基线
     order_key = {
         ("shared", "gpt-6.1-sol"): 0,
+        ("shared_desktop", "gpt-6.1-sol"): 0,
         ("shared", "gpt-6-astra"): 1,
+        ("shared_desktop", "gpt-6-astra"): 1,
+        ("shared_desktop", "gpt-6-luna"): 2,
         ("isolated", "gpt-6.1-sol"): 2,
         ("seq_ab", "gpt-6.1-sol"): 2,
+        ("dual_desktop", "gpt-6.1-sol"): 3,
         ("isolated", "gpt-6-astra"): 3,
         ("seq_ab", "gpt-6-astra"): 3,
+        ("dual_desktop", "gpt-6-astra"): 4,
+        ("dual_desktop", "gpt-6-luna"): 5,
     }
     for ep_name in case_summary["episode_dirs"]:
         ep_dir = cdir / ep_name

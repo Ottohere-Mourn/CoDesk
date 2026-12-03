@@ -29,6 +29,8 @@ export function renderCaseHeader(detail) {
           ${
             c.is_mourn_case
               ? `<span class="badge badge-mourn">Mourn-Case</span><span class="badge badge-slate">📸 ${c.mourn_run?.screenshots_total || 0} 张真实截屏</span>`
+              : c.is_collab_case
+              ? `<span class="badge badge-green">明示同伴双向协作 (Dual → Shared)</span><span class="badge ${c.sensitivity_cat === "strong_drop" ? "badge-red" : "badge-amber"}">${esc(c.sensitivity_zh)}</span>`
               : c.is_gdpx_case
               ? `<span class="badge badge-amber">GDPx 第一性原理精选</span><span class="badge ${c.sensitivity_cat === "strong_drop" ? "badge-red" : "badge-green"}">${esc(c.sensitivity_zh)}</span>`
               : `<span class="badge ${c.is_core_15 ? "badge-amber" : "badge-green"}">${c.is_core_15 ? "15 题核心区分集" : "双模满平 (1.0→1.0)"}</span>`
@@ -61,7 +63,7 @@ export function renderEpisodeStrip(detail, activeEpName, onSelectEp) {
       const passBadge = ep.joint_pass
         ? `<span class="badge badge-green">联合通过</span>`
         : `<span class="badge badge-red">未全通过</span>`;
-      const modelColor = ep.model === "gpt-6-astra" ? "#7c3aed" : "#2563eb";
+      const modelColor = ep.model === "gpt-6-astra" ? "#7c3aed" : ep.model === "gpt-6-luna" ? "#0f766e" : "#2563eb";
       return `
         <button class="ep-pill ${isAct ? "active" : ""}" data-ep="${esc(ep.ep_name)}">
           <div class="ep-pill-head">

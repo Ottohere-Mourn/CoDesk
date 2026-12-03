@@ -10,7 +10,7 @@ const state = {
   view: "overview",
   aggDim: "mechanisms",
   groupBy: "mechanism",
-  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyGdpx: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" },
+  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyGdpx: false, onlyCollab: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" },
   detail: null,
   activeCaseId: null,
   activeEpName: null,
@@ -38,6 +38,7 @@ function getFilteredCases() {
     if (f.onlyDrop && c.sensitivity_cat !== "strong_drop") return false;
     if (f.onlyCore && !c.is_core_15) return false;
     if (f.onlyGdpx && !c.is_gdpx_case) return false;
+    if (f.onlyCollab && !c.is_collab_case) return false;
     if (f.onlyJudgeFix && !c.has_judge_fix) return false;
     if (f.onlyMourn && !c.is_mourn_case) return false;
     if (q) {
@@ -116,8 +117,8 @@ async function openCase(caseId, epName = null, tab = "summary") {
   state.detail = detail;
   state.activeEpName = epName && detail.episodes.some((e) => e.ep_name === epName)
     ? epName
-    : (detail.episodes.find((e) => e.mode === "shared" && e.model === "gpt-6-astra")?.ep_name ||
-       detail.episodes.find((e) => e.mode === "shared")?.ep_name ||
+    : (detail.episodes.find((e) => (e.mode === "shared" || e.mode === "shared_desktop") && e.model === "gpt-6-astra")?.ep_name ||
+       detail.episodes.find((e) => e.mode === "shared" || e.mode === "shared_desktop")?.ep_name ||
        detail.episodes[0]?.ep_name);
 
   renderCaseHeader(detail);
@@ -160,13 +161,14 @@ function bindEvents() {
   document.getElementById("onlyDropCheck").addEventListener("change", (e) => { state.filters.onlyDrop = e.target.checked; refreshOverview(); });
   document.getElementById("onlyCoreCheck").addEventListener("change", (e) => { state.filters.onlyCore = e.target.checked; refreshOverview(); });
   document.getElementById("onlyGdpxCheck")?.addEventListener("change", (e) => { state.filters.onlyGdpx = e.target.checked; refreshOverview(); });
+  document.getElementById("onlyCollabCheck")?.addEventListener("change", (e) => { state.filters.onlyCollab = e.target.checked; refreshOverview(); });
   document.getElementById("onlyJudgeFixCheck").addEventListener("change", (e) => { state.filters.onlyJudgeFix = e.target.checked; refreshOverview(); });
   document.getElementById("onlyMournCheck").addEventListener("change", (e) => { state.filters.onlyMourn = e.target.checked; refreshOverview(); });
   document.getElementById("shotModal")?.addEventListener("click", () => {
     document.getElementById("shotModal").classList.add("hidden");
   });
   document.getElementById("resetFiltersBtn").addEventListener("click", () => {
-    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyGdpx: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" };
+    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyGdpx: false, onlyCollab: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" };
     document.getElementById("searchInput").value = "";
     document.getElementById("filterBatch").value = "";
     document.getElementById("filterMech").value = "";
@@ -176,6 +178,8 @@ function bindEvents() {
     document.getElementById("onlyCoreCheck").checked = false;
     const gdpxChk = document.getElementById("onlyGdpxCheck");
     if (gdpxChk) gdpxChk.checked = false;
+    const collabChk = document.getElementById("onlyCollabCheck");
+    if (collabChk) collabChk.checked = false;
     document.getElementById("onlyJudgeFixCheck").checked = false;
     document.getElementById("onlyMournCheck").checked = false;
     refreshOverview();

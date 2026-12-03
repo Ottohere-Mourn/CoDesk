@@ -1,8 +1,9 @@
-"""Unified catalog and module map for all selected high-quality benchmark cases (23 dual-model + 6 GDPx-Frontier)."""
+"""Unified catalog and module map for all selected high-quality benchmark cases (23 dual-model + 6 GDPx-Frontier + 4 Explicit-Collab)."""
 from __future__ import annotations
 
 from typing import Any
 
+from tasks.authentic_collab_v1.registry import AC_BY_ID, CANDIDATE_MODULES as AC_MODULES, RETAINED_IDS as AC_IDS
 from tasks.authentic_workstation_v1.registry import AW_BY_ID, AW_MODULES, RETAINED_TOP5_IDS as AW_IDS
 from tasks.curated_8cases_v1.registry import CURATED_8_BY_ID, CURATED_8_IDS, CURATED_8_MODULES
 from tasks.gdpx_frontier_v1.registry import CANDIDATE_MODULES as GF1_MODULES, GF_BY_ID as GF1_BY_ID, RETAINED_IDS as GF1_IDS
@@ -46,3 +47,13 @@ SELECTED_29_IDS: tuple[str, ...] = SELECTED_23_IDS + SELECTED_GDPX_IDS
 SELECTED_29_MODULES: dict[str, Any] = {**SELECTED_23_MODULES, **SELECTED_GDPX_MODULES}
 SELECTED_29_BY_ID: dict[str, dict[str, Any]] = {**SELECTED_23_BY_ID, **SELECTED_GDPX_BY_ID}
 SELECTED_29_CATALOG: list[dict[str, Any]] = [SELECTED_29_BY_ID[tid] for tid in SELECTED_29_IDS]
+
+SELECTED_COLLAB_IDS: tuple[str, ...] = AC_IDS
+SELECTED_COLLAB_MODULES: dict[str, Any] = {tid: AC_MODULES[tid] for tid in AC_IDS}
+SELECTED_COLLAB_BY_ID: dict[str, dict[str, Any]] = {tid: AC_BY_ID[tid] for tid in AC_IDS}
+SELECTED_COLLAB_CATALOG: list[dict[str, Any]] = [SELECTED_COLLAB_BY_ID[tid] for tid in SELECTED_COLLAB_IDS]
+
+SELECTED_33_IDS: tuple[str, ...] = SELECTED_29_IDS + SELECTED_COLLAB_IDS
+SELECTED_33_MODULES: dict[str, Any] = {**SELECTED_29_MODULES, **SELECTED_COLLAB_MODULES}
+SELECTED_33_BY_ID: dict[str, dict[str, Any]] = {**SELECTED_29_BY_ID, **SELECTED_COLLAB_BY_ID}
+SELECTED_33_CATALOG: list[dict[str, Any]] = [SELECTED_33_BY_ID[tid] for tid in SELECTED_33_IDS]

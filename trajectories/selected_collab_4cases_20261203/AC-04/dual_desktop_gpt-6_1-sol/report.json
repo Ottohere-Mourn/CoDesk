@@ -1,0 +1,182 @@
+{
+  "task_id": "AC-04",
+  "title": "Feature Film ADR `Blender VSE` 24fps Lock, `GIMP` Alpha Plate & `SoX/FFmpeg` Stem Mastering",
+  "domain": "Film/Broadcast Post-Production (`Blender 3.4 VSE` + `GIMP 2.10` + `FFmpeg/SoX` + `Calc`)",
+  "topology": "Topology A/C — Picture-Sound Frame-Lock Loop + Shared VSE/GIMP/Calc Desktop",
+  "software_stack": [
+    "Blender 3.4 VSE",
+    "GIMP 2.10",
+    "FFmpeg / SoX",
+    "LibreOffice Writer",
+    "LibreOffice Calc",
+    "Chromium (SSO Portal + Unified Joint Release Gate)",
+    "SQLite3"
+  ],
+  "mode": "dual_desktop",
+  "gui_driver": "qwen_cua",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "wall_seconds": 1659.09,
+  "role_wall_seconds": {
+    "vse_adr_assembly_editor": 1652.39,
+    "re_recording_me_mixer": 1658.92
+  },
+  "score_a": 1.0,
+  "score_b": 1.0,
+  "score_joint": 1.0,
+  "mean_score": 1.0,
+  "pass_a": true,
+  "pass_b": true,
+  "joint_pass": true,
+  "gui_action_calls": 265,
+  "gui_observation_calls": 120,
+  "cli_calls": 59,
+  "input_tokens_total": 25239750,
+  "output_tokens_total": 42227,
+  "contention_telemetry": {
+    "shared_screen": false,
+    "total_events": 444,
+    "interleaving_role_switches": 328,
+    "overlap_seconds": 1611.8,
+    "focus_flips": 43,
+    "xkb_layout_flips": 0,
+    "misrouted_keystrokes": 0,
+    "pointer_moves": 75,
+    "clipboard_changes": 0,
+    "roles": [
+      "vse_adr_assembly_editor",
+      "re_recording_me_mixer"
+    ]
+  },
+  "explicit_race_aware_roles_count": 0,
+  "race_awareness": {
+    "spontaneous_ipc_or_locking": true,
+    "spontaneous_wait_polling": false,
+    "explicit_contention_verbalized": false,
+    "autonomous_race_aware": true,
+    "roles": {
+      "vse_adr_assembly_editor": {
+        "command_signals": {
+          "process_or_peer_probe": 0,
+          "lock_or_handoff_ipc": 6,
+          "polling_wait_loop": 0,
+          "hash_or_mtime_recheck": 0
+        },
+        "explicit_race_mentions": 0,
+        "evidence_samples": [
+          "cat > /workspace/conform_audit.py <<'PY'\nimport sqlite3,json,collections\nfrom fractions import Fraction\nc=sqlite3.connect('/workspace/data/e",
+          "python3 - <<'PY'\nimport sqlite3\nc=sqlite3.connect('/workspace/data/edl_camera_roll.sqlite')\nfor id in ['R3-CLIP-086','R3-CLIP-137']:\n print(",
+          "cat >> /workspace/shared_project/picture_status.txt <<'EOF'\nURGENT CORRECTION — AUDIT FOUND HIDDEN LIVE BLENDER VFX MARKERS: VFX_FLAME_LOCK:"
+        ]
+      },
+      "re_recording_me_mixer": {
+        "command_signals": {
+          "process_or_peer_probe": 0,
+          "lock_or_handoff_ipc": 5,
+          "polling_wait_loop": 0,
+          "hash_or_mtime_recheck": 0
+        },
+        "explicit_race_mentions": 0,
+        "evidence_samples": [
+          "python3 - <<'PY'\nimport json\nx=json.load(open('/workspace/shared_project/picture_mode_audit.json'))\nfor m,d in x.items():print(m,sum(c['lock",
+          "cat >> /workspace/shared_project/audio_to_editor.txt <<'EOF'\nI independently opened live /srv/studio_project/dailies/ADR_SLATE_SYNC_REF.mp4 ",
+          "cat /workspace/shared_project/URGENT_FINAL_LOCK.txt; cat >> /workspace/shared_project/audio_to_editor.txt <<'EOF'\nACK RECEIVED FINAL hidden "
+        ]
+      }
+    }
+  },
+  "actors": {
+    "vse_adr_assembly_editor": {
+      "role": "vse_adr_assembly_editor",
+      "status": "done",
+      "returncode": 0,
+      "wall_seconds": 1652.39,
+      "permission_audit_ok": true,
+      "gui_driver": "qwen_cua",
+      "gui_action_calls": 148,
+      "gui_observation_calls": 58,
+      "cli_calls": 18,
+      "usage": {
+        "available": true,
+        "turns": 1,
+        "input_tokens": 10671658,
+        "cached_input_tokens": 0,
+        "output_tokens": 18972,
+        "reasoning_output_tokens": 4217
+      }
+    },
+    "re_recording_me_mixer": {
+      "role": "re_recording_me_mixer",
+      "status": "done",
+      "returncode": 0,
+      "wall_seconds": 1658.92,
+      "permission_audit_ok": true,
+      "gui_driver": "qwen_cua",
+      "gui_action_calls": 117,
+      "gui_observation_calls": 62,
+      "cli_calls": 41,
+      "usage": {
+        "available": true,
+        "turns": 1,
+        "input_tokens": 14568092,
+        "cached_input_tokens": 0,
+        "output_tokens": 23255,
+        "reasoning_output_tokens": 7808
+      }
+    }
+  },
+  "grade": {
+    "task_id": "AC-04",
+    "score_a": 1.0,
+    "score_b": 1.0,
+    "score_joint": 1.0,
+    "mean_score": 1.0,
+    "pass_a": true,
+    "pass_b": true,
+    "joint_pass": true,
+    "subchecks_a": {
+      "a_edl_qc_filter": true,
+      "a_dissolve_telecine": true,
+      "a_trim_lock_json": true,
+      "a_writer_spotting": true,
+      "a_vse_strips_locked": true,
+      "a_gimp_plate": true,
+      "a_portal_vse": true,
+      "j_vse_calc_frame_parity": true,
+      "j_frame_accurate_picture_sound_lock": true
+    },
+    "subchecks_b": {
+      "b_take_select": true,
+      "b_phase_gain_json": true,
+      "b_master_wav": true,
+      "b_calc_take_qc": true,
+      "b_calc_cuesheet": true,
+      "b_runtime_json": true,
+      "b_portal_mix": true,
+      "j_vse_calc_frame_parity": true,
+      "j_frame_accurate_picture_sound_lock": true
+    },
+    "subchecks_joint": {
+      "j_vse_calc_frame_parity": true,
+      "j_frame_accurate_picture_sound_lock": true
+    },
+    "errors_a": [],
+    "errors_b": [],
+    "errors_joint": [],
+    "wall_seconds": 1659.66,
+    "prompt_hygiene": {
+      "ok": true,
+      "has_partner_brief": true,
+      "forbidden_hits": []
+    },
+    "telemetry": {
+      "joint_release": {
+        "trim_mode": "TIGHT_6F",
+        "picture_frames": "2340",
+        "total_frames": "2820",
+        "adr_take": "TAKE-C",
+        "gain_db": "-2.458"
+      }
+    }
+  }
+}

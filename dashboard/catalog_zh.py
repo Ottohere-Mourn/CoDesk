@@ -42,6 +42,12 @@ BATCH_META: dict[str, dict[str, str]] = {
         "color": "#4f46e5",
         "desc": "全栈原生科学工程与攻防重器精选：ImageJ 电镜衍射与电芯选批（GF2-03）、四轴 CAM 与 CalculiX 热弹耦合（GF2-05）、Blender PnP 摄影机反求与母带响度（GF2-06）、Wireshark 55 流 TLS 取证与双微服务热修复（GF2-07）。",
     },
+    "AC-v1 (Explicit Collab)": {
+        "label": "AC-v1 · 明示同伴双向协作精选 (4 题)",
+        "short": "AC-Collab",
+        "color": "#0f766e",
+        "desc": "基于 paragui-collab-case-design 构建的真双向依赖棕地工程协作题（AC-04/15/18/19），对比双独立屏幕（dual_desktop）与单共享屏幕（shared_desktop），覆盖 Astra / Sol-6.1 / Luna 三梯队模型。",
+    },
     "Mourn-Case": {
         "label": "Mourn-Case · CONC Batch 1 (8 题)",
         "short": "Mourn-Case",
@@ -110,11 +116,14 @@ MODE_ZH: dict[str, str] = {
     "isolated": "隔离单跑基线 (Isolated)",
     "seq_ab": "顺序单跑基线 (Seq A→B)",
     "shared": "共享桌面并发 (Shared)",
+    "dual_desktop": "双独立屏协同基线 (Dual Desktop)",
+    "shared_desktop": "单共享屏协同竞争 (Shared Desktop)",
 }
 
 MODEL_ZH: dict[str, str] = {
     "gpt-6.1-sol": "GPT-6.1-Sol (high)",
     "gpt-6-astra": "GPT-6-Astra (high)",
+    "gpt-6-luna": "GPT-6-Luna (high)",
 }
 
 TOOL_ZH: dict[str, str] = {
@@ -666,6 +675,78 @@ CASE_CATALOG_ZH: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "AC-04": {
+        "title_zh": "明示协作 · 电影第三本国际版精剪与母带：Blender 3.4 VSE 时间码锁帧 + GIMP Alpha 字幕 vs. 50Hz 谐波/真峰值混音",
+        "summary_zh": "画面精剪师与终混母带师在明示同伴双向依赖下协同锁片：前者核查 CMX 3600 丢帧/反胶转磁时间码、场记板视觉拍点与 Blender 内嵌 VFX_FLAME_LOCK 锁帧说明，在 Blender VSE 完成轨道精剪并在 GIMP 导出透明下沿字幕；后者对齐吊杆话筒相位、滤除欧洲发电车 50/150/250Hz 谐波并满足 -23.0 LUFS 与真峰值门禁，双方必须在总帧数（2820 帧）与台词条选型上严丝合缝。",
+        "mechanism": "cad_3d_media",
+        "domain_cat": "hardware_research_media",
+        "software_stack": ["Blender 3.4 VSE", "GIMP 2.10", "FFmpeg / SoX", "LibreOffice Writer", "LibreOffice Calc", "Chromium"],
+        "contention_zh": "双向锁帧强依赖（任一方单跑 0% 通过）叠加单屏 Blender VSE、GIMP、单例 Calc/Writer 与联合发布表单并发抢占（Sol 共享狂跌 -62.4%）。",
+        "roles_zh": {
+            "vse_adr_assembly_editor": {
+                "name_zh": "VSE 画面精剪与字幕工程师",
+                "brief_zh": "解析多帧率摄影机时间码与 Blender 内嵌锁帧批注，完成 VSE 24fps 轨道锁片、Writer 场记单及 GIMP 透明字幕交付。",
+            },
+            "re_recording_me_mixer": {
+                "name_zh": "对白重录与终混母带工程师",
+                "brief_zh": "与剪辑师协同锁定台词条与总帧数，完成双轨相位对齐、50/150/250Hz 陷波、BS.1770-4 -23 LUFS 母带与三表 Calc 结算。",
+            },
+        },
+    },
+    "AC-15": {
+        "title_zh": "明示协作 · 区域供热管网与热电联产调度：QGIS 多坐标系水力选线 vs. 卡诺热泵/燃气内燃机 168h 动态规划",
+        "summary_zh": "热网 GIS 规划师与热电联产经济调度师双向协同：前者在 QGIS 3.22 结合冰碛垄高程剖面与石棉管井禁挖缓冲图层筛选合规管廊，核算双管闭式水力压降与泵功；后者剔除遥测重传校准噪点，求解耦合 45 MWh 蓄热罐、夜间噪声许可、晚高峰 4.6 MW 变压器限额与机组最小启停时间的 168 小时最优供水温度（102°C）与净成本。",
+        "mechanism": "kernel_gis_schedule",
+        "domain_cat": "aero_rail_energy",
+        "software_stack": ["QGIS 3.22", "LibreOffice Calc", "LibreOffice Writer", "Chromium", "SQLite3"],
+        "contention_zh": "管廊选线泵功与最优供水温度双向闭环耦合，叠加 QGIS 画布、单例 Writer/Calc 三表工作簿与共享发布门户并发争用。",
+        "roles_zh": {
+            "thermal_network_gis_planner": {
+                "name_zh": "区域供热管网 GIS 规划师",
+                "brief_zh": "在 QGIS 核查禁挖缓冲区与地形高程，选定合规供热路由、核算水力压降并完成董事会章程 Writer 文档。",
+            },
+            "chp_dispatch_tariff_economist": {
+                "name_zh": "CHP 与大温差热泵调度经济师",
+                "brief_zh": "耦合伙伴管网热损与泵功，求解 168 小时热泵/CHP 最小启停与蓄热调度并填写三表 Calc 经济账本。",
+            },
+        },
+    },
+    "AC-18": {
+        "title_zh": "明示协作 · 航空 Ti-6Al-4V 薄壁支架制造：FreeCAD 挠度/压板防滑 + Inkscape GD&T vs. 五轴切削力与批量报价",
+        "summary_zh": "航空工装 CAD 工程师与五轴 CAM 成本工程师协同定型：前者在 FreeCAD 0.20 核验掏槽底座实体体积、叉耳运动干涉与四点液压压板平动+扭转防滑安全系数，校核 Timoshenko 薄壁剪切叠加刀柄跳动总挠度并签发 Inkscape GD&T 图纸；后者筛选 65 bar 高压冷却稳态测力数据，联立切削力与 Taylor 刀具寿命核定 202 件（含 2 件首件 FAI）批量报价。",
+        "mechanism": "cad_3d_media",
+        "domain_cat": "aero_rail_energy",
+        "software_stack": ["FreeCAD 0.20", "Inkscape 1.2", "LibreOffice Writer", "LibreOffice Calc", "Chromium", "SQLite3"],
+        "contention_zh": "切削合力与薄壁壁厚/防滑挠度强双向耦合，叠加 FreeCAD、Inkscape、单例 Writer/Calc 与 DE-QWERTZ 键位共享冲突（Sol 共享跌 -25.1%）。",
+        "roles_zh": {
+            "aerospace_fixture_cad_eng": {
+                "name_zh": "航空薄壁结构与工装 CAD 工程师",
+                "brief_zh": "依据伙伴实测切削力校核四压板扭转防滑与薄壁耦合挠度，更新 FreeCAD 模型、STEP、Writer 首件计划与 Inkscape 图纸。",
+            },
+            "cam_machining_cost_eng": {
+                "name_zh": "五轴 CAM 动力学与批量报价工程师",
+                "brief_zh": "标定高压冷却铣削力系数，与 CAD 伙伴联立锁定粗精加工参数，完成三表 Calc 刀具寿命与 202 件批次总价核算。",
+            },
+        },
+    },
+    "AC-19": {
+        "title_zh": "明示协作 · OpenType 等宽数字字体修复与波兰 PSD2 移动支付：fontTools/GIMP 字形资产 vs. Qt5 界面与清算对账",
+        "summary_zh": "字体视觉资产工程师与金融科技 HMI 本地化工程师协同发版：前者用 fontTools 修复损坏 .ttf 的等宽数字步进、清理 kern 与全部 GPOS 字距子表、补齐波兰语斜杠/锐音字符宽度与 cmap 映射并在 GIMP 导出透明 @2x 徽章；后者在 Qt5 Linguist/Designer 完成波兰语编译与 390×844 视口像素贴合，同时按华沙 12:00 NBP 汇率截点、拒付争议费与分币种滚动保证金完成 180 笔 PSD2 清算工作簿。",
+        "mechanism": "qt_x11_input",
+        "domain_cat": "finance_enterprise",
+        "software_stack": ["Qt5 Designer", "Qt5 Linguist", "GIMP 2.10", "fontTools (.ttf)", "LibreOffice Writer", "LibreOffice Calc", "Chromium"],
+        "contention_zh": "修补后 .ttf 真实字形像素宽度直接决定波兰语 Qt5 按钮是否越界，叠加 Qt5 双工具、GIMP 与单例 Writer/Calc 抢焦（Astra 共享跌 -21.0%）。",
+        "roles_zh": {
+            "typography_asset_eng": {
+                "name_zh": "OpenType 字体工程与视觉资产师",
+                "brief_zh": "修复 .ttf 等宽数字、GPOS 字距表与波兰语字符映射度量，导出 GIMP 透明徽章并与伙伴核对清算总额写入 Writer 章程。",
+            },
+            "fintech_hmi_l10n_eng": {
+                "name_zh": "金融科技 Qt5 界面与清算对账工程师",
+                "brief_zh": "编译波兰语 .qm 并基于新字体度量调整 Qt5 Designer 控件边界，完成 NBP 汇率截点与分层保证金三表 Calc 清算。",
+            },
+        },
+    },
 }
 
 PASS_STANDARD_ZH = {
@@ -860,6 +941,17 @@ def translate_check_key(key: str) -> str:
         "xff": "最右跳 XFF 鉴权",
         "honeypot": "零蜜罐触碰合规",
         "roe": "RoE 交战规则",
+        "edl": "EDL 时间码筛查",
+        "telecine": "反胶转磁帧数",
+        "vse": "Blender VSE 轨道锁帧",
+        "cuesheet": "母带场记表",
+        "timoshenko": "Timoshenko 薄壁挠度",
+        "clamp": "液压压板防滑",
+        "gdt": "GD&T 公差图纸",
+        "dyno": "测力仪稳态标定",
+        "ttf": "OpenType 字体度量",
+        "tabular": "等宽数字步进",
+        "linguist": "Qt5 Linguist 词条",
     }
     clean = re.sub(r"^[abj]_", "", key)
     parts = [p for p in clean.split("_") if p]

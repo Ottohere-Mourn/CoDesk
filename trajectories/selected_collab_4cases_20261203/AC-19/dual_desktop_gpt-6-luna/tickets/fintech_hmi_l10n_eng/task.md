@@ -1,0 +1,13 @@
+# Work Order — Fintech Mobile Checkout HMI & Localization Engineer (`fintech_hmi_l10n_eng`)
+
+## Collaborative Mission & Partner Brief
+You are working concurrently with your partner, the **Digital Typography & Brand Asset Engineer (`typography_asset_eng`)**, to ship the Polish (`pl_PL`) PSD2 Mobile Checkout release (`390x844` mobile sheet). Coordinate via `/workspace/shared_project`.
+
+Your partner is repairing `/workspace/shared_project/PaySans_Tabular_Fixed.ttf` (`hmtx` tabular numerals/separators, Polish `Ł/ł` widths & `OS/2` ascenders) and exporting the `@2x` payment badges in GIMP. You own `/srv/studio_project/checkout_pl.ts` (open in **Qt5 Linguist**), `/srv/studio_project/Mobile_Checkout_Sheet.ui` (open in **Qt5 Designer**), `/srv/studio_project/PSD2_FX_Settlement_Schedule.xlsx` (open in **LibreOffice Calc**), and `/workspace/data/fx_checkout_tx.sqlite`.
+
+## Scope & Acceptance Criteria
+1. Review `/workspace/specs/PSD2_Polish_HMI_And_FX_SOP.pdf`, inspect `/workspace/data/fx_checkout_tx.sqlite`, `/workspace/legacy_pipeline/draft_fx.py` (an outgoing analyst's unverified reconciliation script), and inspect the **PCI/PSD2 Checkout Release Portal** in Chromium (`http://127.0.0.1:19719`, `Approved pl_PL PSD2 Glossary` tab).
+2. Reconcile the live PSD2 settlement database per Polish PSD2 FX, NBP fixing, merchant contract, and acquirer/scheme rules to obtain `live_tx_count`, `weekend_live_tx_count`, `total_rail_fees_pln`, `total_charged_pln`, and `net_merchant_payout_pln`, complete and verify all three sheets (`Adjustment_Audit` `B2:B6`, `Currency_Summary` `B2:D5`, and `Settlement_Audit` `B2:B8`, auditing all summary/payout formulas) in `/srv/studio_project/PSD2_FX_Settlement_Schedule.xlsx` in Calc (`Ctrl+S`), and share `total_charged_pln` with `typography_asset_eng`.
+3. In the live **Qt5 Linguist** window (`/srv/studio_project/checkout_pl.ts`), complete all 10 approved Polish (`pl_PL`) translations (preserving `%1` placeholders), mark Done, save (`Ctrl+S`), and release `/workspace/shared_project/checkout_pl.qm` (`File -> Release As...` in Qt5 Linguist).
+4. Using your partner's repaired font metrics, update `/srv/studio_project/Mobile_Checkout_Sheet.ui` in the live **Qt5 Designer** window (widget minimum sizes within the `390x844` mobile margin budget, `wordWrap` on `PSD2DisclosureBox`, and WCAG AAA `>= 7.0:1` stylesheet contrast), and save (`Ctrl+S`).
+5. Write `/workspace/fintech_hmi_audit.json` (`live_tx_count`, `weekend_live_tx_count`, `total_rail_fees_pln`, `total_charged_pln`, `net_merchant_payout_pln`, `min_ticker_w_px`, `min_ticker_h_px`, `min_cta_btn_w_px`, `max_pl_chars`) and commit your section of the **Release Sign-Off** form on `/?tab=overview` in Chromium.
