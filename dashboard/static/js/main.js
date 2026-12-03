@@ -10,7 +10,7 @@ const state = {
   view: "overview",
   aggDim: "mechanisms",
   groupBy: "mechanism",
-  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyGdpx: false, onlyCollab: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" },
+  filters: { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyNf3: false, onlyGdpx: false, onlyCollab: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" },
   detail: null,
   activeCaseId: null,
   activeEpName: null,
@@ -37,6 +37,7 @@ function getFilteredCases() {
     if (f.sw && !c.software_stack.includes(f.sw)) return false;
     if (f.onlyDrop && c.sensitivity_cat !== "strong_drop") return false;
     if (f.onlyCore && !c.is_core_15) return false;
+    if (f.onlyNf3 && !c.is_nf3_case) return false;
     if (f.onlyGdpx && !c.is_gdpx_case) return false;
     if (f.onlyCollab && !c.is_collab_case) return false;
     if (f.onlyJudgeFix && !c.has_judge_fix) return false;
@@ -160,6 +161,7 @@ function bindEvents() {
   document.getElementById("sortSelect").addEventListener("change", (e) => { state.filters.sort = e.target.value; refreshOverview(); });
   document.getElementById("onlyDropCheck").addEventListener("change", (e) => { state.filters.onlyDrop = e.target.checked; refreshOverview(); });
   document.getElementById("onlyCoreCheck").addEventListener("change", (e) => { state.filters.onlyCore = e.target.checked; refreshOverview(); });
+  document.getElementById("onlyNf3Check")?.addEventListener("change", (e) => { state.filters.onlyNf3 = e.target.checked; refreshOverview(); });
   document.getElementById("onlyGdpxCheck")?.addEventListener("change", (e) => { state.filters.onlyGdpx = e.target.checked; refreshOverview(); });
   document.getElementById("onlyCollabCheck")?.addEventListener("change", (e) => { state.filters.onlyCollab = e.target.checked; refreshOverview(); });
   document.getElementById("onlyJudgeFixCheck").addEventListener("change", (e) => { state.filters.onlyJudgeFix = e.target.checked; refreshOverview(); });
@@ -168,7 +170,7 @@ function bindEvents() {
     document.getElementById("shotModal").classList.add("hidden");
   });
   document.getElementById("resetFiltersBtn").addEventListener("click", () => {
-    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyGdpx: false, onlyCollab: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" };
+    state.filters = { q: "", batch: "", mech: "", domain: "", sw: "", onlyDrop: false, onlyCore: false, onlyNf3: false, onlyGdpx: false, onlyCollab: false, onlyJudgeFix: false, onlyMourn: false, sort: "default" };
     document.getElementById("searchInput").value = "";
     document.getElementById("filterBatch").value = "";
     document.getElementById("filterMech").value = "";
@@ -176,6 +178,8 @@ function bindEvents() {
     document.getElementById("sortSelect").value = "default";
     document.getElementById("onlyDropCheck").checked = false;
     document.getElementById("onlyCoreCheck").checked = false;
+    const nf3Chk = document.getElementById("onlyNf3Check");
+    if (nf3Chk) nf3Chk.checked = false;
     const gdpxChk = document.getElementById("onlyGdpxCheck");
     if (gdpxChk) gdpxChk.checked = false;
     const collabChk = document.getElementById("onlyCollabCheck");

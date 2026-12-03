@@ -1,4 +1,4 @@
-"""Integrity tests verifying that this branch tracks ONLY the selected cases (23 dual-model + 6 GDPx-Frontier + 4 Explicit-Collab), strict 1.0 grading, clean imports, and complete trajectories."""
+"""Integrity tests verifying that this branch tracks ONLY the 38 selected cases (23 dual-model + 5 NF3 + 6 GDPx + 4 Explicit-Collab), strict 1.0 grading, clean imports, and complete trajectories."""
 from __future__ import annotations
 
 import importlib
@@ -17,12 +17,18 @@ from tasks.curated_23cases_v1.registry import (
     SELECTED_33_CATALOG,
     SELECTED_33_IDS,
     SELECTED_33_MODULES,
+    SELECTED_38_CATALOG,
+    SELECTED_38_IDS,
+    SELECTED_38_MODULES,
     SELECTED_COLLAB_CATALOG,
     SELECTED_COLLAB_IDS,
     SELECTED_COLLAB_MODULES,
     SELECTED_GDPX_CATALOG,
     SELECTED_GDPX_IDS,
     SELECTED_GDPX_MODULES,
+    SELECTED_NF3_CATALOG,
+    SELECTED_NF3_IDS,
+    SELECTED_NF3_MODULES,
 )
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -44,6 +50,12 @@ def test_exact_23_selected_cases_and_zero_unselected_task_files() -> None:
     assert len(SELECTED_33_IDS) == 33
     assert len(SELECTED_33_CATALOG) == 33
     assert len(SELECTED_33_MODULES) == 33
+    assert len(SELECTED_NF3_IDS) == 5
+    assert len(SELECTED_NF3_CATALOG) == 5
+    assert len(SELECTED_NF3_MODULES) == 5
+    assert len(SELECTED_38_IDS) == 38
+    assert len(SELECTED_38_CATALOG) == 38
+    assert len(SELECTED_38_MODULES) == 38
 
     manifest = json.loads((REPO_ROOT / "lists/curated_23cases_and_trajectories_20261125.json").read_text(encoding="utf-8"))
     expected_source_files = {c["source_file"] for c in manifest["cases"]}
@@ -57,14 +69,18 @@ def test_exact_23_selected_cases_and_zero_unselected_task_files() -> None:
     expected_collab_files = {c["source_file"] for c in collab_manifest["cases"]}
     assert len(expected_collab_files) == 4
 
-    # Verify tasks/ contains ONLY the 33 selected case modules
+    nf3_manifest = json.loads((REPO_ROOT / "lists/selected_nf3_5cases_and_trajectories_20261203.json").read_text(encoding="utf-8"))
+    expected_nf3_files = {c["source_file"] for c in nf3_manifest["cases"]}
+    assert len(expected_nf3_files) == 5
+
+    # Verify tasks/ contains ONLY the 38 selected case modules
     cp = subprocess.run(["git", "-C", str(REPO_ROOT), "ls-files", "tasks"], capture_output=True, text=True, check=True)
     tracked_case_files = {
         rel
         for rel in cp.stdout.splitlines()
         if rel.endswith(".py") and Path(rel).name not in ("__init__.py", "common.py", "registry.py", "xlsx_utils.py")
     }
-    expected_all = expected_source_files | expected_gdpx_files | expected_collab_files
+    expected_all = expected_source_files | expected_gdpx_files | expected_collab_files | expected_nf3_files
     assert tracked_case_files == expected_all
 
 
@@ -78,6 +94,7 @@ def test_strict_zero_error_pass_standard() -> None:
 
     for troot, ids in (
         (REPO_ROOT / "trajectories/curated_23cases_20261125", SELECTED_23_IDS),
+        (REPO_ROOT / "trajectories/selected_nf3_5cases_20261203", SELECTED_NF3_IDS),
         (REPO_ROOT / "trajectories/selected_gdpx_6cases_20261202", SELECTED_GDPX_IDS),
         (REPO_ROOT / "trajectories/selected_collab_4cases_20261203", SELECTED_COLLAB_IDS),
     ):
@@ -101,6 +118,7 @@ def test_all_runners_import_cleanly_without_legacy_packages() -> None:
         "experiments.authentic_workstation_v1",
         "experiments.novel_frontier_v1",
         "experiments.novel_frontier_v2",
+        "experiments.novel_frontier_v3",
         "experiments.gdpx_frontier_v1",
         "experiments.gdpx_frontier_v2",
         "experiments.authentic_collab_v1",

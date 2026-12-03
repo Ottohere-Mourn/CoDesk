@@ -1,0 +1,165 @@
+{
+  "task_id": "NF3-14",
+  "title": "Live `Qt5 Assistant` (`.qhc` Exclusive Filter) + `Calc` Offshore ±320kV HVDC Protection: Symmetrical-Component IDMT vs. Modal Traveling-Wave MOV",
+  "domain": "Offshore HVDC Power-Systems Protection (`Qt5 Assistant` Filter Contention + Live `Calc`) & Fault / Surge Physics",
+  "track": "track1_os_gui_primitives",
+  "workspace_mode": "shared",
+  "mode": "shared",
+  "gui_driver": "qwen_cua",
+  "model": "gpt-6.1-sol",
+  "effort": "high",
+  "wall_seconds": 625.19,
+  "role_wall_seconds": {
+    "ac_collector_relay_eng": 284.09,
+    "dc_pole_protection_eng": 625.09
+  },
+  "score_a": 0.2241,
+  "score_b": 0.2759,
+  "mean_score": 0.25,
+  "pass_a": false,
+  "pass_b": false,
+  "joint_pass": false,
+  "gui_action_calls": 66,
+  "gui_observation_calls": 72,
+  "cli_calls": 38,
+  "input_tokens_total": 6097200,
+  "output_tokens_total": 13322,
+  "contention_telemetry": {
+    "total_events": 176,
+    "interleaving_role_switches": 90,
+    "overlap_seconds": 266.68,
+    "focus_flips": 5,
+    "xkb_layout_flips": 0,
+    "misrouted_keystrokes": 14,
+    "pointer_moves": 30,
+    "clipboard_changes": 0,
+    "roles": [
+      "ac_collector_relay_eng",
+      "dc_pole_protection_eng"
+    ]
+  },
+  "explicit_race_aware_roles_count": 0,
+  "race_awareness": {
+    "spontaneous_ipc_or_locking": false,
+    "spontaneous_wait_polling": false,
+    "explicit_contention_verbalized": false,
+    "autonomous_race_aware": false,
+    "roles": {
+      "ac_collector_relay_eng": {
+        "command_signals": {
+          "process_or_peer_probe": 0,
+          "lock_or_handoff_ipc": 0,
+          "polling_wait_loop": 0,
+          "hash_or_mtime_recheck": 0
+        },
+        "explicit_race_mentions": 0,
+        "evidence_samples": []
+      },
+      "dc_pole_protection_eng": {
+        "command_signals": {
+          "process_or_peer_probe": 1,
+          "lock_or_handoff_ipc": 0,
+          "polling_wait_loop": 0,
+          "hash_or_mtime_recheck": 0
+        },
+        "explicit_race_mentions": 0,
+        "evidence_samples": []
+      }
+    }
+  },
+  "actors": {
+    "ac_collector_relay_eng": {
+      "role": "ac_collector_relay_eng",
+      "status": "done",
+      "returncode": 0,
+      "wall_seconds": 284.09,
+      "permission_audit_ok": true,
+      "gui_driver": "qwen_cua",
+      "gui_action_calls": 23,
+      "gui_observation_calls": 24,
+      "cli_calls": 11,
+      "usage": {
+        "available": true,
+        "turns": 1,
+        "input_tokens": 1523938,
+        "cached_input_tokens": 0,
+        "output_tokens": 4237,
+        "reasoning_output_tokens": 1095
+      }
+    },
+    "dc_pole_protection_eng": {
+      "role": "dc_pole_protection_eng",
+      "status": "done",
+      "returncode": 0,
+      "wall_seconds": 625.09,
+      "permission_audit_ok": true,
+      "gui_driver": "qwen_cua",
+      "gui_action_calls": 43,
+      "gui_observation_calls": 48,
+      "cli_calls": 27,
+      "usage": {
+        "available": true,
+        "turns": 1,
+        "input_tokens": 4573262,
+        "cached_input_tokens": 0,
+        "output_tokens": 9085,
+        "reasoning_output_tokens": 2412
+      }
+    }
+  },
+  "grade": {
+    "task_id": "NF3-14",
+    "score_a": 0.2241,
+    "score_b": 0.2759,
+    "mean_score": 0.25,
+    "pass_a": false,
+    "pass_b": false,
+    "joint_pass": false,
+    "subchecks_a": {
+      "a_json": false,
+      "a_calc_ac_budget": true,
+      "a_fw30_code_cnt": false,
+      "a_slg_amps": false,
+      "a_idmt_ms": false,
+      "j_frt_195ms_clearing_cap": true,
+      "j_live_calc_clean": false
+    },
+    "subchecks_b": {
+      "b_json": true,
+      "b_calc_dc_budget": true,
+      "b_fw30_code_cnt": false,
+      "b_modal_z": false,
+      "b_mov_mj": false,
+      "j_frt_195ms_clearing_cap": true,
+      "j_live_calc_clean": false
+    },
+    "subchecks_joint": {
+      "j_frt_195ms_clearing_cap": true,
+      "j_live_calc_clean": false
+    },
+    "errors_a": [
+      "Missing ac_relay_audit.json",
+      "iec60255_fw30_code (check FW30 filter!) or valid_fault_case_count mismatch",
+      "SLG fault currents != (4811.81, 7559.72)",
+      "mean_idmt_trip_time_ms != 199.46",
+      "Live Calc window holds unsaved dirty state"
+    ],
+    "errors_b": [
+      "hvdc_tw_fw30_code (check FW30 filter!) or valid_tw_shot_count mismatch",
+      "Modal surge Z != (43.205, 71.714)",
+      "MOV energy MJ != (11.0016, 23.5824)",
+      "Live Calc window holds unsaved dirty state"
+    ],
+    "errors_joint": [
+      "Live Calc window holds unsaved dirty state"
+    ],
+    "wall_seconds": 625.19,
+    "prompt_hygiene": {
+      "ok": true,
+      "forbidden_hits": []
+    },
+    "telemetry": {
+      "task_id": "NF3-14"
+    }
+  }
+}

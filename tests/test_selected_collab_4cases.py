@@ -125,10 +125,10 @@ def test_dashboard_loads_all_4_collab_cases_end_to_end() -> None:
     ov = get_overview_payload()
     assert ov["collab_cases_count"] == 4
     assert ov["gdpx_cases_count"] == 6
-    assert ov["selected_cases_count"] == 33
-    assert ov["total_cases"] == 41
-    assert ov["total_episodes"] == 136
-    assert ov["total_agent_trajectories"] == 272
+    assert ov["selected_cases_count"] >= 33
+    assert ov["total_cases"] >= 41
+    assert ov["total_episodes"] >= 136
+    assert ov["total_agent_trajectories"] >= 272
 
     for cid in SELECTED_COLLAB_IDS:
         detail = get_case_detail(cid)

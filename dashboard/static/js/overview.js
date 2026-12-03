@@ -58,6 +58,10 @@ export function renderKpiGrid(ov) {
   const sol = ov.overall_summary["gpt-6.1-sol"];
   const ast = ov.overall_summary["gpt-6-astra"];
   const ns = ov.nonsat_summary;
+  const nf3 = ov.nf3_summary || { count: 0, overall_summary: {} };
+  const nf3Sol = nf3.overall_summary?.["gpt-6.1-sol"] || {};
+  const nf3Ast = nf3.overall_summary?.["gpt-6-astra"] || {};
+  const d28 = ov.dual_28_summary;
   const gf = ov.gdpx_summary || { count: 0 };
   const cb = ov.collab_summary || { count: 0, overall_summary: {} };
   const cbSol = cb.overall_summary?.["gpt-6.1-sol"] || {};
@@ -69,19 +73,24 @@ export function renderKpiGrid(ov) {
   const sharedGapNs = ns.astra_shared_mean - ns.sol_shared_mean;
   const cards = [
     {
-      label: `归档总规模（${ov.selected_cases_count || 33} 题精选 + ${ms.count} 题 Mourn-Case）`,
+      label: `归档总规模（${ov.selected_cases_count || 38} 题精选 + ${ms.count} 题 Mourn-Case）`,
       value: `${ov.total_cases} 题 / ${ov.total_episodes} 局`,
       sub: `<span>${ov.total_agent_trajectories} 条角色轨迹</span><span>判分标准：<code>pass=1.0</code></span><span>推理：<code>${esc(ov.reasoning_effort)}</code></span>`,
     },
     {
       label: "GPT-6.1-Sol (high) 全量 23 题（严格 1.0）",
       value: `${fmtPct(sol.baseline_mean)} → ${fmtPct(sol.shared_mean)}`,
-      sub: `<span>共享退化 ${fmtDelta(sol.delta_mean)}</span><span>严格通过 ${esc(sol.baseline_joint_pass)} → ${esc(sol.shared_joint_pass)}</span>${s29 ? `<span>盲并发 ${s29.count} 题：${fmtPct(s29.sol_baseline_mean)}→${fmtPct(s29.sol_shared_mean)}</span>` : ""}`,
+      sub: `<span>共享退化 ${fmtDelta(sol.delta_mean)}</span>${d28 ? `<span>双模 ${d28.count} 题：${fmtPct(d28.sol_baseline_mean)}→${fmtPct(d28.sol_shared_mean)}</span>` : ""}${s29 ? `<span>盲并发 ${s29.count} 题：${fmtPct(s29.sol_baseline_mean)}→${fmtPct(s29.sol_shared_mean)}</span>` : ""}`,
     },
     {
       label: "GPT-6-Astra (high) 全量 23 题（严格 1.0）",
       value: `${fmtPct(ast.baseline_mean)} → ${fmtPct(ast.shared_mean)}`,
-      sub: `<span>共享退化 ${fmtDelta(ast.delta_mean)}</span><span>严格通过 ${esc(ast.baseline_joint_pass)} → ${esc(ast.shared_joint_pass)}</span><span>Shared 领先 Sol ${fmtDelta(sharedGapAll)}</span>`,
+      sub: `<span>共享退化 ${fmtDelta(ast.delta_mean)}</span>${d28 ? `<span>双模 ${d28.count} 题：${fmtPct(d28.astra_baseline_mean)}→${fmtPct(d28.astra_shared_mean)}</span>` : ""}<span>Shared 领先 Sol ${fmtDelta(sharedGapAll)}</span>`,
+    },
+    {
+      label: `NF3 · 三期双模精选（${nf3.count} 题 · KiCad / FontForge）`,
+      value: `Sol ${fmtPct(nf3Sol.baseline_mean || 0)} → ${fmtPct(nf3Sol.shared_mean || 0)}`,
+      sub: `<span>Sol ${fmtDelta(nf3Sol.delta_mean || 0)} (${esc(nf3Sol.shared_joint_pass || "")})</span><span>Astra ${fmtPct(nf3Ast.baseline_mean || 0)}→${fmtPct(nf3Ast.shared_mean || 0)} (${fmtDelta(nf3Ast.delta_mean || 0)})</span>`,
     },
     {
       label: `GDPx-Frontier 精选（${gf.count} 题 · GF / GF2）`,
@@ -406,7 +415,7 @@ export function renderMatrixView(ov, onOpenCase) {
           <td><span class="case-id" style="cursor:pointer" data-cid="${esc(c.id)}" data-ep="${esc(shEpAst)}">${esc(c.id)}</span></td>
           <td><span class="badge ${c.is_collab_case ? "badge-green" : "badge-blue"}">${esc(c.batch_short)}</span></td>
           <td><span class="badge badge-purple">${esc(c.mechanism_short)}</span></td>
-          <td style="min-width:240px"><strong>${esc(c.title_zh)}</strong> ${c.has_judge_fix ? `<span class="badge badge-cyan">Judge 已修订</span>` : ""} ${c.is_collab_case ? `<span class="badge badge-green">明示协作</span>` : c.is_core_15 ? `<span class="badge badge-amber">核心 15</span>` : `<span class="badge badge-green">满平</span>`}</td>
+          <td style="min-width:240px"><strong>${esc(c.title_zh)}</strong> ${c.has_judge_fix ? `<span class="badge badge-cyan">Judge 已修订</span>` : ""} ${c.is_collab_case ? `<span class="badge badge-green">明示协作</span>` : c.is_nf3_case ? `<span class="badge badge-purple">NF3 三期</span>` : c.is_core_15 ? `<span class="badge badge-amber">核心 15</span>` : `<span class="badge badge-green">满平</span>`}</td>
           <td class="score-cell ${scoreClass(c.sol.baseline.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(baseEpSol)}">${fmtScore(c.sol.baseline.mean_score)}${passTag(c.sol.baseline.joint_pass)}</td>
           <td class="score-cell ${scoreClass(c.sol.shared.mean_score)}" data-cid="${esc(c.id)}" data-ep="${esc(shEpSol)}">${fmtScore(c.sol.shared.mean_score)}${passTag(c.sol.shared.joint_pass)}</td>
           <td style="text-align:center;font-family:var(--mono)">${fmtDelta(c.sol.delta)}</td>

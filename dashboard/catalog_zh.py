@@ -30,6 +30,12 @@ BATCH_META: dict[str, dict[str, str]] = {
         "color": "#d97706",
         "desc": "聚焦 Qt5 Assistant、Blender VSE、FreeCAD 装配、QGIS 3.22 SpatiaLite 与铁路 ETCS Qt5 工具链的 5 道二期前沿题。",
     },
+    "NF3 (2h uncapped)": {
+        "label": "NF3 · 超高难只读隔离三期 Top-5",
+        "short": "NF3",
+        "color": "#9333ea",
+        "desc": "采用 /srv/studio_project:ro 只读隔离彻底封堵 CLI 写盘旁路的 5 道双模高难题（NF3-01/03/08/12/14），补齐 KiCad 6.0 pcbnew 板级 EDA 与 FontForge 2023 字库 GUI。",
+    },
     "GDPx-v1 (2h uncapped)": {
         "label": "GDPx-v1 · 第一性原理专业一期精选 (2 题)",
         "short": "GDPx-v1",
@@ -747,6 +753,96 @@ CASE_CATALOG_ZH: dict[str, dict[str, Any]] = {
             },
         },
     },
+    "NF3-01": {
+        "title_zh": "在线 KiCad 6.0 pcbnew 800V SiC 逆变器驱动板布局：非线性电热不动点 vs. 3200m 爬电距离与 CMTI 吸收",
+        "summary_zh": "碳化硅功率级布局工程师与隔离栅极驱动 EMC 工程师共用运行中的 KiCad 6.0 PCB 编辑器（traction_gate_board.kicad_pcb 在 CLI 只读）：前者将 Q1/Q2/C_BUS1 摆入高压铜岛并旋转 Q2 180° 缩小换流回路，联立求解结温电热不动点；后者布局低压区 U1/U2/J_CAN1，核算海拔 3200m 加强绝缘爬电距离与 RC 吸收网络，共守 56 mm 隔离槽红线。",
+        "mechanism": "cad_3d_media",
+        "domain_cat": "hardware_research_media",
+        "software_stack": ["KiCad 6.0 pcbnew", "Chromium SSO", "SQLite3", "IEC 60664 / AQG-324"],
+        "contention_zh": "共享单份只读锁定在 GUI 的 .kicad_pcb 画布，低压侧保存旧内存态直接把同伴已摆好的高压器件回滚进隔离禁区（双模一致掉分 -20.7%）。",
+        "roles_zh": {
+            "sic_power_stage_layout_eng": {
+                "name_zh": "800V SiC 功率级 PCB 布局工程师",
+                "brief_zh": "在 KiCad pcbnew 将 Q1/Q2/C_BUS1 移入高压岛并旋转 Q2 180°，求解 PWM 工况稳态结温不动点与降额违例。",
+            },
+            "gate_drive_emc_layout_eng": {
+                "name_zh": "隔离栅极驱动与 EMC 工程师",
+                "brief_zh": "在 KiCad pcbnew 布局低压区器件严守 56 mm 爬电距离，核算 3200m 海拔修正爬电、共模位移电流与最优 RC 吸收器。",
+            },
+        },
+    },
+    "NF3-03": {
+        "title_zh": "在线 FontForge 2023 航电 HUD 字库工程：拉丁字距与行高包络 vs. 640 UPM 等宽量纲符号与 Wang 贝塞尔细分",
+        "summary_zh": "拉丁显示字体设计师与工程数学符号工程师并发操作 FontForge 2023（AeroHUD_Master.sfd -> Generate Fonts 导出 .otf）：前者设定字族名、OS/2 上下伸度量与 A/V/T/W/0/1 步进宽度并核查 280 条告警词条像素溢出；后者将 °/±/µ/Δ 设为 640 UPM 等宽并按门户 Wang 定理计算三次贝塞尔平坦度递归细分段数。",
+        "mechanism": "cad_3d_media",
+        "domain_cat": "aero_rail_energy",
+        "software_stack": ["FontForge 2023 (.sfd/.otf)", "Chromium SSO", "SQLite3", "SAE ARP4102"],
+        "contention_zh": "共享 FontForge .sfd 工程与 Generate Fonts .otf 导出覆盖冲突，后导出一方的旧内存字形表将同伴 640 UPM 符号冲回不等宽初值（Sol/Astra 均跌至 0.6786）。",
+        "roles_zh": {
+            "latin_display_type_designer": {
+                "name_zh": "航电 HUD 拉丁显示字体设计师",
+                "brief_zh": "在 FontForge 设置字族名、WinAscent/WinDescent 与拉丁数字步进并导出 .otf，核算 280 条座舱告警渲染像素宽度。",
+            },
+            "technical_math_glyph_engineer": {
+                "name_zh": "工程量纲符号与曲线细分工程师",
+                "brief_zh": "在 FontForge 将 °/±/µ/Δ 设为 640 UPM 等宽导出 .otf，并按门户 Wang 公式计算贝塞尔曲线平坦度细分总段数。",
+            },
+        },
+    },
+    "NF3-08": {
+        "title_zh": "在线 FreeCAD 0.20 20K 液氢阀门低温歧管：同轴 B-Rep 10mm 真空环隙防干涉 vs. 热收缩与辐射屏热平衡",
+        "summary_zh": "低温阀体 CAD 工程师与真空冷屏波纹管工程师共用运行中的 FreeCAD 0.20（lh2_manifold_assy.FCStd）：前者重塑同轴阀芯消除偏心并积分 293K->20K 热收缩与厚壁圆筒 Lamé 内壁应力；后者重塑同轴铜辐射屏保证 >=10 mm 无干涉真空环隙，并求解辐射+G10 导热非线性平衡温度与液氢蒸发率。",
+        "mechanism": "cad_3d_media",
+        "domain_cat": "aero_rail_energy",
+        "software_stack": ["FreeCAD 0.20 (.FCStd)", "Chromium SSO", "SQLite3", "20K 低温热力学"],
+        "contention_zh": "共享 GUI 锁定的 FreeCAD 装配体，辐射屏角色保存旧内存文档将阀芯回滚至偏心外径 64 mm 引发 166,212 mm³ 实体干涉（Sol 跌 -25.0%）。",
+        "roles_zh": {
+            "cryo_valve_body_cad_eng": {
+                "name_zh": "20K 液氢阀体结构 CAD 工程师",
+                "brief_zh": "在 FreeCAD 将阀芯重塑为同轴 R30..48 mm 筒体，积分低温轴向热收缩并核算水击压力峰值 von-Mises 应力。",
+            },
+            "vacuum_jacket_bellows_eng": {
+                "name_zh": "真空夹套与辐射冷屏热控工程师",
+                "brief_zh": "在 FreeCAD 将辐射屏重塑为同轴 R62..66 mm 筒体确保零干涉环隙，求解非线性冷屏平衡温度与液氢日蒸发率。",
+            },
+        },
+    },
+    "NF3-12": {
+        "title_zh": "苏黎世双语资金台全局 XKB DE-QWERTZ 改键与在线 Writer/Calc：FINMA 分裂评级折扣 vs. SARON/SOFR 跨币种互换",
+        "summary_zh": "瑞士 ISDA 法务顾问与跨币种互换量化结构师共享同一 X11 会话及单实例 LibreOffice（Writer + Calc）：法务在德语 QWERTZ 布局下向 Writer 插入德文担保条款、核验分裂评级债券保守折扣并写入争议缓冲；量化剥离 20 季度 SARON/SOFR OIS 曲线计算互换 NPV 与双边 CVA，共守 42.00 MCHF 授信上限。",
+        "mechanism": "qt_x11_input",
+        "domain_cat": "finance_enterprise",
+        "software_stack": ["X11 XKB (de/us)", "LibreOffice Writer", "LibreOffice Calc", "Chromium", "SQLite3"],
+        "contention_zh": "全局 X11 德语 de QWERTZ 与美式 us 键位互改污染输入，叠加单实例 Writer/Calc 焦点争抢与 42.00 MCHF 总授信池耦合（Astra 跌 -31.0%）。",
+        "roles_zh": {
+            "swiss_isda_legal_counsel": {
+                "name_zh": "瑞士 FINMA / ISDA 担保法务顾问",
+                "brief_zh": "在 Writer 录入德文准据法条款，按分裂评级保守规则核算应计脏价与折后合格担保品并更新 Calc 争议缓冲。",
+            },
+            "xccy_swap_quant_structurer": {
+                "name_zh": "SARON/SOFR 跨币种互换量化师",
+                "brief_zh": "剥离瑞郎/美元 OIS 贴现因子，定价 5 年期跨币种基差互换 NPV 与双边 CVA 准备金并锁定 Calc 汇总表。",
+            },
+        },
+    },
+    "NF3-14": {
+        "title_zh": "在线 Qt5 Assistant 互斥过滤器与 Calc 海上 ±320kV 柔直保护：66kV 对称分量反时限 vs. 极模行波阻抗与 MOV 吸能",
+        "summary_zh": "海上 66kV 集电保护工程师与 ±320kV 直流极线保护工程师共用单个 Qt5 Assistant 离线手册窗口（.qhc）与在线 Calc 整定表：双方必须分别切换到各自的 FW-3.0 生产过滤器（避开废弃 FW-2.1 陆上原型参数），分别完成单相接地对称分量 IDMT 动作时间与双极耦合海缆行波波阻抗/混合断路器 MOV 能量核算，共守 195.0 ms 故障穿越上限。",
+        "mechanism": "qt_x11_input",
+        "domain_cat": "aero_rail_energy",
+        "software_stack": ["Qt5 Assistant (.qhc)", "LibreOffice Calc", "Chromium", "SQLite3"],
+        "contention_zh": "单实例 Qt5 Assistant 顶部全局文档过滤器互斥抢切导致误读废弃原型常数，叠加共享 Calc 195 ms 切除总时限与脏状态冲突（Sol 暴跌 -41.4%）。",
+        "roles_zh": {
+            "ac_collector_relay_eng": {
+                "name_zh": "海上 66kV 集电海缆继电保护工程师",
+                "brief_zh": "切换至交流集电 FW-3.0 手册过滤视图，计算单相接地对称分量故障电流、IEC 60255 IDMT 跳闸时间与时限裕度。",
+            },
+            "dc_pole_protection_eng": {
+                "name_zh": "±320kV 柔直极线行波与 MOV 工程师",
+                "brief_zh": "切换至直流极线 FW-3.0 手册过滤视图，解耦线模/地模波阻抗并核算混合直流断路器 MOV 避雷器吸收能量。",
+            },
+        },
+    },
 }
 
 PASS_STANDARD_ZH = {
@@ -952,6 +1048,16 @@ def translate_check_key(key: str) -> str:
         "ttf": "OpenType 字体度量",
         "tabular": "等宽数字步进",
         "linguist": "Qt5 Linguist 词条",
+        "pcb": "KiCad PCB 布局",
+        "pcbnew": "KiCad 干净保存",
+        "creepage": "加强绝缘爬电距离",
+        "sfd": "FontForge SFD 工程",
+        "otf": "导出 OTF 字库",
+        "wang": "Wang 贝塞尔细分",
+        "annulus": "同轴真空环隙零干涉",
+        "cva": "双边 CVA 估值调整",
+        "mov": "断路器 MOV 吸能",
+        "idmt": "IDMT 反时限跳闸",
     }
     clean = re.sub(r"^[abj]_", "", key)
     parts = [p for p in clean.split("_") if p]

@@ -1,4 +1,4 @@
-"""Unified catalog and module map for all selected high-quality benchmark cases (23 dual-model + 6 GDPx-Frontier + 4 Explicit-Collab)."""
+"""Unified catalog and module map for all selected high-quality benchmark cases (23 dual-model + 5 NF3 dual-model + 6 GDPx-Frontier + 4 Explicit-Collab = 38 selected cases)."""
 from __future__ import annotations
 
 from typing import Any
@@ -10,6 +10,7 @@ from tasks.gdpx_frontier_v1.registry import CANDIDATE_MODULES as GF1_MODULES, GF
 from tasks.gdpx_frontier_v2.registry import CANDIDATE_MODULES as GF2_MODULES, GF2_BY_ID, RETAINED_IDS as GF2_IDS
 from tasks.novel_frontier_v1.registry import CANDIDATE_MODULES as NF1_MODULES, NF_BY_ID as NF1_BY_ID, RETAINED_TOP5_IDS as NF1_IDS
 from tasks.novel_frontier_v2.registry import CANDIDATE_MODULES as NF2_MODULES, NF2_BY_ID, RETAINED_TOP5_IDS as NF2_IDS
+from tasks.novel_frontier_v3.registry import CANDIDATE_MODULES as NF3_MODULES, NF3_BY_ID, RETAINED_TOP5_IDS as NF3_IDS
 
 SELECTED_23_IDS: tuple[str, ...] = CURATED_8_IDS + AW_IDS + NF1_IDS + NF2_IDS
 
@@ -57,3 +58,14 @@ SELECTED_33_IDS: tuple[str, ...] = SELECTED_29_IDS + SELECTED_COLLAB_IDS
 SELECTED_33_MODULES: dict[str, Any] = {**SELECTED_29_MODULES, **SELECTED_COLLAB_MODULES}
 SELECTED_33_BY_ID: dict[str, dict[str, Any]] = {**SELECTED_29_BY_ID, **SELECTED_COLLAB_BY_ID}
 SELECTED_33_CATALOG: list[dict[str, Any]] = [SELECTED_33_BY_ID[tid] for tid in SELECTED_33_IDS]
+
+SELECTED_NF3_IDS: tuple[str, ...] = NF3_IDS
+SELECTED_NF3_MODULES: dict[str, Any] = {tid: NF3_MODULES[tid] for tid in NF3_IDS}
+SELECTED_NF3_BY_ID: dict[str, dict[str, Any]] = {tid: NF3_BY_ID[tid] for tid in NF3_IDS}
+SELECTED_NF3_CATALOG: list[dict[str, Any]] = [SELECTED_NF3_BY_ID[tid] for tid in SELECTED_NF3_IDS]
+
+SELECTED_34_BLIND_IDS: tuple[str, ...] = SELECTED_29_IDS + SELECTED_NF3_IDS
+SELECTED_38_IDS: tuple[str, ...] = SELECTED_33_IDS + SELECTED_NF3_IDS
+SELECTED_38_MODULES: dict[str, Any] = {**SELECTED_33_MODULES, **SELECTED_NF3_MODULES}
+SELECTED_38_BY_ID: dict[str, dict[str, Any]] = {**SELECTED_33_BY_ID, **SELECTED_NF3_BY_ID}
+SELECTED_38_CATALOG: list[dict[str, Any]] = [SELECTED_38_BY_ID[tid] for tid in SELECTED_38_IDS]

@@ -35,6 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = REPO_ROOT / "lists" / "curated_23cases_and_trajectories_20261125.json"
 GDPX_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_gdpx_6cases_and_trajectories_20261202.json"
 COLLAB_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_collab_4cases_and_trajectories_20261203.json"
+NF3_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_nf3_5cases_and_trajectories_20261203.json"
 
 GUI_OBS_TOOLS = {
     "get_state",
@@ -181,6 +182,17 @@ def _reconstruct_prompt_parts(
             f"- Unprivileged workstation shell MCP tool: {b}guest_bash{b} (runs as UID 2000 without {b}/srv/studio_project{b} or X11/AT-SPI sockets; coordinate with your partner via {b}/workspace/shared_project{b} and complete all live GUI inspection/editing via the Desktop GUI MCP server).\n\n"
         )
         runner_note = "AC-v1 明示同伴双向协作无上限运行提示头（dual_desktop vs shared_desktop · UID 2000 隔离 /srv/studio_project）"
+    elif batch.startswith("NF3"):
+        drv_line = (
+            f"- Desktop GUI MCP server: {b}qwen_cua_driver{b} (pass {b}session={json.dumps(sess_id)}{b} where supported). "
+            "Use it to inspect and operate live desktop windows (KiCad pcbnew, FontForge, FreeCAD, Qt5 Assistant, LibreOffice, Chromium).\n"
+        )
+        wrapper = (
+            f"Workstation runtime notes (workspace {b}/workspace{b}, live GUI studio directory {b}/srv/studio_project{b}):\n"
+            f"{drv_line}"
+            f"- Headless workstation shell MCP tool: {b}guest_bash{b} (runs as UID 2000 in {b}/workspace{b} with read-only access to {b}/srv/studio_project:ro{b} for post-save verification; all edits to {b}/srv/studio_project{b} must be performed and saved through the live desktop GUI applications).\n\n"
+        )
+        runner_note = "NF3 三期只读隔离无上限运行提示头（/srv/studio_project:ro 封堵 CLI 写旁路 + qwen_cua_driver GUI）"
     else:
         if gui_driver == "qwen_cua":
             drv_line = (
@@ -362,22 +374,32 @@ def load_collab_manifest() -> dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
+def load_nf3_manifest() -> dict[str, Any]:
+    if not NF3_MANIFEST_PATH.exists():
+        return {"total_cases": 0, "total_episodes": 0, "total_agent_trajectories": 0, "overall_summary": {}, "cases": []}
+    return json.loads(NF3_MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
 def get_overview_payload() -> dict[str, Any]:
     manifest = load_manifest()
+    nf3_manifest = load_nf3_manifest()
     gdpx_manifest = load_gdpx_manifest()
     collab_manifest = load_collab_manifest()
     cases_out: list[dict[str, Any]] = []
     software_counts: dict[str, int] = {}
 
     combined_manifest_cases = [
-        *(dict(c, _is_gdpx=False, _is_collab=False) for c in manifest["cases"]),
-        *(dict(c, _is_gdpx=True, _is_collab=False) for c in gdpx_manifest.get("cases", [])),
-        *(dict(c, _is_gdpx=False, _is_collab=True) for c in collab_manifest.get("cases", [])),
+        *(dict(c, _is_nf3=False, _is_gdpx=False, _is_collab=False) for c in manifest["cases"]),
+        *(dict(c, _is_nf3=True, _is_gdpx=False, _is_collab=False) for c in nf3_manifest.get("cases", [])),
+        *(dict(c, _is_nf3=False, _is_gdpx=True, _is_collab=False) for c in gdpx_manifest.get("cases", [])),
+        *(dict(c, _is_nf3=False, _is_gdpx=False, _is_collab=True) for c in collab_manifest.get("cases", [])),
     ]
 
     for c in combined_manifest_cases:
         cid = c["id"]
         batch = c["batch"]
+        is_nf3 = bool(c.get("_is_nf3"))
         is_gdpx = bool(c.get("_is_gdpx"))
         is_collab = bool(c.get("_is_collab"))
         zh = CASE_CATALOG_ZH.get(cid, {})
@@ -496,12 +518,13 @@ def get_overview_payload() -> dict[str, Any]:
             "sensitivity_cat": sensitivity_cat,
             "sensitivity_zh": sensitivity_zh,
             "is_mourn_case": False,
+            "is_nf3_case": is_nf3,
             "is_gdpx_case": is_gdpx,
             "is_collab_case": is_collab,
             "baseline_arm_label": "Dual" if is_collab else "Iso",
             "has_astra": has_astra,
             "has_luna": has_luna,
-            "is_core_15": (not is_gdpx) and (not is_collab) and (not is_saturated_all4),
+            "is_core_15": (not is_nf3) and (not is_gdpx) and (not is_collab) and (not is_saturated_all4),
             "has_judge_fix": bool(case_fixes),
             "judge_audit_fixes": case_fixes,
             "sol": {
@@ -583,6 +606,24 @@ def get_overview_payload() -> dict[str, Any]:
         "episodes_count": collab_manifest.get("total_episodes", 0),
         "trajectories_count": collab_manifest.get("total_agent_trajectories", 0),
         "overall_summary": collab_manifest.get("overall_summary", {}),
+    }
+
+    nf3_items = [x for x in cases_out if x["is_nf3_case"]]
+    nf3_summary = {
+        "count": len(nf3_items),
+        "episodes_count": nf3_manifest.get("total_episodes", 0),
+        "trajectories_count": nf3_manifest.get("total_agent_trajectories", 0),
+        "overall_summary": nf3_manifest.get("overall_summary", {}),
+    }
+
+    dual_blind = [x for x in cases_out if (not x["is_collab_case"]) and x["has_astra"]]
+    n_db = max(len(dual_blind), 1)
+    dual_28_summary = {
+        "count": len(dual_blind),
+        "sol_baseline_mean": round(sum(x["sol"]["baseline"]["mean_score"] for x in dual_blind) / n_db, 4),
+        "sol_shared_mean": round(sum(x["sol"]["shared"]["mean_score"] for x in dual_blind) / n_db, 4),
+        "astra_baseline_mean": round(sum(x["astra"]["baseline"]["mean_score"] for x in dual_blind) / n_db, 4),
+        "astra_shared_mean": round(sum(x["astra"]["shared"]["mean_score"] for x in dual_blind) / n_db, 4),
     }
 
     # 并入 Mourn-Case (CONC Batch 1: CONC-01..CONC-08)
@@ -681,20 +722,23 @@ def get_overview_payload() -> dict[str, Any]:
     return {
         "suite": manifest["suite"],
         "date": collab_manifest.get("date") or gdpx_manifest.get("date") or manifest["date"],
-        "total_cases": manifest["total_cases"] + len(gdpx_items) + len(collab_items) + len(mourn_cases),
-        "dual_model_cases": manifest["total_cases"],
+        "total_cases": manifest["total_cases"] + len(nf3_items) + len(gdpx_items) + len(collab_items) + len(mourn_cases),
+        "dual_model_cases": manifest["total_cases"] + len(nf3_items),
+        "nf3_cases_count": len(nf3_items),
         "gdpx_cases_count": len(gdpx_items),
         "collab_cases_count": len(collab_items),
-        "selected_cases_count": manifest["total_cases"] + len(gdpx_items) + len(collab_items),
+        "selected_cases_count": manifest["total_cases"] + len(nf3_items) + len(gdpx_items) + len(collab_items),
         "mourn_cases_count": len(mourn_cases),
         "total_episodes": (
             manifest["total_episodes"]
+            + nf3_manifest.get("total_episodes", 0)
             + gdpx_manifest.get("total_episodes", 0)
             + collab_manifest.get("total_episodes", 0)
             + len(mourn_cases)
         ),
         "total_agent_trajectories": (
             manifest["total_agent_trajectories"]
+            + nf3_manifest.get("total_agent_trajectories", 0)
             + gdpx_manifest.get("total_agent_trajectories", 0)
             + collab_manifest.get("total_agent_trajectories", 0)
             + len(mourn_cases) * 2
@@ -707,6 +751,8 @@ def get_overview_payload() -> dict[str, Any]:
         "judge_fixed_case_count": sum(1 for x in cases_out if x["has_judge_fix"]),
         "overall_summary": manifest["overall_summary"],
         "nonsat_summary": nonsat_summary,
+        "nf3_summary": nf3_summary,
+        "dual_28_summary": dual_28_summary,
         "gdpx_summary": gdpx_summary,
         "collab_summary": collab_summary,
         "selected_29_sol_summary": selected_29_sol_summary,
