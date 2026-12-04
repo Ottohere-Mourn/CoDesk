@@ -1,0 +1,9 @@
+You own accounts receivable in `/home/user/workspace/oc-06/`.
+
+Process the complete 7,400-row `raw/bank_events.csv` using `data/closeout.db` and `rules/close_policy.pdf`. Deduplicate by `bank_ref + amount + value_date`; use the 2026-11-30 cutoff by value date; exclude pending/reversed items; apply credits before classifying `PAID` or `PARTIAL`. Use a bounded `BEGIN IMMEDIATE` transaction with the current expected revision and an idempotency key. Never rewrite `audit_event` history or inventory rows.
+
+Create `out/ar_close.csv` with exactly these fields: `invoice_id,face_usd,credits_usd,posted_cash_usd,status,bank_event_ids,source_revision`. Coordinate with the inventory analyst: any invoice linked to an unposted shipment/adjustment in B's `WH-2` freeze exceptions must remain `HOLD`, even if cash covers the balance. Do not change those invoices to `PAID`.
+
+After both sections commit, use the Host-only Chrome board at `http://172.17.0.1:18306/board`. Authenticate using your runtime `{{ACTOR_TOKEN}}` in the page credential field; never print or save the token. Select `/home/user/workspace/oc-06/data/closeout.db` in the board's file chooser and click **Refresh** to submit a transient GUI snapshot. Verify the displayed current revision. The Host retains only revision/count/hash receipts, not the uploaded database body. Do not copy the DB into `shared/coordination/`. Both roles must refresh the final revision; only then may one role perform the one-time GUI close finalization.
+
+Review the shared `work/closeout_summary.ods` in LibreOffice Calc and export `out/close_summary.pdf`. Another analyst shares this desktop and database: SQLite busy responses, stale snapshots, and focus changes are normal; reread state and retry safely. GUI and writable Guest CLI are both required. Host Oracle/control are isolated.

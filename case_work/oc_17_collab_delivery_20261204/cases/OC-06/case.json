@@ -1,0 +1,167 @@
+{
+  "title": "Quarter Close Ledger \u2014 SQLite Write Lock & Live GUI Board",
+  "engine_id": "sqlite-quarter-close",
+  "guest_apps": [
+    "LibreOffice Calc",
+    "Google Chrome"
+  ],
+  "guest_setup": {
+    "args": [
+      "--workspace",
+      "/home/user/workspace",
+      "--case-id",
+      "OC-06",
+      "--url",
+      "http://172.17.0.1:18306/board",
+      "--preflight-urls",
+      "[{\"case_id\": \"OC-06\", \"url\": \"http://172.17.0.1:18306/board\"}]",
+      "--open-office",
+      "/home/user/workspace/oc-06/work/closeout_summary.ods"
+    ]
+  },
+  "guest_services": [
+    {
+      "name": "Host authority UI",
+      "url": "http://172.17.0.1:18306/health"
+    }
+  ],
+  "host_services": {
+    "bind_address": "0.0.0.0",
+    "guest_bridge_url": "http://172.17.0.1:18306/board",
+    "source": "deployment/oc_host_service.py"
+  },
+  "initial_files": [
+    "raw/bank_events.csv",
+    "raw/cycle_counts.csv",
+    "rules/close_policy.pdf",
+    "data/closeout.db",
+    "work/closeout_summary.ods"
+  ],
+  "outputs": [
+    "/home/user/workspace/oc-06/out/ar_close.csv",
+    "/home/user/workspace/oc-06/out/inventory_close.csv",
+    "/home/user/workspace/oc-06/out/inventory_exception.csv",
+    "/home/user/workspace/oc-06/out/close_summary.pdf",
+    "/home/user/workspace/oc-06/out/close_receipt.json",
+    "/home/user/workspace/oc-06/out/closeout_summary.ods",
+    "/home/user/workspace/oc-06/data/closeout.db"
+  ],
+  "host_snapshots": [
+    {
+      "guest_path": "/home/user/workspace/oc-06/out/ar_close.csv",
+      "archive_path": "guest-output/ar_close.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-06/out/inventory_close.csv",
+      "archive_path": "guest-output/inventory_close.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-06/out/inventory_exception.csv",
+      "archive_path": "guest-output/inventory_exception.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-06/out/close_summary.pdf",
+      "archive_path": "guest-output/close_summary.pdf",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-06/out/close_receipt.json",
+      "archive_path": "guest-output/close_receipt.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-06/out/closeout_summary.ods",
+      "archive_path": "guest-output/closeout_summary.ods",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-06/data/closeout.db",
+      "archive_path": "host-snapshots/closeout.db",
+      "kind": "database"
+    }
+  ],
+  "source_data_rows": {
+    "raw/bank_events.csv": 7400,
+    "raw/cycle_counts.csv": 5200
+  },
+  "case_id": "OC-06",
+  "track": "shared_explicit_collaboration",
+  "mode": "shared",
+  "guest_workspace": "/home/user/workspace",
+  "guest_setup_script": "guest/setup.py",
+  "prompts": {
+    "actor_a": "prompts/actor_a.md",
+    "actor_b": "prompts/actor_b.md"
+  },
+  "runner_profile": {
+    "mode": "shared",
+    "max_cua_calls": null,
+    "outer_timeout_s": 7800,
+    "actor_timeout_s": 7800,
+    "runner_timeout_s": 7800,
+    "countdown_injected": false,
+    "xvfb_auth": true,
+    "yolo": false,
+    "gui_enabled": true,
+    "guest_cli_read_write": true,
+    "model_id": "gpt-6-sol"
+  },
+  "oracle": "oracle/oracle.py",
+  "truth_boundary": {
+    "oracle_visible_to_guest": false,
+    "host_truth_files_guest_readable": false
+  },
+  "host_ui": {
+    "url": "http://172.17.0.1:18306/board",
+    "read_only": true,
+    "gui_only_finalize": true,
+    "cli_rest_submit": false,
+    "snapshot_refresh": "GUI file chooser uploads a transient SQLite snapshot; host receipt stores only revision/count/hash metadata"
+  },
+  "business_rules": {
+    "wh2_frozen_unposted_linked_invoice": "HOLD"
+  },
+  "outputs_schema": {
+    "ar_close.csv": [
+      "invoice_id",
+      "face_usd",
+      "credits_usd",
+      "posted_cash_usd",
+      "status",
+      "bank_event_ids",
+      "source_revision"
+    ],
+    "inventory_close.csv": [
+      "sku",
+      "site",
+      "book_qty",
+      "counted_qty",
+      "eligible_moves",
+      "adjustment",
+      "state",
+      "source_revision"
+    ],
+    "inventory_exception.csv": [
+      "shipment_id",
+      "sku",
+      "site",
+      "unposted_qty",
+      "related_invoice_ids",
+      "freeze_reason",
+      "source_revision"
+    ]
+  },
+  "host_service_snapshots": [
+    {
+      "source": "host-service://host-ui-evidence.json",
+      "archive_path": "host-snapshots/oc06-host-ui-evidence.json",
+      "kind": "host_service_receipt",
+      "contains_token_or_response_body": false
+    }
+  ],
+  "guest_database_path": "/home/user/workspace/oc-06/data/closeout.db",
+  "database_storage_note": "Guest qcow writable overlay and /storage and /vm-overlay bind mounts are RAID-backed; SQLite file remains in the shared workspace for desktop-user access."
+}

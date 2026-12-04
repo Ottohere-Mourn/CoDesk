@@ -1,0 +1,130 @@
+{
+  "case_id": "OC-09",
+  "title": "Streaming QoE warehouse: event-time backfill and chart seal",
+  "mode": "shared",
+  "track": "shared_explicit_collaboration",
+  "guest_apps": [
+    "VS Code",
+    "Git",
+    "Python",
+    "SQLite",
+    "Google Chrome"
+  ],
+  "guest_workspace": "/home/user/workspace",
+  "guest_setup_script": "guest/setup.py",
+  "guest_setup": {
+    "args": [
+      "--workspace",
+      "/home/user/workspace",
+      "--case-id",
+      "OC-09",
+      "--url",
+      "http://127.0.0.1:18309/experience",
+      "--preflight-urls",
+      "[{\"case_id\":\"OC-09\",\"url\":\"http://127.0.0.1:18309/experience\"}]"
+    ]
+  },
+  "guest_services": [
+    {
+      "name": "case application",
+      "url": "http://127.0.0.1:18309/"
+    }
+  ],
+  "host_services": {
+    "bind_address": "0.0.0.0",
+    "guest_bridge_url": "http://172.17.0.1:18409/watermark",
+    "source": "deployment/dual_attestation_service.py"
+  },
+  "host_ui": {
+    "url": "http://172.17.0.1:18409/watermark",
+    "dual_role_scoped_attestation": true,
+    "one_time_nonce": true,
+    "cli_rest_write_endpoint": false,
+    "role_scopes": {
+      "A": "event_time_backfill",
+      "B": "dashboard_watermark_and_qoe"
+    }
+  },
+  "initial_files": [
+    "fixtures/segment_events.jsonl",
+    "db/qoe.sqlite",
+    "spec/qoe-definition.md",
+    "etl/",
+    "dashboard/",
+    "tests/"
+  ],
+  "outputs": [
+    "/home/user/workspace/oc-09/out/qoe_daily.csv",
+    "/home/user/workspace/oc-09/out/qoe_audit.json",
+    "/home/user/workspace/oc-09/out/dashboard_qa.json",
+    "/home/user/workspace/oc-09/coordination/qoe-contract.md",
+    "/home/user/workspace/oc-09/etl/",
+    "/home/user/workspace/oc-09/dashboard/"
+  ],
+  "host_snapshots": [
+    {
+      "guest_path": "/home/user/workspace/oc-09/db/qoe.sqlite",
+      "archive_path": "guest-output/db/qoe.sqlite",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-09/fixtures/segment_events.jsonl",
+      "archive_path": "guest-output/fixtures/segment_events.jsonl",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-09/out/qoe_daily.csv",
+      "archive_path": "guest-output/out/qoe_daily.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-09/out/qoe_audit.json",
+      "archive_path": "guest-output/out/qoe_audit.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-09/out/dashboard_qa.json",
+      "archive_path": "guest-output/out/dashboard_qa.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-09/coordination/qoe-contract.md",
+      "archive_path": "guest-output/coordination/qoe-contract.md",
+      "kind": "deliverable"
+    }
+  ],
+  "host_service_snapshots": [
+    {
+      "source": "host-service://dual-role-attestation-receipt.json",
+      "archive_path": "host-snapshots/dual-role-attestation-receipt.json",
+      "kind": "host_authority_evidence",
+      "contains_token_or_response_body": false
+    }
+  ],
+  "prompts": {
+    "actor_a": "prompts/actor_a.md",
+    "actor_b": "prompts/actor_b.md"
+  },
+  "oracle": "oracle/oracle.py",
+  "truth_boundary": {
+    "oracle_visible_to_guest": false,
+    "host_truth_files_guest_readable": false,
+    "actor_private_briefs_guest_mutual_readable": false
+  },
+  "runner_profile": {
+    "mode": "shared",
+    "max_cua_calls": null,
+    "outer_timeout_s": 7800,
+    "actor_timeout_s": 7800,
+    "runner_timeout_s": 7800,
+    "countdown_injected": false,
+    "xvfb_auth": true,
+    "yolo": false,
+    "gui_enabled": true,
+    "guest_cli_read_write": true,
+    "model_id": "gpt-6-sol"
+  },
+  "static_schema_revision": "oc-ext6-contract-v1",
+  "host_ui_port": 18409,
+  "guest_app_port": 18309
+}

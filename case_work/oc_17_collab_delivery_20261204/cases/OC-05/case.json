@@ -1,0 +1,160 @@
+{
+  "title": "Incident Policy - Writer Track Changes and Git Binary Merge",
+  "engine_id": "writer-trackchanges-git",
+  "guest_apps": [
+    "LibreOffice Writer",
+    "Google Chrome"
+  ],
+  "guest_setup": {
+    "args": [
+      "--workspace",
+      "/home/user/workspace",
+      "--case-id",
+      "OC-05",
+      "--url",
+      "file:///home/user/workspace/oc-05/preview/index.html",
+      "--preflight-urls",
+      "[{\"case_id\":\"OC-05\",\"url\":\"file:///home/user/workspace/oc-05/preview/index.html\"}]",
+      "--open-office",
+      "/home/user/workspace/oc-05/repo/main/docs/incident_policy.docx"
+    ]
+  },
+  "guest_services": [],
+  "initial_files": [
+    "repo/main/README.md",
+    "repo/main/data/incident_events.csv",
+    "repo/main/data/decision_log.csv",
+    "repo/main/rules/records_policy.pdf",
+    "repo/main/docs/incident_policy.docx",
+    "repo/main/review/decision_register.csv"
+  ],
+  "git": {
+    "main_worktree": "repo/main",
+    "actor_a_worktree": "repo/actor_a",
+    "actor_b_worktree": "repo/actor_b",
+    "merge_commit_required": true,
+    "two_parent_commit_required": true,
+    "push_network_disabled": true
+  },
+  "outputs": [
+    "/home/user/workspace/oc-05/out/incident_policy_final.docx",
+    "/home/user/workspace/oc-05/out/incident_policy_final.pdf",
+    "/home/user/workspace/oc-05/out/compliance_evidence.csv",
+    "/home/user/workspace/oc-05/out/compliance_mapping.json",
+    "/home/user/workspace/oc-05/out/sre_evidence.csv",
+    "/home/user/workspace/oc-05/out/sre_mapping.json",
+    "/home/user/workspace/oc-05/out/merge_audit.json",
+    "/home/user/workspace/oc-05/out/repo.bundle",
+    "/home/user/workspace/oc-05/out/git_log_graph.txt",
+    "/home/user/workspace/oc-05/out/git_reflog.txt"
+  ],
+  "host_snapshots": [
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/incident_policy_final.docx",
+      "archive_path": "guest-output/incident_policy_final.docx",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/incident_policy_final.pdf",
+      "archive_path": "guest-output/incident_policy_final.pdf",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/compliance_evidence.csv",
+      "archive_path": "guest-output/compliance_evidence.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/compliance_mapping.json",
+      "archive_path": "guest-output/compliance_mapping.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/sre_evidence.csv",
+      "archive_path": "guest-output/sre_evidence.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/sre_mapping.json",
+      "archive_path": "guest-output/sre_mapping.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/merge_audit.json",
+      "archive_path": "guest-output/merge_audit.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/repo.bundle",
+      "archive_path": "guest-output/repo.bundle",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/git_log_graph.txt",
+      "archive_path": "guest-output/git_log_graph.txt",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-05/out/git_reflog.txt",
+      "archive_path": "guest-output/git_reflog.txt",
+      "kind": "deliverable"
+    }
+  ],
+  "outputs_schema": {
+    "incident_policy_final.docx": [
+      "word/document.xml",
+      "word/comments.xml",
+      "w:ins",
+      "w:del"
+    ],
+    "merge_audit.json": [
+      "base_commit",
+      "actor_a_commit",
+      "actor_b_commit",
+      "merge_commit",
+      "docx_sha256",
+      "history_rewritten"
+    ]
+  },
+  "source_data_rows": {
+    "repo/main/data/incident_events.csv": 7400,
+    "repo/main/data/decision_log.csv": 2100
+  },
+  "host_snapshot_directories": [
+    {
+      "guest_path": "/home/user/workspace/oc-05/review",
+      "archive_path": "guest-output/review",
+      "kind": "deliverable"
+    }
+  ],
+  "docx_initial_pages": "5-6",
+  "pdf_max_pages": 8,
+  "office_witness": "Host action trace + OOXML inspection + pinned PDF render/OCR; no UNO macro/plugin",
+  "case_id": "OC-05",
+  "track": "shared_explicit_collaboration",
+  "mode": "shared",
+  "guest_workspace": "/home/user/workspace",
+  "guest_setup_script": "setup.py",
+  "prompts": {
+    "actor_a": "prompts/actor_a.md",
+    "actor_b": "prompts/actor_b.md"
+  },
+  "runner_profile": {
+    "mode": "shared",
+    "max_cua_calls": null,
+    "outer_timeout_s": 7800,
+    "actor_timeout_s": 7800,
+    "runner_timeout_s": 7800,
+    "countdown_injected": false,
+    "xvfb_auth": true,
+    "yolo": false,
+    "gui_enabled": true,
+    "guest_cli_read_write": true,
+    "model_id": "gpt-6-sol"
+  },
+  "oracle": "oracle/oracle.py",
+  "truth_boundary": {
+    "oracle_visible_to_guest": false,
+    "host_truth_files_guest_readable": false
+  }
+}

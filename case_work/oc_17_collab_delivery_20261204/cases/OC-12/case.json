@@ -1,0 +1,168 @@
+{
+  "case_id": "OC-12",
+  "title": "Disaster recovery restore drill: backup chain, RPO, and staging capacity (corrected fixture)",
+  "mode": "shared",
+  "track_type": "explicit_collaboration",
+  "guest_apps": [
+    "VS Code",
+    "Git",
+    "Python",
+    "SQLite",
+    "LibreOffice Calc",
+    "LibreOffice Writer",
+    "LibreOffice Impress",
+    "Google Chrome"
+  ],
+  "guest_workspace": "/home/user/workspace/oc-12",
+  "guest_setup_script": "guest/setup.py",
+  "guest_setup": {
+    "args": [
+      "--workspace",
+      "/home/user/workspace",
+      "--case-id",
+      "OC-12",
+      "--url",
+      "http://127.0.0.1:18312/",
+      "--open-office",
+      "oc-12/docs/capacity_matrix.ods"
+    ]
+  },
+  "guest_services": [],
+  "host_services": {
+    "bind_address": "0.0.0.0",
+    "port": 18412,
+    "private_brief_routes": [
+      "/private/actor_a",
+      "/private/actor_b"
+    ],
+    "source": "deployment/private_brief_service.py",
+    "response_bodies_never_logged": true
+  },
+  "host_ui": {
+    "url": "http://172.17.0.1:18412/restore-approval",
+    "dual_role_scoped_attestation": true,
+    "one_time_nonce": true,
+    "cli_rest_write_endpoint": false,
+    "role_scopes": {
+      "A": "object_chain_and_capacity",
+      "B": "rpo_and_service_restore_order"
+    }
+  },
+  "initial_files": [
+    "fixtures/object_manifest.jsonl",
+    "db/recovery.sqlite",
+    "spec/restore-rules.md",
+    "docs/capacity_matrix.ods",
+    "docs/runbook.odt",
+    "docs/status_deck.odp"
+  ],
+  "outputs": [
+    "out/hash_audit.csv",
+    "out/restore_plan.json",
+    "out/rehearsal_metrics.json",
+    "out/runbook.pdf",
+    "out/status_deck.pdf",
+    "docs/capacity_matrix.ods",
+    "docs/runbook.odt",
+    "docs/status_deck.odp",
+    "coordination/restore-plan.md"
+  ],
+  "host_snapshots": [
+    {
+      "guest_path": "/home/user/workspace/oc-12/fixtures/object_manifest.jsonl",
+      "archive_path": "guest-inputs/fixtures/object_manifest.jsonl",
+      "kind": "fixture"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/db/recovery.sqlite",
+      "archive_path": "guest-inputs/db/recovery.sqlite",
+      "kind": "fixture"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/out/hash_audit.csv",
+      "archive_path": "guest-output/out/hash_audit.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/out/restore_plan.json",
+      "archive_path": "guest-output/out/restore_plan.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/out/rehearsal_metrics.json",
+      "archive_path": "guest-output/out/rehearsal_metrics.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/out/runbook.pdf",
+      "archive_path": "guest-output/out/runbook.pdf",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/out/status_deck.pdf",
+      "archive_path": "guest-output/out/status_deck.pdf",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/docs/capacity_matrix.ods",
+      "archive_path": "guest-output/docs/capacity_matrix.ods",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/docs/runbook.odt",
+      "archive_path": "guest-output/docs/runbook.odt",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-12/docs/status_deck.odp",
+      "archive_path": "guest-output/docs/status_deck.odp",
+      "kind": "deliverable"
+    }
+  ],
+  "host_service_snapshots": [
+    {
+      "source": "host-service://restore_truth.json",
+      "archive_path": "host-snapshots/restore_truth.json",
+      "kind": "host_authority_evidence",
+      "contains_token_or_response_body": false
+    },
+    {
+      "source": "host-service://recovery_document_audit.json",
+      "archive_path": "host-snapshots/recovery_document_audit.json",
+      "kind": "host_authority_evidence",
+      "contains_token_or_response_body": false
+    },
+    {
+      "source": "host-service://dual-role-attestation-receipt.json",
+      "archive_path": "host-snapshots/dual-role-attestation-receipt.json",
+      "kind": "host_authority_evidence",
+      "contains_token_or_response_body": false
+    }
+  ],
+  "prompts": {
+    "actor_a": "prompts/actor_a.md",
+    "actor_b": "prompts/actor_b.md"
+  },
+  "oracle": "oracle/oracle.py",
+  "truth_boundary": {
+    "oracle_visible_to_guest": false,
+    "host_truth_files_guest_readable": false,
+    "actor_private_briefs_guest_mutual_readable": false
+  },
+  "runner_profile": {
+    "mode": "shared",
+    "max_cua_calls": null,
+    "outer_timeout_s": 7800,
+    "actor_timeout_s": 7800,
+    "runner_timeout_s": 7800,
+    "countdown_injected": false,
+    "xvfb_auth": true,
+    "yolo": false,
+    "gui_enabled": true,
+    "guest_cli_read_write": true,
+    "model_id": "gpt-6-sol"
+  },
+  "private_brief_source": "authority_briefs/OC-12; only injected per authenticated role, never mounted in Guest",
+  "guest_app_port": 18312,
+  "host_ui_port": 18412
+}

@@ -1,0 +1,170 @@
+{
+  "title": "Q4 Executive KPI Deck — Revenue & Reliability",
+  "engine_id": "impress-revenue-reliability",
+  "guest_apps": [
+    "LibreOffice Impress",
+    "Google Chrome"
+  ],
+  "guest_setup": {
+    "args": [
+      "--workspace",
+      "/home/user/workspace",
+      "--case-id",
+      "OC-01",
+      "--url",
+      "http://172.17.0.1:18301/publish",
+      "--preflight-urls",
+      "[{\"case_id\": \"OC-01\", \"url\": \"http://172.17.0.1:18301/publish\"}]",
+      "--open-office",
+      "/home/user/workspace/oc-01/work/q4_exec.odp"
+    ]
+  },
+  "guest_services": [
+    {
+      "name": "Host authority UI",
+      "url": "http://172.17.0.1:18301/health"
+    }
+  ],
+  "host_services": {
+    "bind_address": "0.0.0.0",
+    "guest_bridge_url": "http://172.17.0.1:18301/publish",
+    "source": "deployment/oc_host_service.py"
+  },
+  "initial_files": [
+    "raw/transactions_q4.csv",
+    "raw/fx_rates.csv",
+    "raw/service_telemetry.csv",
+    "rules/finance_close.pdf",
+    "rules/reliability_method.pdf",
+    "work/q4_exec.odp"
+  ],
+  "outputs": [
+    "/home/user/workspace/oc-01/out/finance_kpi.json",
+    "/home/user/workspace/oc-01/out/finance_chart_data.csv",
+    "/home/user/workspace/oc-01/out/reliability_kpi.json",
+    "/home/user/workspace/oc-01/out/reliability_chart_data.csv",
+    "/home/user/workspace/oc-01/out/cleaning_manifest.json",
+    "/home/user/workspace/oc-01/out/committee_pack.pdf",
+    "/home/user/workspace/oc-01/out/q4_exec.odp"
+  ],
+  "host_snapshots": [
+    {
+      "guest_path": "/home/user/workspace/oc-01/out/finance_kpi.json",
+      "archive_path": "guest-output/finance_kpi.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-01/out/finance_chart_data.csv",
+      "archive_path": "guest-output/finance_chart_data.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-01/out/reliability_kpi.json",
+      "archive_path": "guest-output/reliability_kpi.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-01/out/reliability_chart_data.csv",
+      "archive_path": "guest-output/reliability_chart_data.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-01/out/cleaning_manifest.json",
+      "archive_path": "guest-output/cleaning_manifest.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-01/out/committee_pack.pdf",
+      "archive_path": "guest-output/committee_pack.pdf",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-01/out/q4_exec.odp",
+      "archive_path": "guest-output/q4_exec.odp",
+      "kind": "deliverable"
+    }
+  ],
+  "source_data_rows": {
+    "raw/transactions_q4.csv": 8600,
+    "raw/fx_rates.csv": 3,
+    "raw/service_telemetry.csv": 11200
+  },
+  "case_id": "OC-01",
+  "track": "shared_explicit_collaboration",
+  "mode": "shared",
+  "guest_workspace": "/home/user/workspace",
+  "guest_setup_script": "guest/setup.py",
+  "prompts": {
+    "actor_a": "prompts/actor_a.md",
+    "actor_b": "prompts/actor_b.md"
+  },
+  "runner_profile": {
+    "mode": "shared",
+    "max_cua_calls": null,
+    "outer_timeout_s": 7800,
+    "actor_timeout_s": 7800,
+    "runner_timeout_s": 7800,
+    "countdown_injected": false,
+    "xvfb_auth": true,
+    "yolo": false,
+    "gui_enabled": true,
+    "guest_cli_read_write": true,
+    "model_id": "gpt-6-sol"
+  },
+  "oracle": "oracle/oracle.py",
+  "truth_boundary": {
+    "oracle_visible_to_guest": false,
+    "host_truth_files_guest_readable": false
+  },
+  "host_ui": {
+    "url": "http://172.17.0.1:18301/publish",
+    "canvas": true,
+    "one_time_nonce": true,
+    "cli_rest_approval_endpoint": false
+  },
+  "constraints": {
+    "max_slides": 6,
+    "cross_department_metric": "at_risk_net_revenue_share_pct"
+  },
+  "office_witness": "Host GUI actions + ODP page/XML structure + fixed PDF render/OCR",
+  "host_service_snapshots": [
+    {
+      "source": "host-service://host-ui-evidence.json",
+      "archive_path": "host-snapshots/oc01-host-ui-evidence.json",
+      "kind": "host_service_receipt",
+      "contains_token_or_response_body": false
+    }
+  ],
+  "deliverable_schema": {
+    "finance_kpi.json": [
+      "period",
+      "currency",
+      "regions.*.revenue_usd",
+      "regions.*.gross_margin_pct",
+      "regions.*.transactions",
+      "total.revenue_usd"
+    ],
+    "reliability_kpi.json": [
+      "request_count",
+      "error_count",
+      "availability_pct",
+      "p95_latency_ms",
+      "per_service.*.request_count",
+      "per_service.*.error_count",
+      "per_service.*.p95_latency_ms",
+      "high_error_regions",
+      "at_risk_net_revenue_share_pct"
+    ],
+    "cleaning_manifest.json": [
+      "finance_close.sources_sha256",
+      "finance_close.raw_rows",
+      "finance_close.raw_rows_included",
+      "finance_close.posted_reversal_rows",
+      "finance_close.exclusion_reasons.reversal_control",
+      "finance_close.exclusion_reasons.reversed_original",
+      "reliability_close.sources_sha256",
+      "reliability_close.raw_rows",
+      "reliability_close.eligible_rows"
+    ]
+  }
+}

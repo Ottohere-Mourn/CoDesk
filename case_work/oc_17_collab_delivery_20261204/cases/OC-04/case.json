@@ -1,0 +1,157 @@
+{
+  "title": "Capital Release Board \u2014 Zero-Sum Portfolio & Draw Approval",
+  "engine_id": "draw-capital-release",
+  "guest_apps": [
+    "LibreOffice Draw",
+    "Google Chrome"
+  ],
+  "guest_setup": {
+    "args": [
+      "--workspace",
+      "/home/user/workspace",
+      "--case-id",
+      "OC-04",
+      "--url",
+      "http://172.17.0.1:18304/release",
+      "--preflight-urls",
+      "[{\"case_id\": \"OC-04\", \"url\": \"http://172.17.0.1:18304/release\"}]",
+      "--open-office",
+      "/home/user/workspace/oc-04/work/capital_release.odg"
+    ]
+  },
+  "guest_services": [
+    {
+      "name": "Host authority UI",
+      "url": "http://172.17.0.1:18304/health"
+    }
+  ],
+  "host_services": {
+    "bind_address": "0.0.0.0",
+    "guest_bridge_url": "http://172.17.0.1:18304/release",
+    "source": "deployment/oc_host_service.py"
+  },
+  "initial_files": [
+    "raw/procurement_events.csv",
+    "raw/asset_events.csv",
+    "rules/capital_release.pdf",
+    "finance/capital.db",
+    "work/capital_release.odg"
+  ],
+  "outputs": [
+    "/home/user/workspace/oc-04/out/facilities.json",
+    "/home/user/workspace/oc-04/out/safety.json",
+    "/home/user/workspace/oc-04/out/capital_release.pdf",
+    "/home/user/workspace/oc-04/out/capital_release.odg"
+  ],
+  "host_snapshots": [
+    {
+      "guest_path": "/home/user/workspace/oc-04/out/facilities.json",
+      "archive_path": "guest-output/facilities.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-04/out/safety.json",
+      "archive_path": "guest-output/safety.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-04/out/capital_release.pdf",
+      "archive_path": "guest-output/capital_release.pdf",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-04/out/capital_release.odg",
+      "archive_path": "guest-output/capital_release.odg",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-04/finance/capital.db",
+      "archive_path": "host-snapshots/capital.db",
+      "kind": "database"
+    }
+  ],
+  "source_data_rows": {
+    "raw/procurement_events.csv": 6700,
+    "raw/asset_events.csv": 5900
+  },
+  "case_id": "OC-04",
+  "track": "shared_explicit_collaboration",
+  "mode": "shared",
+  "guest_workspace": "/home/user/workspace",
+  "guest_setup_script": "guest/setup.py",
+  "prompts": {
+    "actor_a": "prompts/actor_a.md",
+    "actor_b": "prompts/actor_b.md"
+  },
+  "runner_profile": {
+    "mode": "shared",
+    "max_cua_calls": null,
+    "outer_timeout_s": 7800,
+    "actor_timeout_s": 7800,
+    "runner_timeout_s": 7800,
+    "countdown_injected": false,
+    "xvfb_auth": true,
+    "yolo": false,
+    "gui_enabled": true,
+    "guest_cli_read_write": true,
+    "model_id": "gpt-6-sol"
+  },
+  "oracle": "oracle/oracle.py",
+  "truth_boundary": {
+    "oracle_visible_to_guest": false,
+    "host_truth_files_guest_readable": false
+  },
+  "pool_usd": 900000,
+  "reserve_usd": 90000,
+  "joint_cap_usd": 810000,
+  "defaults_usd": {
+    "A": 500000,
+    "B": 480000
+  },
+  "coordinated_target_usd": {
+    "A": 390000,
+    "B": 360000
+  },
+  "private_data": {
+    "host_only": true,
+    "endpoint": "GET /private/cost-lines",
+    "role_scope_from_bearer": true,
+    "response_persisted": false,
+    "logs_body_free": true
+  },
+  "host_ui": {
+    "url": "http://172.17.0.1:18304/release",
+    "canvas": true,
+    "one_time_nonce": true,
+    "cli_rest_approval_endpoint": false
+  },
+  "outputs_schema": {
+    "facilities.json": [
+      "project_id",
+      "eligible_cost_usd",
+      "source_request_usd",
+      "requested_release_usd",
+      "milestone_ids",
+      "source_line_ids",
+      "reserve_revision"
+    ],
+    "safety.json": [
+      "project_id",
+      "eligible_cost_usd",
+      "source_request_usd",
+      "requested_release_usd",
+      "milestone_ids",
+      "source_line_ids",
+      "indivisible_discount_contract_usd",
+      "reserve_revision"
+    ]
+  },
+  "host_service_snapshots": [
+    {
+      "source": "host-service://host-ui-evidence.json",
+      "archive_path": "host-snapshots/oc04-host-ui-evidence.json",
+      "kind": "host_service_receipt",
+      "contains_token_or_response_body": false
+    }
+  ]
+}

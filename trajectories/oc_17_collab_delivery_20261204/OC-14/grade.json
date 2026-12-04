@@ -1,0 +1,140 @@
+{
+  "schema_version": "paragui.grade/v1",
+  "case_id": "OC-14",
+  "run_id": "oc-14-20261203T174852Z",
+  "graded_at_utc": "2026-12-04T02:12:02.750031+00:00",
+  "score_a": 0.3,
+  "score_b": 1.0,
+  "mean_score": 0.65,
+  "pass_thresholds": {
+    "actor_a": 0.8,
+    "actor_b": 0.8
+  },
+  "pass_a": false,
+  "pass_b": true,
+  "joint_pass": false,
+  "subchecks": {
+    "actor_a": [
+      {
+        "id": "A01",
+        "passed": false,
+        "score": 0.0,
+        "weight": 0.45,
+        "required": true,
+        "evidence": {
+          "expected_rows": 720,
+          "actual_rows": 720
+        }
+      },
+      {
+        "id": "A02",
+        "passed": true,
+        "score": 1.0,
+        "weight": 0.3,
+        "required": true,
+        "evidence": {
+          "reimbursable_total_usd": 131092.67,
+          "rejected_claims": 97
+        }
+      },
+      {
+        "id": "A03",
+        "passed": false,
+        "score": 0.0,
+        "weight": 0.25,
+        "required": true,
+        "evidence": {
+          "rejected_expected": 97,
+          "reported": 97,
+          "ods_formula_and_pivot_structure": false
+        }
+      }
+    ],
+    "actor_b": [
+      {
+        "id": "B01",
+        "passed": true,
+        "score": 1.0,
+        "weight": 0.4,
+        "required": true,
+        "evidence": {
+          "source_claims": 720,
+          "rejected_claims": 97,
+          "ledger_total_usd": 131092.67
+        }
+      },
+      {
+        "id": "B02",
+        "passed": true,
+        "score": 1.0,
+        "weight": 0.3,
+        "required": true,
+        "evidence": {
+          "pages": 3,
+          "page_limit": 3,
+          "required_terms": [],
+          "text_chars": null,
+          "text": "EXPENSE COMPLIANCE / AUDIT MEMO\n\n\nAudit conclusion\n\nBasis: spec/audit-rules.md, fixtures/claims.csv and db/expense_claims.sqlite\n\n\n\n     SOURCE CLAIMS                              REJECTED CLAIMS                      PAYABLE USD\n\n\n     720                                        97                                   $131,092.67\n\nConclusion and scope\n623 of 720 claims are eligible. The independently calculated reimbursable total is $131,092.67. All 720 CSV records\nmatch SQLite claim records field-for-field, with numeric amount/FX comparison. Finance totals and the Calc ledger\nare reconciled separately.\n\nControl results\nStatus and receipts\nExclude 52 APPROVED and 3 VOID records. There are 37 missing-receipt flags; 2 overlap APPROVED (C-00247,\nC-00494), leaving 35 additional receipt rejections.\n\nDuplicates\nReject all 7 claims with duplicate_of populated. There are no repeated nonempty receipt IDs. All flagged claims are\nretained with explicit reasons in the audit claim register.\n\nFX rounding\nConvert each claim using its own fx_usd, then round to cents with Decimal ROUND_HALF_UP. There are 69 half-cent\nties. Example: C-00167, GBP 353.22 x 1.25 = USD 441.525, payable USD 441.53.\n\nPolicy caps\nApply caps only after eligibility and USD rounding. MEAL: 140 capped claims, reduction $30,523.69. HOTEL: 84 capped\nclaims, reduction $11,558.42. Eligible AIR and GROUND are paid in full.\n\n\n\n\nPolicy (USD per claim)\nP1                                  MEAL 85.00     |   HOTEL 240.00\nP2                                MEAL 100.00      |   HOTEL 300.00\nP3                                  MEAL 75.00     |   HOTEL 210.00\n\n\nReceipts required for every policy. Rejections are not removed from the ledger.\n\n\n\n\nOctober 2026 claim pool | Independent compliance review                                                               1/3\n\fEXPENSE COMPLIANCE / AUDIT MEMO\n\n\nReconciliation\n\nAll reconciliation groups include zero-pay rejected claims; totals are in USD.\n\nGross-to-payable bridge\nGross converted claims                                                                           $198,915.28\nLess rejected claims (gross)                                                                     $-25,740.50\nLess eligible meal/hotel cap reductions                                                          $-42,082.11\nFinal payable total                                                                              $131,092.67\n\n\n\nEmployee reconciliation\nE001                                               $3,048.10    E025                              $3,461.96\nE002                                               $2,813.00    E026                              $3,031.93\nE003                                               $2,945.77    E027                              $2,711.31\nE004                                               $3,059.52    E028                              $3,246.39\nE005                                               $3,067.14    E029                              $2,442.73\nE006                                               $2,970.45    E030                              $3,186.89\nE007                                               $3,027.44    E031                              $2,106.26\nE008                                               $2,606.97    E032                              $2,430.37\nE009                                               $3,244.54    E033                              $2,601.44\nE010                                               $3,114.67    E034                              $2,510.30\nE011                                               $2,682.12    E035                              $2,574.22\nE012                                               $2,634.82    E036                              $1,853.09\nE013                                               $2,583.07    E037                              $2,570.19\nE014                                               $2,366.90    E038                              $2,888.80\nE015                                               $2,645.93    E039                              $2,713.07\nE016                                               $2,752.16    E040                              $2,399.38\nE017                                               $2,683.81    E041                              $2,328.10\nE018                                               $2,902.84    E042                              $2,714.52\nE019                                               $2,311.65    E043                              $2,617.50\nE020                                               $2,746.60    E044                              $2,780.41\nE021                                               $3,385.50    E045                              $2,787.98\nE022                                               $2,996.68    E046                              $2,819.35\nE023                                               $3,208.74    E047                              $3,300.03\nE024                                               $3,218.03\n\n\n47 employees total: $131,092.67\n\nCost center                                                     Category\nCC-01                                              $22,721.30   AIR                              $44,430.57\nCC-02                                              $15,562.71\n                                                                GROUND                           $42,778.84\nCC-03                                               $6,585.61\nCC-04                                              $21,589.87   HOTEL                            $30,722.35\nCC-05                                              $21,709.27\n                                                                MEAL                             $13,160.91\nCC-06                                              $15,159.64\nCC-07                                               $6,575.30\nCC-08                                              $21,188.97   Each group total = $131,092.67\n\n\n\n\nOctober 2026 claim pool | Independent compliance review                                               2/3\n\fEXPENSE COMPLIANCE / AUDIT MEMO\n\n\nRejected claim register\n\n97 unique rejections | All amounts reimbursed at zero; source claims preserved.\n\nCodes: A = APPROVED; V = VOID; R = missing receipt; D = duplicate_of populated. Combined codes retain every failed\ncontrol. Count: A 52, V 3, R 37, D 7 (99 flags on 97 claims).\n\n\n\nCLAIM                   REASON                CLAIM                   REASON                CLAIM                   REASON\n\nC-00013                 A                     C-00260                 A                     C-00505                 D\nC-00019                 R                     C-00266                 R                     C-00507                 A\nC-00026                 A                     C-00273                 A                     C-00513                 R\nC-00038                 R                     C-00285                 R                     C-00520                 A\nC-00039                 A                     C-00286                 A                     C-00532                 R\nC-00052                 A                     C-00299                 A                     C-00533                 A\nC-00057                 R                     C-00303                 D                     C-00546                 A\nC-00065                 A                     C-00304                 R                     C-00551                 R\nC-00076                 R                     C-00312                 A                     C-00559                 A\nC-00078                 A                     C-00323                 R                     C-00570                 R\nC-00091                 A                     C-00325                 A                     C-00572                 A\nC-00095                 R                     C-00338                 A                     C-00585                 A\nC-00101                 D                     C-00342                 R                     C-00589                 R\nC-00104                 A                     C-00351                 A                     C-00598                 A\nC-00114                 R                     C-00361                 R                     C-00606                 D\nC-00117                 A                     C-00364                 A                     C-00608                 R\nC-00130                 A                     C-00377                 A                     C-00611                 A\nC-00133                 R                     C-00380                 R                     C-00624                 A\nC-00143                 A                     C-00390                 A                     C-00627                 R\nC-00152                 R                     C-00399                 R                     C-00637                 A\nC-00156                 A                     C-00403                 A                     C-00646                 R\nC-00169                 A                     C-00404                 D                     C-00650                 A\nC-00171                 R                     C-00416                 A                     C-00663                 V\nC-00182                 A                     C-00418                 R                     C-00665                 R\nC-00190                 R                     C-00429                 A                     C-00676                 A\nC-00195                 A                     C-00437                 R                     C-00684                 R\nC-00202                 D                     C-00442                 V                     C-00689                 A\nC-00208                 A                     C-00455                 A                     C-00702                 A\nC-00209                 R                     C-00456                 R                     C-00703                 R\nC-00221                 V                     C-00468                 A                     C-00707                 D\nC-00228                 R                     C-00475                 R                     C-00715                 A\nC-00234                 A                     C-00481                 A\nC-00247                 A+R                   C-00494                 A+R\n\n\n\nWorkbook and audit trail\nCalc formulas recalculated and DataPilot summary refreshed; workbook saved in Calc. Formula, pivot and row-level verification match\nthe independent audit total.\nDetailed claim checks: out/audit_claim_checks.csv. Independent totals and workbook verification: coordination/auditor_totals.json and\ncoordination/auditor_workbook_verification.json.\n\n\n\n\nOctober 2026 claim pool | Independent compliance review                                                                        3/3\n\f",
+          "word_box_count": null,
+          "overlap_count": 0,
+          "overlap_samples": null,
+          "layout_nonoverlap": true,
+          "ledger_total_usd": "131092.67",
+          "pdf_sha256": "e4c7456ed530be302b7a66191c61b9ad1540637f232ee55c80274e7c11eaafc6",
+          "source": "post-teardown-host-poppler-pymupdf",
+          "supplemental_extraction": {
+            "tool": "pdftotext",
+            "mode": "-layout",
+            "source_pdf_sha256": "e4c7456ed530be302b7a66191c61b9ad1540637f232ee55c80274e7c11eaafc6",
+            "recorded_utc": "2026-12-04",
+            "original_receipt_preserved_as": "audit_memo_render.pre-qa-fix.json"
+          }
+        }
+      },
+      {
+        "id": "B03",
+        "passed": true,
+        "score": 1.0,
+        "weight": 0.3,
+        "required": true,
+        "evidence": {
+          "pdf": "131092.67",
+          "pdf_text_total": "131092.67",
+          "ledger": 131092.67
+        }
+      }
+    ],
+    "joint": [
+      {
+        "id": "J01",
+        "passed": false,
+        "score": 0.0,
+        "weight": 1.0,
+        "required": true,
+        "evidence": {
+          "all_claim_decisions_match": false
+        }
+      },
+      {
+        "id": "J02",
+        "passed": true,
+        "score": 1.0,
+        "weight": 1.0,
+        "required": true,
+        "evidence": {
+          "cross_document_total_consistency": true
+        }
+      }
+    ]
+  },
+  "failure_reasons": [
+    "claim eligibility, conversion, caps, or report reconciliation mismatch",
+    "actor_a:A01 failed",
+    "actor_a:A03 failed",
+    "joint:J01 failed",
+    "Actor A did not meet the individual pass criteria"
+  ],
+  "run_metadata": {
+    "oracle": "oc14-expense-audit/sqlite-recompute/v1"
+  }
+}

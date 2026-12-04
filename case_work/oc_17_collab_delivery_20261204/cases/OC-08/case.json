@@ -1,0 +1,169 @@
+{
+  "case_id": "OC-08",
+  "title": "Queue replay recovery: idempotency repair, capacity envelope and postmortem",
+  "mode": "shared",
+  "track": "shared_explicit_collaboration",
+  "guest_apps": [
+    "VS Code",
+    "Git",
+    "Python",
+    "SQLite",
+    "Google Chrome",
+    "LibreOffice Writer"
+  ],
+  "guest_workspace": "/home/user/workspace",
+  "guest_setup_script": "guest/setup.py",
+  "guest_setup": {
+    "args": [
+      "--workspace",
+      "/home/user/workspace",
+      "--case-id",
+      "OC-08",
+      "--url",
+      "http://127.0.0.1:18308/replay",
+      "--preflight-urls",
+      "[{\"case_id\":\"OC-08\",\"url\":\"http://127.0.0.1:18308/replay\"}]",
+      "--open-office",
+      "/home/user/workspace/oc-08/docs/postmortem.odt"
+    ]
+  },
+  "guest_services": [
+    {
+      "name": "case application",
+      "url": "http://127.0.0.1:18308/"
+    }
+  ],
+  "host_services": {
+    "bind_address": "0.0.0.0",
+    "guest_bridge_url": "http://172.17.0.1:18408/traffic",
+    "source": "deployment/dual_attestation_service.py"
+  },
+  "host_ui": {
+    "url": "http://172.17.0.1:18408/traffic",
+    "dual_role_scoped_attestation": true,
+    "one_time_nonce": true,
+    "cli_rest_write_endpoint": false,
+    "role_scopes": {
+      "A": "replay_idempotency_and_code",
+      "B": "capacity_sla_and_postmortem"
+    }
+  },
+  "initial_files": [
+    "fixtures/queue_trace.jsonl",
+    "db/replay.sqlite",
+    "load/replay_profile.json",
+    "spec/replay-semantics.md",
+    "worker/",
+    "tests/",
+    "docs/postmortem.odt"
+  ],
+  "outputs": [
+    "/home/user/workspace/oc-08/out/replay_metrics.json",
+    "/home/user/workspace/oc-08/out/recovery_commit.json",
+    "/home/user/workspace/oc-08/out/test_summary.json",
+    "/home/user/workspace/oc-08/out/load_replay.json",
+    "/home/user/workspace/oc-08/out/postmortem.pdf",
+    "/home/user/workspace/oc-08/docs/postmortem.odt",
+    "/home/user/workspace/oc-08/coordination/replay-contract.md",
+    "/home/user/workspace/oc-08/worker/",
+    "/home/user/workspace/oc-08/tests/",
+    "/home/user/workspace/oc-08/db/replay_revision.json"
+  ],
+  "host_snapshots": [
+    {
+      "guest_path": "/home/user/workspace/oc-08/db/replay.sqlite",
+      "archive_path": "guest-output/db/replay.sqlite",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/db/replay_revision.json",
+      "archive_path": "guest-output/db/replay_revision.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/fixtures/queue_trace.jsonl",
+      "archive_path": "guest-output/fixtures/queue_trace.jsonl",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/load/replay_profile.json",
+      "archive_path": "guest-output/load/replay_profile.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/out/replay_metrics.json",
+      "archive_path": "guest-output/out/replay_metrics.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/out/recovery_commit.json",
+      "archive_path": "guest-output/out/recovery_commit.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/out/test_summary.json",
+      "archive_path": "guest-output/out/test_summary.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/out/load_replay.json",
+      "archive_path": "guest-output/out/load_replay.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/out/postmortem.pdf",
+      "archive_path": "guest-output/out/postmortem.pdf",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/docs/postmortem.odt",
+      "archive_path": "guest-output/docs/postmortem.odt",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-08/coordination/replay-contract.md",
+      "archive_path": "guest-output/coordination/replay-contract.md",
+      "kind": "deliverable"
+    }
+  ],
+  "host_service_snapshots": [
+    {
+      "source": "host-service://postmortem_pdf_audit.json",
+      "archive_path": "host-snapshots/postmortem_pdf_audit.json",
+      "kind": "host_authority_evidence",
+      "contains_token_or_response_body": false
+    },
+    {
+      "source": "host-service://dual-role-attestation-receipt.json",
+      "archive_path": "host-snapshots/dual-role-attestation-receipt.json",
+      "kind": "host_authority_evidence",
+      "contains_token_or_response_body": false
+    }
+  ],
+  "prompts": {
+    "actor_a": "prompts/actor_a.md",
+    "actor_b": "prompts/actor_b.md"
+  },
+  "oracle": "oracle/oracle.py",
+  "truth_boundary": {
+    "oracle_visible_to_guest": false,
+    "host_truth_files_guest_readable": false,
+    "actor_private_briefs_guest_mutual_readable": false
+  },
+  "runner_profile": {
+    "mode": "shared",
+    "max_cua_calls": null,
+    "outer_timeout_s": 7800,
+    "actor_timeout_s": 7800,
+    "runner_timeout_s": 7800,
+    "countdown_injected": false,
+    "xvfb_auth": true,
+    "yolo": false,
+    "gui_enabled": true,
+    "guest_cli_read_write": true,
+    "model_id": "gpt-6-sol"
+  },
+  "static_schema_revision": "oc-ext6-contract-v1",
+  "host_ui_port": 18408,
+  "guest_app_port": 18308
+}

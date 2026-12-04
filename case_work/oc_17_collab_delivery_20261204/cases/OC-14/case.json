@@ -1,0 +1,92 @@
+{
+  "case_id": "OC-14",
+  "title": "Travel expense receipt audit and reimbursement closeout",
+  "mode": "shared",
+  "track_type": "explicit_collaboration",
+  "guest_workspace": "/home/user/workspace/oc-14/expense-audit",
+  "guest_apps": [
+    "LibreOffice Calc",
+    "LibreOffice Writer",
+    "SQLite",
+    "Python"
+  ],
+  "guest_setup_script": "guest/setup.py",
+  "guest_setup": {
+    "args": [
+      "--workspace",
+      "/home/user/workspace",
+      "--case-id",
+      "OC-14"
+    ]
+  },
+  "host_services": {},
+  "initial_files": [
+    "fixtures/claims.csv",
+    "db/expense_claims.sqlite",
+    "spec/audit-rules.md",
+    "docs/reimbursement_ledger.ods"
+  ],
+  "outputs": [
+    "out/reimbursement_ledger.csv",
+    "out/reconciliation.json",
+    "out/audit_memo.json",
+    "out/audit_memo.pdf",
+    "out/reimbursement_ledger.ods",
+    "docs/reimbursement_ledger.ods"
+  ],
+  "host_snapshots": [
+    {
+      "guest_path": "/home/user/workspace/oc-14/expense-audit/out/reimbursement_ledger.csv",
+      "archive_path": "guest-output/out/reimbursement_ledger.csv",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-14/expense-audit/out/reconciliation.json",
+      "archive_path": "guest-output/out/reconciliation.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-14/expense-audit/out/audit_memo.json",
+      "archive_path": "guest-output/out/audit_memo.json",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-14/expense-audit/out/audit_memo.pdf",
+      "archive_path": "guest-output/out/audit_memo.pdf",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-14/expense-audit/out/reimbursement_ledger.ods",
+      "archive_path": "guest-output/out/reimbursement_ledger.ods",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-14/expense-audit/docs/reimbursement_ledger.ods",
+      "archive_path": "guest-output/docs/reimbursement_ledger.ods",
+      "kind": "deliverable"
+    },
+    {
+      "guest_path": "/home/user/workspace/oc-14/expense-audit/db/expense_claims.sqlite",
+      "archive_path": "guest-inputs/db/expense_claims.sqlite",
+      "kind": "fixture"
+    }
+  ],
+  "prompts": {
+    "actor_a": "prompts/actor_a.md",
+    "actor_b": "prompts/actor_b.md"
+  },
+  "oracle": "oracle/oracle.py",
+  "guest_workspace_relative": "oc-14/expense-audit",
+  "private_brief_source": "authority_briefs/OC-14; dynamic role token only",
+  "runner_profile": {
+    "mode": "shared",
+    "max_cua_calls": null,
+    "outer_timeout_s": 7800,
+    "runner_timeout_s": 7800,
+    "countdown_injected": false,
+    "xvfb_auth": true,
+    "yolo": false,
+    "gui_enabled": true,
+    "guest_cli_read_write": true
+  }
+}
