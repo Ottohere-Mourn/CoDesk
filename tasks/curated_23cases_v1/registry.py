@@ -1,4 +1,4 @@
-"""Unified catalog and module map for all selected high-quality benchmark cases (23 dual-model + 5 NF3 dual-model + 7 DE-v1 dual-model + 6 GDPx-Frontier + 4 Explicit-Collab = 45 selected cases)."""
+"""Unified catalog and module map for all selected high-quality benchmark cases (23 dual-model + 5 NF3 + 7 DE-v1 + 2 OG/OM-w3 + 6 GDPx-Frontier + 4 Explicit-Collab = 47 selected cases)."""
 from __future__ import annotations
 
 from typing import Any
@@ -12,6 +12,7 @@ from tasks.gdpx_frontier_v2.registry import CANDIDATE_MODULES as GF2_MODULES, GF
 from tasks.novel_frontier_v1.registry import CANDIDATE_MODULES as NF1_MODULES, NF_BY_ID as NF1_BY_ID, RETAINED_TOP5_IDS as NF1_IDS
 from tasks.novel_frontier_v2.registry import CANDIDATE_MODULES as NF2_MODULES, NF2_BY_ID, RETAINED_TOP5_IDS as NF2_IDS
 from tasks.novel_frontier_v3.registry import CANDIDATE_MODULES as NF3_MODULES, NF3_BY_ID, RETAINED_TOP5_IDS as NF3_IDS
+from tasks.omni_games_v1.registry import ALL_IDS as OMNI_IDS, CANDIDATE_MODULES as OMNI_MODULES, OMNI_GAMES_BY_ID
 
 SELECTED_23_IDS: tuple[str, ...] = CURATED_8_IDS + AW_IDS + NF1_IDS + NF2_IDS
 
@@ -81,3 +82,14 @@ SELECTED_45_IDS: tuple[str, ...] = SELECTED_38_IDS + SELECTED_DE_IDS
 SELECTED_45_MODULES: dict[str, Any] = {**SELECTED_38_MODULES, **SELECTED_DE_MODULES}
 SELECTED_45_BY_ID: dict[str, dict[str, Any]] = {**SELECTED_38_BY_ID, **SELECTED_DE_BY_ID}
 SELECTED_45_CATALOG: list[dict[str, Any]] = [SELECTED_45_BY_ID[tid] for tid in SELECTED_45_IDS]
+
+SELECTED_OMNI_IDS: tuple[str, ...] = OMNI_IDS
+SELECTED_OMNI_MODULES: dict[str, Any] = {tid: OMNI_MODULES[tid] for tid in OMNI_IDS}
+SELECTED_OMNI_BY_ID: dict[str, dict[str, Any]] = {tid: OMNI_GAMES_BY_ID[tid] for tid in OMNI_IDS}
+SELECTED_OMNI_CATALOG: list[dict[str, Any]] = [SELECTED_OMNI_BY_ID[tid] for tid in SELECTED_OMNI_IDS]
+
+SELECTED_43_BLIND_IDS: tuple[str, ...] = SELECTED_41_BLIND_IDS + SELECTED_OMNI_IDS
+SELECTED_47_IDS: tuple[str, ...] = SELECTED_45_IDS + SELECTED_OMNI_IDS
+SELECTED_47_MODULES: dict[str, Any] = {**SELECTED_45_MODULES, **SELECTED_OMNI_MODULES}
+SELECTED_47_BY_ID: dict[str, dict[str, Any]] = {**SELECTED_45_BY_ID, **SELECTED_OMNI_BY_ID}
+SELECTED_47_CATALOG: list[dict[str, Any]] = [SELECTED_47_BY_ID[tid] for tid in SELECTED_47_IDS]

@@ -42,6 +42,12 @@ BATCH_META: dict[str, dict[str, str]] = {
         "color": "#059669",
         "desc": "经严格 A 级及以上零倒挂审计入选的五大缺失领域双模精选（DE-01/05/10/18/20/21/22），覆盖生命科学（PyMOL/Jalview/Vina）、手术机器人（CoppeliaSim/FreeCAD）、统计心理测量（RKWard/LabPlot）、游戏引擎（Godot 3/Tiled/Krita）与印前影视后期（Shotcut/Scribus/TeXstudio/Krita）。",
     },
+    "OG/OM-w3 (Pure-Blind)": {
+        "label": "OG/OM-w3 · 纯盲 3D 游戏与刑侦双模精选 (2 题)",
+        "short": "OG/OM-w3",
+        "color": "#0d9488",
+        "desc": "采用容器级物理纯盲隔离（零 shared 目录、零 --pid 共享、私有 /tmp tmpfs、0700 桌面独占与三阶因果门控）的 2 道高区分双模精选：OG-16（双实例 Minetest 5.6.1 + Mesecons 3D 第一人称指针捕获抢占）与 OM-12（Wireshark 4.0 重传去重 + ImageJ 电泳/薄层色谱 + 单例 Calc/Writer）。",
+    },
     "GDPx-v1 (2h uncapped)": {
         "label": "GDPx-v1 · 第一性原理专业一期精选 (2 题)",
         "short": "GDPx-v1",
@@ -929,6 +935,42 @@ CASE_CATALOG_ZH: dict[str, dict[str, Any]] = {
                                                    'brief_zh': '在 Tiled 改造潜行通风绕行路线并核算最小声学暴露代价，在 Godot 定位出生点与目标圣物。'},
                   'ai_combat_hud_godot_dev': {'name_zh': '守卫视锥 AI 逻辑与 Krita HUD 程序员',
                                               'brief_zh': '在 Godot 修复视锥检测与巡逻碰撞掩码，从 Krita 导出透明警报图标并核算超几何掉落概率。'}}},
+    "OG-16": {
+        "title_zh": "双实例 Minetest 5.6.1 + Mesecons：3D 地下洞窟多高程勘测、光学掺杂曲线标定与红石联锁激活",
+        "summary_zh": "Alpha 与 Beta 两名洞窟校准工程师在同一 :99 桌面上各自操控连接到 0700 独立密码鉴权服务端（30128 / 30129）的 Minetest 5.6.1 3D OpenGL 客户端：跨四层高程视觉清点穹顶激活灯、三向展厅信标/矿柱/铜线圈/黑曜石挡板与地沟断线三维坐标，结合 Claws Mail 联锁终审基压与 Evince 光栅化硅掺杂衰减曲线校准 Lua 模块，在实时 3D 客户端执行 /cavern_energize 点亮主核并获取 HMAC 世界印章，最后在单实例 Calc 完成各自 BOM 结算表。",
+        "mechanism": "qt_x11_input",
+        "domain_cat": "hardware_research_media",
+        "software_stack": ["Minetest 5.6.1", "Mesecons", "Evince", "Claws Mail", "Chromium", "LibreOffice Calc"],
+        "contention_zh": "双 3D OpenGL Minetest 窗口在 :99 上激烈争夺第一人称十字准星鼠标捕获（Pointer Grab）、Esc 释放与 / 聊天命令输入焦点，叠加单实例 Calc 保存竞争。",
+        "roles_zh": {
+            "alpha_cavern_calibrator": {
+                "name_zh": "Alpha 洞窟 3D 光学与红石联锁校准师",
+                "brief_zh": "勘测 CAVERN-ALPHA-01 四层三维体素与 8 处断线坐标，标定 EVEN 奇偶联锁与掺杂量并在 3D 客户端激活洞窟。",
+            },
+            "beta_cavern_calibrator": {
+                "name_zh": "Beta 洞窟 3D 光学与红石联锁校准师",
+                "brief_zh": "勘测 CAVERN-BETA-02 四层三维体素与 9 处断线坐标，标定 ODD 奇偶联锁与掺杂量并在 3D 客户端激活洞窟。",
+            },
+        },
+    },
+    "OM-12": {
+        "title_zh": "冷案电子与物证刑侦室：Wireshark 4.0 重传去重与去蜜罐 + ImageJ 暗/明场光密度标定 + 单例 Calc/Writer 宣誓书",
+        "summary_zh": "网络与微量 DNA 检验官（Case A）同工控与毒理检验官（Case B）共用冷案取证工作站：分别在 Wireshark 4.0 打开 0700 封存抓包，剔除蜜罐与校验错探针并对 TCP 重传段按序列号去重重组；在 ImageJ 对暗场荧光电泳胶与明场薄层色谱板扣除本地空白背景并导出阳性条带/斑点裁剪图，对照 Evince 四参数非线性标准曲线判读浓度；结合 DB Browser 与 Claws Mail 核定合格证物与夜班 28 槽位进样上限，共同完成单实例 LibreOffice Calc 排期表与 Writer 法庭宣誓书。",
+        "mechanism": "office_uno",
+        "domain_cat": "it_security_ops",
+        "software_stack": ["Wireshark 4.0", "ImageJ", "DB Browser", "Evince", "Claws Mail", "LibreOffice Calc", "LibreOffice Writer"],
+        "contention_zh": "双 ImageJ 图像选区测量与裁剪串窗、Wireshark/DB Browser 焦点翻转，叠加同一 soffice.bin 内共享 Calc 进样表与共享 Writer 法庭宣誓书并发写盘覆盖。",
+        "roles_zh": {
+            "case_a_cyber_dna_examiner": {
+                "name_zh": "Case A 网络窃密与暗场 DNA 凝胶检验官",
+                "brief_zh": "去重重组 TCP/9443 窃密流、完成 ImageJ 暗场电泳胶空白扣除与曲线定量，核定合格 EXA 证物并签发宣誓书。",
+            },
+            "case_b_scada_tox_examiner": {
+                "name_zh": "Case B 工控篡改与明场薄层毒理检验官",
+                "brief_zh": "去重重组 Modbus/TCP 寄存器篡改流、完成 ImageJ 明场薄层板吸光度定量，核定合格 EXB 证物并签发宣誓书。",
+            },
+        },
+    },
 }
 
 PASS_STANDARD_ZH = {
@@ -1016,6 +1058,20 @@ JUDGE_AUDIT_FIXES: list[dict[str, Any]] = [
         "checks": ["dechunked_payload_sha256_exact", "live_idp_jwt_kid_traversal_and_alg_fixed", "live_admin_xff_gateway_secret_enforced"],
         "title_zh": "GF2-07 彻底清除密钥/白名单剧透、新增 ETag 中止草稿陷阱与最右跳 XFF 耦合",
         "detail_zh": "清空工单与源码注释中的漏洞提示及网关密钥原文并迁入共享 SQLiteBrowser；新增 RFC 9110 ETag 中止草稿分片去重陷阱、吊销密钥生命周期校验与 _slice_ir_sections() 独立章节核验。",
+    },
+    {
+        "id": 12,
+        "cases": ["OG-16"],
+        "checks": ["b_tier_a_conduit_trench_coordinates", "b_tier_c_registry_portal_commission_gated"],
+        "title_zh": "OG-16 解除 Stage C 对调查 JSON 键名别名的越级连坐门控",
+        "detail_zh": "将 Stage C 门控 causal_gate_ok 解耦为仅验证真实 3D Minetest 洞窟激活与 HMAC 世界印章（energized_ok），并兼容 broken_conduits / cavern_id 键名别名，避免已成功激活 3D 洞窟的角色因调查 JSON 键名差异连坐丢失后续 0.30 分。",
+    },
+    {
+        "id": 13,
+        "cases": ["OM-12"],
+        "checks": ["a_tier2_imagej_darkfield_blank_sub_and_crop", "a_tier3_lims_carousel_calc_writer_gated"],
+        "title_zh": "OM-12 移除工单中的泳道像素框坐标与进样槽位模式直给剧透",
+        "detail_zh": "清理 task.md 中直接给出的 ImageJ 精确像素框坐标与 STD_DUPLEX_11/12SLOTS 模式答案，改由智能体在 ImageJ 视觉定位泳道并根据合格证物数按 SOP 复孔规则自行推算合规进样模式。",
     },
 ]
 

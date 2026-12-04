@@ -37,6 +37,7 @@ GDPX_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_gdpx_6cases_and_trajectorie
 COLLAB_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_collab_4cases_and_trajectories_20261203.json"
 NF3_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_nf3_5cases_and_trajectories_20261203.json"
 DE_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_de_7cases_and_trajectories_20261203.json"
+OMNI_MANIFEST_PATH = REPO_ROOT / "lists" / "selected_og_om_2cases_and_trajectories_20261203.json"
 
 GUI_OBS_TOOLS = {
     "get_state",
@@ -205,6 +206,17 @@ def _reconstruct_prompt_parts(
             f"- Headless workstation shell MCP tool: {b}guest_bash{b} (runs as UID 2000 in {b}/workspace{b} with read-only {b}/srv/studio_project:ro{b} and without {b}/srv/desk_vault{b} or X11/AT-SPI sockets; complete all live GUI inspection and studio saves via the Desktop GUI MCP server).\n\n"
         )
         runner_note = "DE-v1 五大缺失领域无步数上限隔离提示头（/srv/desk_vault 0700 桌面独占 + /srv/studio_project:ro 只读）"
+    elif batch.startswith("OG/OM-w3"):
+        drv_line = (
+            f"- Desktop GUI MCP server: {b}qwen_cua_driver{b} (pass {b}session={json.dumps(sess_id)}{b} where supported). "
+            "Use it to inspect and operate live desktop & 3D applications on `:99`.\n"
+        )
+        wrapper = (
+            f"Workstation runtime notes (isolated workspace {b}/workspace{b}, `0700` desktop studio {b}/srv/desk_studio{b}):\n"
+            f"{drv_line}"
+            f"- Headless workstation shell MCP tool: {b}guest_bash{b} (runs as UID 2000 in isolated {b}/workspace{b} with private `/tmp`, zero `--pid` sharing, and zero direct access to `0700` {b}/srv/desk_studio{b}).\n\n"
+        )
+        runner_note = "OG/OM-w3 容器级物理纯盲隔离提示头（零 shared 目录 / 零 --pid 共享 / 私有 /tmp / 0700 桌面独占）"
     else:
         if gui_driver == "qwen_cua":
             drv_line = (
@@ -400,21 +412,30 @@ def load_de_manifest() -> dict[str, Any]:
 
 
 @lru_cache(maxsize=1)
+def load_omni_manifest() -> dict[str, Any]:
+    if not OMNI_MANIFEST_PATH.exists():
+        return {"total_cases": 0, "total_episodes": 0, "total_agent_trajectories": 0, "overall_summary": {}, "cases": []}
+    return json.loads(OMNI_MANIFEST_PATH.read_text(encoding="utf-8"))
+
+
+@lru_cache(maxsize=1)
 def get_overview_payload() -> dict[str, Any]:
     manifest = load_manifest()
     nf3_manifest = load_nf3_manifest()
     de_manifest = load_de_manifest()
+    omni_manifest = load_omni_manifest()
     gdpx_manifest = load_gdpx_manifest()
     collab_manifest = load_collab_manifest()
     cases_out: list[dict[str, Any]] = []
     software_counts: dict[str, int] = {}
 
     combined_manifest_cases = [
-        *(dict(c, _is_nf3=False, _is_de=False, _is_gdpx=False, _is_collab=False) for c in manifest["cases"]),
-        *(dict(c, _is_nf3=True, _is_de=False, _is_gdpx=False, _is_collab=False) for c in nf3_manifest.get("cases", [])),
-        *(dict(c, _is_nf3=False, _is_de=True, _is_gdpx=False, _is_collab=False) for c in de_manifest.get("cases", [])),
-        *(dict(c, _is_nf3=False, _is_de=False, _is_gdpx=True, _is_collab=False) for c in gdpx_manifest.get("cases", [])),
-        *(dict(c, _is_nf3=False, _is_de=False, _is_gdpx=False, _is_collab=True) for c in collab_manifest.get("cases", [])),
+        *(dict(c, _is_nf3=False, _is_de=False, _is_omni=False, _is_gdpx=False, _is_collab=False) for c in manifest["cases"]),
+        *(dict(c, _is_nf3=True, _is_de=False, _is_omni=False, _is_gdpx=False, _is_collab=False) for c in nf3_manifest.get("cases", [])),
+        *(dict(c, _is_nf3=False, _is_de=True, _is_omni=False, _is_gdpx=False, _is_collab=False) for c in de_manifest.get("cases", [])),
+        *(dict(c, _is_nf3=False, _is_de=False, _is_omni=True, _is_gdpx=False, _is_collab=False) for c in omni_manifest.get("cases", [])),
+        *(dict(c, _is_nf3=False, _is_de=False, _is_omni=False, _is_gdpx=True, _is_collab=False) for c in gdpx_manifest.get("cases", [])),
+        *(dict(c, _is_nf3=False, _is_de=False, _is_omni=False, _is_gdpx=False, _is_collab=True) for c in collab_manifest.get("cases", [])),
     ]
 
     for c in combined_manifest_cases:
@@ -422,6 +443,7 @@ def get_overview_payload() -> dict[str, Any]:
         batch = c["batch"]
         is_nf3 = bool(c.get("_is_nf3"))
         is_de = bool(c.get("_is_de"))
+        is_omni = bool(c.get("_is_omni"))
         is_gdpx = bool(c.get("_is_gdpx"))
         is_collab = bool(c.get("_is_collab"))
         zh = CASE_CATALOG_ZH.get(cid, {})
@@ -542,12 +564,13 @@ def get_overview_payload() -> dict[str, Any]:
             "is_mourn_case": False,
             "is_nf3_case": is_nf3,
             "is_de_case": is_de,
+            "is_omni_case": is_omni,
             "is_gdpx_case": is_gdpx,
             "is_collab_case": is_collab,
             "baseline_arm_label": "Dual" if is_collab else "Iso",
             "has_astra": has_astra,
             "has_luna": has_luna,
-            "is_core_15": (not is_nf3) and (not is_de) and (not is_gdpx) and (not is_collab) and (not is_saturated_all4),
+            "is_core_15": (not is_nf3) and (not is_de) and (not is_omni) and (not is_gdpx) and (not is_collab) and (not is_saturated_all4),
             "has_judge_fix": bool(case_fixes),
             "judge_audit_fixes": case_fixes,
             "sol": {
@@ -645,6 +668,14 @@ def get_overview_payload() -> dict[str, Any]:
         "episodes_count": de_manifest.get("total_episodes", 0),
         "trajectories_count": de_manifest.get("total_agent_trajectories", 0),
         "overall_summary": de_manifest.get("overall_summary", {}),
+    }
+
+    omni_items = [x for x in cases_out if x["is_omni_case"]]
+    omni_summary = {
+        "count": len(omni_items),
+        "episodes_count": omni_manifest.get("total_episodes", 0),
+        "trajectories_count": omni_manifest.get("total_agent_trajectories", 0),
+        "overall_summary": omni_manifest.get("overall_summary", {}),
     }
 
     dual_blind = [x for x in cases_out if (not x["is_collab_case"]) and x["has_astra"]]
@@ -752,19 +783,21 @@ def get_overview_payload() -> dict[str, Any]:
 
     return {
         "suite": manifest["suite"],
-        "date": de_manifest.get("date") or collab_manifest.get("date") or gdpx_manifest.get("date") or manifest["date"],
-        "total_cases": manifest["total_cases"] + len(nf3_items) + len(de_items) + len(gdpx_items) + len(collab_items) + len(mourn_cases),
-        "dual_model_cases": manifest["total_cases"] + len(nf3_items) + len(de_items),
+        "date": omni_manifest.get("date") or de_manifest.get("date") or collab_manifest.get("date") or gdpx_manifest.get("date") or manifest["date"],
+        "total_cases": manifest["total_cases"] + len(nf3_items) + len(de_items) + len(omni_items) + len(gdpx_items) + len(collab_items) + len(mourn_cases),
+        "dual_model_cases": manifest["total_cases"] + len(nf3_items) + len(de_items) + len(omni_items),
         "nf3_cases_count": len(nf3_items),
         "de_cases_count": len(de_items),
+        "omni_cases_count": len(omni_items),
         "gdpx_cases_count": len(gdpx_items),
         "collab_cases_count": len(collab_items),
-        "selected_cases_count": manifest["total_cases"] + len(nf3_items) + len(de_items) + len(gdpx_items) + len(collab_items),
+        "selected_cases_count": manifest["total_cases"] + len(nf3_items) + len(de_items) + len(omni_items) + len(gdpx_items) + len(collab_items),
         "mourn_cases_count": len(mourn_cases),
         "total_episodes": (
             manifest["total_episodes"]
             + nf3_manifest.get("total_episodes", 0)
             + de_manifest.get("total_episodes", 0)
+            + omni_manifest.get("total_episodes", 0)
             + gdpx_manifest.get("total_episodes", 0)
             + collab_manifest.get("total_episodes", 0)
             + len(mourn_cases)
@@ -773,6 +806,7 @@ def get_overview_payload() -> dict[str, Any]:
             manifest["total_agent_trajectories"]
             + nf3_manifest.get("total_agent_trajectories", 0)
             + de_manifest.get("total_agent_trajectories", 0)
+            + omni_manifest.get("total_agent_trajectories", 0)
             + gdpx_manifest.get("total_agent_trajectories", 0)
             + collab_manifest.get("total_agent_trajectories", 0)
             + len(mourn_cases) * 2
@@ -787,6 +821,7 @@ def get_overview_payload() -> dict[str, Any]:
         "nonsat_summary": nonsat_summary,
         "nf3_summary": nf3_summary,
         "de_summary": de_summary,
+        "omni_summary": omni_summary,
         "dual_28_summary": dual_28_summary,
         "gdpx_summary": gdpx_summary,
         "collab_summary": collab_summary,

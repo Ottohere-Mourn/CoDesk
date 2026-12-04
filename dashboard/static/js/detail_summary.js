@@ -33,6 +33,8 @@ export function renderCaseHeader(detail) {
               ? `<span class="badge badge-green">明示同伴双向协作 (Dual → Shared)</span><span class="badge ${c.sensitivity_cat === "strong_drop" ? "badge-red" : "badge-amber"}">${esc(c.sensitivity_zh)}</span>`
               : c.is_de_case
               ? `<span class="badge badge-green">DE 五领域双模精选</span><span class="badge ${c.sensitivity_cat === "strong_drop" ? "badge-red" : "badge-amber"}">${esc(c.sensitivity_zh)}</span>`
+              : c.is_omni_case
+              ? `<span class="badge badge-cyan">OG/OM 纯盲双模精选</span><span class="badge ${c.sensitivity_cat === "strong_drop" ? "badge-red" : "badge-amber"}">${esc(c.sensitivity_zh)}</span>`
               : c.is_nf3_case
               ? `<span class="badge badge-purple">NF3 三期双模精选</span><span class="badge ${c.sensitivity_cat === "strong_drop" ? "badge-red" : "badge-amber"}">${esc(c.sensitivity_zh)}</span>`
               : c.is_gdpx_case
