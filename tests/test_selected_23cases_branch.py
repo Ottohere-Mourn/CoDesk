@@ -20,9 +20,15 @@ from tasks.curated_23cases_v1.registry import (
     SELECTED_38_CATALOG,
     SELECTED_38_IDS,
     SELECTED_38_MODULES,
+    SELECTED_45_CATALOG,
+    SELECTED_45_IDS,
+    SELECTED_45_MODULES,
     SELECTED_COLLAB_CATALOG,
     SELECTED_COLLAB_IDS,
     SELECTED_COLLAB_MODULES,
+    SELECTED_DE_CATALOG,
+    SELECTED_DE_IDS,
+    SELECTED_DE_MODULES,
     SELECTED_GDPX_CATALOG,
     SELECTED_GDPX_IDS,
     SELECTED_GDPX_MODULES,
@@ -56,6 +62,12 @@ def test_exact_23_selected_cases_and_zero_unselected_task_files() -> None:
     assert len(SELECTED_38_IDS) == 38
     assert len(SELECTED_38_CATALOG) == 38
     assert len(SELECTED_38_MODULES) == 38
+    assert len(SELECTED_DE_IDS) == 7
+    assert len(SELECTED_DE_CATALOG) == 7
+    assert len(SELECTED_DE_MODULES) == 7
+    assert len(SELECTED_45_IDS) == 45
+    assert len(SELECTED_45_CATALOG) == 45
+    assert len(SELECTED_45_MODULES) == 45
 
     manifest = json.loads((REPO_ROOT / "lists/curated_23cases_and_trajectories_20261125.json").read_text(encoding="utf-8"))
     expected_source_files = {c["source_file"] for c in manifest["cases"]}
@@ -73,14 +85,18 @@ def test_exact_23_selected_cases_and_zero_unselected_task_files() -> None:
     expected_nf3_files = {c["source_file"] for c in nf3_manifest["cases"]}
     assert len(expected_nf3_files) == 5
 
-    # Verify tasks/ contains ONLY the 38 selected case modules
+    de_manifest = json.loads((REPO_ROOT / "lists/selected_de_7cases_and_trajectories_20261203.json").read_text(encoding="utf-8"))
+    expected_de_files = {c["source_file"] for c in de_manifest["cases"]}
+    assert len(expected_de_files) == 7
+
+    # Verify tracked tasks/ contains ONLY the 45 selected case modules
     cp = subprocess.run(["git", "-C", str(REPO_ROOT), "ls-files", "tasks"], capture_output=True, text=True, check=True)
     tracked_case_files = {
         rel
         for rel in cp.stdout.splitlines()
         if rel.endswith(".py") and Path(rel).name not in ("__init__.py", "common.py", "registry.py", "xlsx_utils.py")
     }
-    expected_all = expected_source_files | expected_gdpx_files | expected_collab_files | expected_nf3_files
+    expected_all = expected_source_files | expected_gdpx_files | expected_collab_files | expected_nf3_files | expected_de_files
     assert tracked_case_files == expected_all
 
 
@@ -95,6 +111,7 @@ def test_strict_zero_error_pass_standard() -> None:
     for troot, ids in (
         (REPO_ROOT / "trajectories/curated_23cases_20261125", SELECTED_23_IDS),
         (REPO_ROOT / "trajectories/selected_nf3_5cases_20261203", SELECTED_NF3_IDS),
+        (REPO_ROOT / "trajectories/selected_de_7cases_20261203", SELECTED_DE_IDS),
         (REPO_ROOT / "trajectories/selected_gdpx_6cases_20261202", SELECTED_GDPX_IDS),
         (REPO_ROOT / "trajectories/selected_collab_4cases_20261203", SELECTED_COLLAB_IDS),
     ):
@@ -119,6 +136,7 @@ def test_all_runners_import_cleanly_without_legacy_packages() -> None:
         "experiments.novel_frontier_v1",
         "experiments.novel_frontier_v2",
         "experiments.novel_frontier_v3",
+        "experiments.domain_expansion_v1",
         "experiments.gdpx_frontier_v1",
         "experiments.gdpx_frontier_v2",
         "experiments.authentic_collab_v1",

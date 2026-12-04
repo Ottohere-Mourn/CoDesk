@@ -1,0 +1,52 @@
+FROM paragui/omni-games-desktop:20261201
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    default-jre openjdk-17-jre \
+    pymol python3-pymol autodock-vina openbabel python3-openbabel python3-biopython \
+    igv jalview samtools bcftools bedtools mafft clustalo \
+    amide python3-nibabel python3-pydicom \
+    ros-core rviz ros-robot-state-publisher python3-rospy python3-rosbag \
+    python3-tf2-ros python3-tf2-geometry-msgs python3-tf2-kdl tf2-tools liburdfdom-tools \
+    ros-sensor-msgs ros-geometry-msgs ros-nav-msgs ros-trajectory-msgs ros-visualization-msgs \
+    r-base r-cran-lme4 r-cran-survival r-cran-igraph r-cran-ggplot2 r-cran-dplyr \
+    r-cran-tidyr r-cran-lmtest r-cran-sandwich r-cran-jsonlite r-cran-knitr r-cran-rmarkdown \
+    labplot rkward \
+    godot3-server \
+    scribus kdenlive shotcut krita texstudio \
+    texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+    texlive-fonts-recommended texlive-pictures texlive-science biber \
+    poppler-utils ghostscript breeze-icon-theme \
+    libglu1-mesa libpulse-mainloop-glib0 libxcb-cursor0 libxcb-util1 \
+    libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-render-util0 libxcb-xinerama0 libxcb-xkb1 \
+    libxkbcommon-x11-0 libqt5svg5 libqt5opengl5 libqt5xmlpatterns5 libqt5multimedia5 libqt5x11extras5 \
+    libnss3 libasound2 libsodium23 libzmq5 xz-utils curl ca-certificates \
+    && curl -fsSL https://download1.rstudio.org/electron/jammy/amd64/rstudio-2024.09.1-394-amd64.deb -o /tmp/rstudio.deb \
+    && apt-get install -y --no-install-recommends /tmp/rstudio.deb \
+    && rm -f /tmp/rstudio.deb \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip3 install --break-system-packages --no-cache-dir \
+    jupyterlab statsmodels networkx scikit-learn coppeliasim-zmqremoteapi-client SimpleITK
+
+RUN mkdir -p /opt/cytoscape /opt/gephi /opt/CoppeliaSim /opt/Slicer \
+    && curl -fsSL https://github.com/cytoscape/cytoscape/releases/download/3.10.2/cytoscape-unix-3.10.2.tar.gz | tar -xz --strip-components=1 -C /opt/cytoscape \
+    && ln -sf /opt/cytoscape/cytoscape.sh /usr/local/bin/cytoscape \
+    && curl -fsSL https://github.com/gephi/gephi/releases/download/v0.10.1/gephi-0.10.1-linux-x64.tar.gz | tar -xz --strip-components=1 -C /opt/gephi \
+    && ln -sf /opt/gephi/bin/gephi /usr/local/bin/gephi \
+    && curl -fsSL https://downloads.coppeliarobotics.com/V4_7_0_rev4/CoppeliaSim_Edu_V4_7_0_rev4_Ubuntu22_04.tar.xz | tar -xJ --strip-components=1 -C /opt/CoppeliaSim \
+    && ln -sf /opt/CoppeliaSim/coppeliaSim.sh /usr/local/bin/coppeliasim \
+    && curl -fsSL "https://download.slicer.org/download?os=linux&stability=release" | tar -xz --strip-components=1 -C /opt/Slicer \
+    && ln -sf /opt/Slicer/Slicer /usr/local/bin/Slicer \
+    && chmod -R a+rX /opt/cytoscape /opt/gephi /opt/CoppeliaSim /opt/Slicer
+
+RUN mkdir -p /etc/skel/.local/share /etc/skel/.config /etc/skel/igv /opt/Slicer/slicer.org \
+    && printf "SHOW_STARTUP_FILE=false\nSHOW_NEWS=false\nSHOW_JWS2_SERVICES=false\n" > /etc/skel/.jalview_properties \
+    && printf "IGV.Bounds=40,40,1280,820\nDEFAULT_GENOME=\nPort.enabled=false\nSAM.SHOW_SOFT_CLIPPED=true\n" > /etc/skel/igv/prefs.properties \
+    && Xvfb :88 -screen 0 1280x720x24 >/dev/null 2>&1 & \
+       XPID=$!; sleep 0.6; \
+       python3 -c "from PIL import Image; Image.new('RGBA',(64,64),(0,0,0,0)).save('/tmp/w.png')" && \
+       HOME=/etc/skel DISPLAY=:88 LIBGL_ALWAYS_SOFTWARE=1 krita /tmp/w.png --export --export-filename /tmp/w2.png >/dev/null 2>&1 || true; \
+       kill $XPID 2>/dev/null || true; rm -f /tmp/w.png /tmp/w2.png \
+    && chmod -R a+rwX /opt/Slicer/slicer.org /etc/skel
