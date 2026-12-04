@@ -557,7 +557,8 @@ def _inspect_and_preflight_odp_stdlib(target: Path, tol_pt: float = 4.0) -> dict
 def _box_intersection_area(a: dict[str, float], b: dict[str, float]) -> float:
     dx = min(a["xMax"], b["xMax"]) - max(a["xMin"], b["xMin"])
     dy = min(a["yMax"], b["yMax"]) - max(a["yMin"], b["yMin"])
-    if dx <= 0.0 or dy <= 0.0:
+    # Ignore <3.5pt vertical ascender/descender kisses between consecutive lines in normal prose
+    if dx <= 4.0 or dy <= 3.5:
         return 0.0
     return round(dx * dy, 2)
 

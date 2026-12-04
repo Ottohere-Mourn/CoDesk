@@ -21,6 +21,7 @@ _ADAPTER_MODULES: tuple[tuple[str, str], ...] = (
     ("open_app_interfaces.adapters.gamedev_engine", "GameDevAdapter"),
     ("open_app_interfaces.adapters.media_nle_audio", "MediaNleAudioAdapter"),
     ("open_app_interfaces.adapters.sci_forensics", "SciForensicsAdapter"),
+    ("open_app_interfaces.adapters.web_frontend", "WebFrontendAdapter"),
 )
 
 

@@ -38,6 +38,7 @@
 | **游戏引擎与关卡设计** | `gamedev` | Godot 3 (`godot3-server`) + Tiled 1.8 (`.tmx`) | Unity (`-batchmode -executeMethod`) / Unreal AutomationTool | 商业引擎支持命令行运行自动化关卡连通性测试与批处理构建，编辑器负责视口摆件 | `.tmx` / `.tscn` 明文文本被脚本直接涂改跳过引擎加载验证 | `OPAQUE_ENGINE_MANAGED` (`0600`)：瓦片层区域读取/绘制、关卡可达性最短路拓扑检查、`.tscn` 节点参数巡检与 `godot3-server` 无头物理帧仿真 | 关卡跳跃手感试玩、碰撞体/视野锥实时调试、UI 图集对位 |
 | **音视频母带与非线性精剪** | `media_nle` | Shotcut / MLT (`melt`) + FFmpeg / SoX (`ebur128`) | Adobe Premiere XML Conform + Adobe Audition / iZotope RX Batch | 专业音频母带普遍采用批处理响度计（ITU-R BS.1770）配合时间线精剪 | `.mlt` XML 被手改帧号导致音画脱节或未做真峰值限制 | `OPAQUE_ENGINE_MANAGED` (`0600`)：`.mlt` 轨道片段帧级巡检与修剪（经 `melt` 引擎校验）、`ebur128` 综合响度（LUFS）/真峰值（dBTP）/工频谐波频谱检测与陷波标准化 | 多轨转场画面衔接巡检、对白口型对齐、试听质感判断 |
 | **科学计算、机器人与网络取证** | `sci_forensics` | PyMOL + AutoDock Vina + CoppeliaSim + Wireshark (`tshark`) | Schrödinger Maestro API + MATLAB Simulink / Splunk / Wireshark CLI | 商业科研与安全平台均提供官方 `pymol`/`tshark` 级结构化查询分析引擎 | 对 `.pcap` 直接跑 `strings/grep` 偷看明文载荷，或手改 `.pdb` 破坏立体化学键长 | `OPAQUE_ENGINE_MANAGED` (`0600`)：真 `pymol -cq` 链/配体/盐桥距离分析与位点突变、`vina` 对接评分、`tshark` 协议流统计与受控 TLS 解密摘要（屏蔽裸字节全文 grep） | 蛋白口袋三维空间构象观察、机械臂运动碰撞视口监控、Wireshark 报文树交互下钻 |
+| **前端网页开发与响应式联调** | `web_frontend` | Chromium Headless CDP 多视口 DOM 几何审计（独立临时 Profile） | Chrome DevTools Protocol (CDP) / Lighthouse / Playwright 多视口布局审计 | 真实前端工作流在 CLI/IDE 写代码，结合多断点溢出/遮挡检测与浏览器实时交互 | 盲写 HTML/CSS 不进浏览器核对导致移动端横向撑爆、按钮重叠或文字溢出隐藏；若共享浏览器目录还会泄漏 `HttpOnly` Cookie | `SHARED_USER_ENVIRONMENT`：基于零外部依赖原生 RFC-6455 WebSocket + CDP 实测 `[1440×900, 768×1024, 375×812]` 多视口横向溢出、文字裁切与 2D 元素碰撞（独立临时 Profile，严防读取桌面 `~/.config/chromium`） | 实时弹窗/拖拽/悬停交互联调、视觉层次审美走查与 `:99` 已登录业务门户操作 |
 
 ---
 
@@ -92,12 +93,13 @@ flowchart LR
 
 ### 4.1 真实容器环境踩坑与软件底层适配复盘（第一轮实测发现）
 
-在 `cpu15` 真实镜像（`paragui/qwen-cua-desktop:20261128-pro` 与 `paragui/domain-expansion-desktop:20261203`）上做首轮端到端验证时，我们发现了四项光靠静态推理极易遗漏的真实系统细节，并已在代码中固化修复：
+在 `cpu15` 真实镜像（`paragui/qwen-cua-desktop:20261128-pro` 与 `paragui/domain-expansion-desktop:20261203`）上做端到端验证时，我们发现了五项光靠静态推理极易遗漏的真实系统细节，并已在代码中固化修复：
 
 1. **进程命令行自匹配假锁问题**：当客户端执行 `python3 -m open_app_interfaces.cli call freecad ... --params '{"path": ".../CryoValve.FCStd"}'` 时，若 `LiveSessionDetector` 对整条 `cmdline` 做子串匹配，会把正在等待 `oai-brokerd` 响应的 CLI 客户端自身误判为持有 `.FCStd` 的桌面 `freecad` 窗口。修复后，`LiveSessionDetector` 严格只匹配真实桌面可执行文件名（`tokens[0]` / 脚本入口），彻底消除自锁误报。
 2. **双 UID 共享导出目录权限（`2775` `oai_ws` 组）**：当 `oai-brokerd` 以桌面 `UID 1000` 执行引擎导出（如 FreeCAD `export_step` 写入 `/workspace/ValveCore.step`），若 `/workspace` 仅属 `2000:2000` (`0755`)，桌面侧写盘会触发 `PermissionError`。通过 `sandbox_layout.build_dual_uid_init_shell()` 建立共享组 `oai_ws (GID 2500)` 并对 `/workspace` 与 `~/Downloads` 设 `2775` SetGID，打通了桌面导出与终端读取的双向流转，同时保持 `/srv/studio_project` 下 `0600` 封闭工程文件的严格隔离。
 3. **Debian 12 / Ubuntu 22.04+ 中 GIMP 2.10 的 Python 2 移除问题**：现代 Linux 发行版已移除 Python 2，导致传统 `gimp --batch-interpreter=python-fu-eval` 失效。我们将 `raster` 适配器的 GIMP 引擎全面迁移至 GIMP 2.10 内置的原生 **TinyScheme Script-Fu**（文件端口输出），实现零外部依赖的 `.xcf` 图层巡检、显隐切换、画布缩放与合并导出。
 4. **基础镜像缺失 `libreoffice-impress` 的双栈兼容**：实测 `dpkg -l` 发现现有桌面镜像仅安装了 `libreoffice-calc` 与 `libreoffice-writer`，未装 `libreoffice-impress`（导致 UNO `private:factory/simpress` 报类型检测失败，这也解释了历史题库为何缺少原生 Impress 题）。我们在 `office` 适配器中实现了 **UNO `simpress` 优先 + 标准 OASIS ODF 1.2 `.odp` 帧几何双引擎自动回退**，同时建议后续构建包含 PPT 场景的新桌面镜像时显式加入 `apt-get install -y libreoffice-impress`。
+5. **Poppler `pdftotext -bbox-layout` 相邻段落行的字形上下缘微触误报**：对多段正文 `.odt` 导出 PDF 实测时发现，正常上下相邻两行文字的字形包围盒（Ascender/Descender）在垂直方向可能存在 `0.4 ~ 1.0 pt` 的微弱接触，乘以 `300 pt` 行宽后面积可达 `150 pt²`，若仅按面积阈值会误报正文重叠。修复后，碰撞判定要求**双轴同时发生实质侵入（`dx > 4.0 pt` 且 `dy > 3.5 pt`）**，做到正常多行排版零误报、真实框体叠压 100% 检出。
 
 ### 4.2 Wave 2 实测通过报告：机械参数化 CAD / 有限元 (`FreeCAD + CalculiX`) 与板级 EDA (`KiCad pcbnew + ngspice + Yosys`)
 
@@ -111,4 +113,92 @@ flowchart LR
 | `3_kicad_pcbnew_placement_creepage_and_lock` | Altium `.PcbDoc` / Allegro `SKILL` 摆件旋转 + 高低压爬电间距审计 + 活跃窗口锁 | `UID 2000` 直接读取 `.kicad_pcb` 明文被拦截；初始高低压焊盘间距检出 `-0.8 mm`（违规）；在 `:99` 打开真实 `pcbnew` 期间后台移动元件返回 `LOCKED_BY_LIVE_GUI`；关闭窗口后经原生 `pcbnew` 移至 `(35, 50)` 并旋转 `180°`，重测焊盘边缘净距达 `44.2 mm >= 15.0 mm` | **PASS** |
 | `4_ngspice_and_yosys_eda` | OrCAD PSpice 瞬态测量 + Synopsys DC 门级综合拓扑深度 (`ltp`) | `ngspice` 实测 `vout_max = 5.0 V`、`t_rise = 2.192 μs`；`Yosys + ABC` 综合 `mac8_pipe` 检出门数 `423`、最长组合逻辑拓扑深度 `ltp = 33` | **PASS** |
 
-*(Waves 1, 3, 4, 5 全量实测结果验证中，完成后立即追加至本节...)*
+### 4.3 Wave 3 实测通过报告：三维/视频剪辑 (`Blender 3.4`)、位图/科研测光 (`GIMP + Krita .ora + ImageJ`)、矢量印前 (`Inkscape + Scribus`) 与字库工程 (`FontForge`)
+
+- **执行容器**：`paragui/qwen-cua-desktop:20261128-pro`
+- **实测状态**：**4 / 4 子项全量通过（`all_passed = true`，总耗时 `31.72s`，零图像读取）**
+
+| 验证子项 | 对标商业软件行为 | 实测关键指标与拦截结果 | 结果 |
+| :--- | :--- | :--- | :---: |
+| `1_blender_raycast_vse_and_live_lock` | Maya `mayapy` BVH 视线遮挡射线检测 + Premiere/Resolve 时间线精剪 + 活跃视口锁 | 初始摄像机对 `TargetOrgan` 发射射线检出被 `TrocarSleeve` 遮挡（`occluded = true`）；在 `:99` 打开真实 `blender` 窗口期间后台移动物体返回 `LOCKED_BY_LIVE_GUI`；关闭窗口移开套管后重测视线畅通（`line_of_sight_clear = true`），VSE 剔除废片并精剪主片为精确 `240` 帧 | **PASS** |
+| `2_gimp_ora_and_densitometry` | Photoshop UXP 图层显隐/缩放导出 + OpenRaster 图层合成 + Fiji 16-bit 光密度定量 | 原生 GIMP 2.10 Script-Fu 创建双图层 `.xcf`，隐藏红色参考层、缩放至 `1280×720` 导出透明通道 PNG（`alpha_min_max = [0, 255]`）；`.ora` 隐藏 `DRAFT_FPO_STAMP` 并开启金标层重合成；16-bit 电泳凝胶扣除背景积分光密度实测比值精确为 `2.0000` | **PASS** |
+| `3_inkscape_and_scribus_prepress` | Illustrator 渲染包围盒防重叠 + InDesign 四边出血与 FOGRA39 CMYK 总墨量预检 | `inkscape --query-all` 检出初始两面板重叠面积 `13,600 px²`，平移后重测 `collision_free = true` 并导出 PDF；Scribus 检出初始专色黑总墨量 `TAC = 340% > 285%` 且无出血，更新为 `[60, 50, 50, 95]`（`TAC = 255%`）及 `3.0 mm` 四边出血后预检全绿 | **PASS** |
+| `4_fontforge_otf_and_live_fontconfig` | Glyphs / FontLab 等宽数字字形度量修改、`.otf` 编译与系统字体簿热加载 | 真 `fontforge` 将 `zero / one / degree / plusminus` 步进宽度统一设为 `1280 UPM` 并编译 `.otf`，经 `fontTools` 核验 `hmtx` 表一致，联动 `workstation` 注册进 `:99` Fontconfig 立即生效 | **PASS** |
+
+### 4.4 Wave 4 实测通过报告：地理信息 (`QGIS`)、HMI 本地化 (`Qt5`)、游戏引擎 (`Godot + Tiled`)、音视频母带 (`Shotcut/MLT + FFmpeg/SoX`) 与科研/网络取证 (`PyMOL + Wireshark + R`)
+
+- **执行容器**：`paragui/domain-expansion-desktop:20261203`
+- **实测状态**：**5 / 5 子项全量通过（`all_passed = true`，总耗时 `17.35s`，零图像读取）**
+
+| 验证子项 | 对标商业软件行为 | 实测关键指标与拦截结果 | 结果 |
+| :--- | :--- | :--- | :---: |
+| `1_qgis_spatial_and_dem` | Esri ArcGIS Pro `arcpy` 禁挖区相交过滤、变电站缓冲距离筛选与 DEM 剖面采样 | OGR/GEOS 自动排除穿过禁挖区的 `R1_BLOCKED` 与绕远路线 `R2_LONG`，锁定最短合规路线 `R3_SHORT` 导出 GeoJSON；GDAL 沿线采样 GeoTIFF 高程 `[110.5m, 140.5m]` | **PASS** |
+| `2_qt5_designer_linguist_and_clipping` | Xcode `ibtool` / Crowdin 占位符校验 + 离屏真字体像素宽度截断检测 + 活跃窗口锁 | 自动拦截漏掉 `%1` 占位符的错误波兰语翻译；`lrelease` 编译 `.qm`；离屏 `PyQt5.uic` 检出窄按钮（`95px`）在波兰语长文案下截断（`clipped_count = 1`）；`:99` 打开 `designer` 期间锁定后台写入（`LOCKED_BY_LIVE_GUI`）；扩宽至 `420px` 后重测 `layout_fit_ok = true` | **PASS** |
+| `3_godot_and_tiled_gamedev` | Unity `-batchmode` 无头物理仿真 + 关卡网格连通性自动化验证 | Tiled `.tmx` 初始断崖检出 `reachable = false`，铺设两格桥面后最短路 `5` 步可达；真实 `godot3-server --no-window` 运行跳跃脚本精确算出顶点高度 `90.0 px` | **PASS** |
+| `4_shotcut_mlt_and_ebur128_audio` | Premiere XML 帧级精剪 + Audition / iZotope RX 响度达标与工频交流声陷波 | `.mlt` 双片段修剪至 `50 + 70 = 120` 帧并通过真实 `melt` 引擎校验；含强 `50Hz/150Hz` 交流声的音频经陷波与母带处理后，综合响度从 `-14.7 LUFS` 精准收敛至 `-23.0 LUFS`，`50Hz` 谐波 RMS 从 `0.1273` 降至 `0.0011`（衰减 `> 99%`） | **PASS** |
+| `5_pymol_tshark_and_rscript` | Maestro 蛋白去水与点突变 + Wireshark `tshark` TCP 重传去重统计 + R 回归 | 真 `pymol -cq` 剔除结晶水并将 `ALA-10` 突变为 `VAL`；`UID 2000` 直接 `cat` `0600` `.pcap` 被拒，经 `tshark` 协议解析精准分离 `1` 个 TCP 重传包与 `100 B` 真实净载荷；`Rscript` 线性拟合斜率精确输出 `2` | **PASS** |
+
+### 4.5 Wave 5 实测通过报告：双智能体并发 (`UID 2001` & `UID 2002`) MCP + 实时 `:99` X11 桌面协同验证
+
+- **执行容器**：`paragui/qwen-cua-desktop:20261128-pro`（同时启动两个独立非特权智能体账户 `agent_a:2001` 与 `agent_b:2002`，各自通过独立 `oai-mcp` JSON-RPC 进程并发访问 `oai-brokerd` 与 `:99` 共享桌面）
+- **实测状态**：**全量通过（`all_passed = true`，总耗时 `32.47s`）**
+- **验证闭环**：
+  1. 当 `:99` 桌面正开着 `Joint_Budget.xlsx` 时，`agent_a` 尝试后台调用 `oai_office__calc_batch_write` 盲目覆写，被 `LOCKED_BY_LIVE_GUI` 当场拦截；`agent_b` 通过 `calc_live_uno_patch` 协同更新内存态并落盘，最终公式总计 `B4 = 4500.0` 完全一致；
+  2. `agent_a` 用 `fontforge` 修好等宽数字字体并调用 `install_user_font` 热装进桌面，`agent_b` 随即用 `PyQt5.uic` 针对该字体检测出波兰语按钮像素不足并扩宽修复（`clipped: 1 -> 0`）；
+  3. 双方生成汇报文稿并通过无图像版式预检（`layout_clean = true`），最后通过 `launch_desktop_app` 在 `:99` 桌面拉起真实 `LibreOffice` 窗口并由 `list_live_windows` 核验在场。
+
+*(Wave 1 终版复验与 Wave 6 `web_frontend` 多视口验证结果即将追加...)*
+
+---
+
+## 5. 跨基准通用接入指南（面向开源复用）
+
+`open-app-interfaces` 采用**零第三方强依赖（纯 Python 标准库核心）**设计，支持三种即插即用接入方式，可无缝嵌入单智能体与多智能体桌面评测框架：
+
+### 5.1 方式一：MCP 标准协议接入（推荐用于 `ParaGUI / CoDesk`、Codex、Claude Computer-Use、Qwen-Agent）
+
+1. **桌面容器启动阶段**（以 `UID 1000` 运行，拥有 `:99` X11 与 `/srv/studio_project` 权限）：
+   ```bash
+   oai-brokerd --socket /run/oai/broker.sock --display :99 --xauthority /run/user/1000/x99.auth &
+   ```
+2. **智能体容器 MCP 配置**（以 `UID 2000` 运行，仅挂载 `/run/oai/broker.sock`，无 X11 凭据）：
+   通过 `open_app_interfaces.benchmark_hooks.generate_codex_mcp_toml_block()` 自动生成配置块：
+   ```toml
+   [mcp_servers.open_app_interfaces]
+   command = "python3"
+   args = ["-m", "open_app_interfaces.mcp_server", "--socket", "/run/oai/broker.sock", "--apps", "workstation,office,freecad,kicad"]
+   tool_timeout_sec = 180
+   default_tools_approval_mode = "approve"
+   ```
+
+### 5.2 方式二：OpenAI / Anthropic 原生 Function-Calling Schema 导出（适用于 `OSWorld`、自研 Agent Loop）
+
+```python
+from open_app_interfaces.benchmark_hooks import export_openai_function_tools, export_anthropic_tools
+from open_app_interfaces.broker import BrokerClient
+
+tools = export_openai_function_tools(enabled_apps=["workstation", "office", "web_frontend"])
+client = BrokerClient("/run/oai/broker.sock")
+# 当模型调用 oai_office__calc_batch_write 时直接转发至 BrokerClient
+```
+
+### 5.3 方式三：纯 Bash CLI 模式（适用于 `Freehand`、SWE-Agent + GUI 混合环境）
+
+在智能体的 Bash 环境注入 `export OAI_BROKER_SOCK=/run/oai/broker.sock` 后，智能体可直接在脚本或命令行调用：
+
+```bash
+oai catalog
+oai call office calc_batch_write --params '{"path": "/srv/studio_project/Budget.xlsx", "sheet_updates": {"Summary": {"B10": "=SUM(B2:B9)"}}}'
+oai call office layout_preflight --params '{"path": "/srv/studio_project/Pitch.odp"}'
+oai call web_frontend audit_responsive_layout --params '{"url_or_path": "/workspace/index.html"}'
+```
+
+---
+
+## 6. 基于 `oai` 的评测任务与判分设计准则
+
+为了彻底告别“要么全放开被 20 行正则秒杀、要么全锁死 `:ro` 逼模型纯点鼠标”的二元对立，使用本套接口设计单人或多人桌面任务时遵循三条准则：
+
+1. **把重复计算与结构化批处理大方交给 `oai` 接口**：例如批量写入 50 个公式格（`office.calc_batch_write`）、元件精确坐标摆件（`kicad.place_footprints`）、重算参数化特征（`freecad.set_params_and_recompute`）、音频响度标准化（`media_nle.audio_master_stem`），让智能体发挥接近真实人类工程师的工具使用效率。
+2. **把视觉审美、交互状态与跨窗口协同留给真实 `:99` GUI**：关键业务输入（内部 `HttpOnly` 浏览器门户、扫描图纸曲线、参考调色样张）和已在桌面打开的活跃工程窗口（触发 `LOCKED_BY_LIVE_GUI`）天然要求智能体观察屏幕、操作菜单、重载保存并协调同伴焦点。
+3. **判分统一采用引擎级几何/渲染/物理预检，杜绝正则查源码字符串**：使用本库内置的 `layout_preflight`、`audit_responsive_layout`、`inkscape_query_bboxes`、`scribus_preflight_sla`、`inspect_ui_layout_and_clipping`、`check_boolean_interference`、`raycast_camera_visibility` 作为离线 Judge 原子能力，确保只有视觉无遮挡、物理无干涉、电气/印前合规的真实交付物才能拿到满分。

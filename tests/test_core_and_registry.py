@@ -87,9 +87,9 @@ class TestCoreAndBroker(unittest.TestCase):
         self.assertIn("oai_qt_ui_l10n__inspect_ui_layout_and_clipping", tool_names)
         self.assertIn("oai_sci_forensics__tshark_flow_summary", tool_names)
 
-    def test_all_13_adapters_have_commercial_counterparts(self) -> None:
+    def test_all_14_adapters_have_commercial_counterparts(self) -> None:
         cats = list_adapters_metadata()
-        self.assertEqual(len(cats), 13)
+        self.assertEqual(len(cats), 14)
         for c in cats:
             self.assertTrue(c["commercial_counterparts"], f"Missing commercial_counterparts on {c['app_id']}")
             self.assertTrue(c["operations"], f"Missing operations on {c['app_id']}")
