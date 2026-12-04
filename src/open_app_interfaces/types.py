@@ -57,6 +57,9 @@ class CommercialCounterpartSpec:
     def to_dict(self) -> dict[str, Any]:
         out = asdict(self)
         out["format_policy"] = self.format_policy.value
+        for k, v in list(out.items()):
+            if isinstance(v, tuple):
+                out[k] = list(v)
         return out
 
 

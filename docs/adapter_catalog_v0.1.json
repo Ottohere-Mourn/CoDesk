@@ -1,0 +1,1762 @@
+{
+  "package": "open-app-interfaces",
+  "version": "0.1.0",
+  "adapter_count": 14,
+  "operation_count": 61,
+  "adapters": [
+    {
+      "app_id": "blender",
+      "open_source_app": "Blender 3.4 (3D Scene Graph, BVH Raycast & Video Sequence Editor VSE)",
+      "commercial_counterparts": [
+        "Autodesk Maya (`mayapy` / `maya.cmds` / `OpenMaya`)",
+        "Adobe Premiere Pro ExtendScript / DaVinci Resolve Scripting API"
+      ],
+      "commercial_format_and_sdk": "Maya .mb and Resolve project databases expose structured scene-graph transforms, ray/collision queries, and frame-exact timeline strip conform APIs.",
+      "oss_raw_bypass_risk": "Uncontrolled background bpy scripts can overwrite an open .blend behind the live viewport or fabricate placeholder render PNGs without valid 3D scene occlusion geometry.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "create_scene_and_vse & inspect_scene (3D transforms, world bboxes, camera, VSE strips)",
+        "transform_objects (location, rotation_deg, scale with depsgraph update)",
+        "raycast_camera_visibility (deterministic BVH line-of-sight occlusion check, zero image reads)",
+        "vse_conform_strips (delete scratch strips, trim frame_start/frame_end, lock FPS & reel length)"
+      ],
+      "gui_indispensable_scope": [
+        "Interactive 3D camera framing, shader/lighting lookdev, and live VSE picture-sound sync playback."
+      ],
+      "operations": [
+        {
+          "name": "create_scene_and_vse",
+          "summary": "Create a .blend project with camera, mesh cubes, and VSE timeline strips.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "inspect_scene",
+          "summary": "Inspect 3D objects, world bounding boxes, active camera, and VSE timeline strips in .blend.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "transform_objects",
+          "summary": "Update 3D object transforms in .blend (blocked if .blend is open in live Blender GUI).",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "updates"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "updates": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "raycast_camera_visibility",
+          "summary": "Run deterministic BVH raycast from camera to target object to check occlusion (zero image reads).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "target_object"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "target_object": {
+                "type": "string"
+              },
+              "camera_name": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "vse_conform_strips",
+          "summary": "Delete scratch strips, trim strip start/end frames, and lock FPS/frame_end in Blender VSE.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "fontforge",
+      "open_source_app": "FontForge (.sfd Native Typeface Engine) + fontTools (.otf/.ttf Inspector)",
+      "commercial_counterparts": [
+        "Glyphs 3 Python SDK (`GSFont` / `GSGlyph` / `GSLayer`)",
+        "FontLab 8 Python Scripting API"
+      ],
+      "commercial_format_and_sdk": "Glyphs and FontLab expose glyph advance-width, vertical OS/2 metrics, kerning, and OpenType binary generation via official Python objects.",
+      "oss_raw_bypass_risk": ".sfd is plaintext ASCII; regex-editing `Width:` lines skips spline validation, leaves compiled .otf/.ttf out of sync, or corrupts `hmtx`/`OS/2` tables.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "create_sample_sfd & inspect_sfd (UPM, ascent/descent, glyph widths & contour segment counts)",
+        "set_metrics_and_compile (updates widths & vertical metrics via native FontForge and compiles .otf/.ttf)",
+        "inspect_compiled_opentype (verifies binary `head`, `OS/2`, and `hmtx` tables via `fontTools`)"
+      ],
+      "gui_indispensable_scope": [
+        "Bezier outline optical curve tuning, kerning pair visual proofing, and live UI rendering verification."
+      ],
+      "operations": [
+        {
+          "name": "create_sample_sfd",
+          "summary": "Create a native FontForge .sfd master from a seed font for studio workflows.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "inspect_sfd",
+          "summary": "Inspect UPM, ascent, descent, glyph advance widths, and contour segments in .sfd.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "glyphs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "set_metrics_and_compile",
+          "summary": "Set glyph advance widths and vertical metrics in .sfd and compile .otf/.ttf (blocked if open in live FontForge GUI).",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "ascent": {
+                "type": "integer"
+              },
+              "descent": {
+                "type": "integer"
+              },
+              "glyph_widths": {
+                "type": "object"
+              },
+              "compile_output": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "inspect_compiled_opentype",
+          "summary": "Verify binary .otf/.ttf `head`, `hhea`, `OS/2`, and `hmtx` glyph metrics via `fontTools`.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "font_path"
+            ],
+            "properties": {
+              "font_path": {
+                "type": "string"
+              },
+              "glyphs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "freecad",
+      "open_source_app": "FreeCAD 0.20 (OpenCASCADE B-Rep + Spreadsheet) + CalculiX ccx 2.x",
+      "commercial_counterparts": [
+        "SolidWorks (IModelDoc2 / FeatureManager COM API)",
+        "Autodesk Inventor API / ANSYS Mechanical Batch Scripting"
+      ],
+      "commercial_format_and_sdk": "Proprietary binary .sldprt/.sldasm feature trees cannot be text-edited; parameter updates must invoke EditRebuild3() on the B-Rep kernel, InterferenceDetection(), and STEP translator.",
+      "oss_raw_bypass_risk": ".FCStd is a plain ZIP archive containing Document.xml; raw XML edits bypass OpenCASCADE topological recomputation and produce stale or self-intersecting B-Rep brep caches.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "inspect_model (objects, Spreadsheet aliases/values, B-Rep volume/area/CoM/bbox)",
+        "create_parametric_assembly & set_params_and_recompute (enforces real OpenCASCADE doc.recompute())",
+        "check_boolean_interference (exact B-Rep common volume & minimum clearance distance)",
+        "export_step (ISO-10303 STEP export with roundtrip B-Rep volume verification)",
+        "run_calculix_fem (executes real CalculiX ccx solver on .inp and extracts peak nodal displacement & stress)"
+      ],
+      "gui_indispensable_scope": [
+        "Interactive 3D viewport inspection, face/edge topological selection, assembly alignment, and visual clash localization."
+      ],
+      "operations": [
+        {
+          "name": "inspect_model",
+          "summary": "Inspect B-Rep solids (volume, area, CoM, bbox, validity) and Spreadsheet parameters in .FCStd.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "create_parametric_assembly",
+          "summary": "Create a parametric .FCStd document with a Spreadsheet and expression-driven B-Rep primitives.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "spreadsheet_cells": {
+                "type": "object"
+              },
+              "spreadsheet_aliases": {
+                "type": "object"
+              },
+              "primitives": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "set_params_and_recompute",
+          "summary": "Update Spreadsheet cells or object properties in .FCStd, run OpenCASCADE recompute(), and save.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sheet_name": {
+                "type": "string",
+                "default": "Params"
+              },
+              "spreadsheet_updates": {
+                "type": "object"
+              },
+              "object_updates": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "check_boolean_interference",
+          "summary": "Compute exact B-Rep boolean intersection volume (mm^3) and minimum clearance (mm) between two objects.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "object_a",
+              "object_b"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "object_a": {
+                "type": "string"
+              },
+              "object_b": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "export_step",
+          "summary": "Export solid objects from .FCStd to ISO-10303 STEP and verify roundtrip B-Rep volume.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "output_step"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "output_step": {
+                "type": "string"
+              },
+              "object_names": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "run_calculix_fem",
+          "summary": "Run CalculiX (ccx) thermo-elastic/structural solver on an .inp deck and parse peak displacement & von Mises stress.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "inp_path"
+            ],
+            "properties": {
+              "inp_path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "gamedev",
+      "open_source_app": "Godot 3 (`godot3-server` Headless Runtime + `.tscn`) + Tiled 1.8 (`.tmx` Tilemaps)",
+      "commercial_counterparts": [
+        "Unity Editor (`unity -batchmode -nographics -executeMethod`)",
+        "Unreal Engine (`UnrealEditor-Cmd` / Functional Testing AutomationTool)"
+      ],
+      "commercial_format_and_sdk": "Commercial game studios combine headless automated playtest/navmesh checks with interactive editor viewport level design and collision debugging.",
+      "oss_raw_bypass_risk": ".tmx XML and .tscn INI text files can be regex-patched without ever running the Godot physics/script runtime or verifying tile-grid reachability.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "tiled_inspect_and_reachability (inspects .tmx CSV layers & runs BFS/shortest-path traversability)",
+        "tiled_paint_tiles (updates tile GIDs in a named .tmx layer when closed in Tiled GUI)",
+        "godot_run_headless_sim (executes real `godot3-server --no-window -s` simulation & returns JSON)"
+      ],
+      "gui_indispensable_scope": [
+        "Interactive 2D/3D level layout, collision shape visual alignment, and live 60Hz playtest feel."
+      ],
+      "operations": [
+        {
+          "name": "tiled_inspect_and_reachability",
+          "summary": "Inspect Tiled .tmx layers and compute grid shortest-path reachability between start_rc and goal_rc.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "layer_name": {
+                "type": "string"
+              },
+              "passable_gids": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "start_rc": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              },
+              "goal_rc": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "tiled_paint_tiles",
+          "summary": "Paint tile GIDs (row, col, gid) on a named layer in .tmx (blocked if open in live Tiled GUI).",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "layer_name",
+              "edits"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "layer_name": {
+                "type": "string"
+              },
+              "edits": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "godot_run_headless_sim",
+          "summary": "Run a GDScript simulation in real `godot3-server --no-window` and parse JSON telemetry.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "project_dir",
+              "script_res_or_path"
+            ],
+            "properties": {
+              "project_dir": {
+                "type": "string"
+              },
+              "script_res_or_path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "kicad",
+      "open_source_app": "KiCad 6.0 PCB Editor (pcbnew SWIG API) + ngspice + Yosys",
+      "commercial_counterparts": [
+        "Altium Designer (DelphiScript / Python IPC API)",
+        "Cadence Allegro PCB Editor (SKILL) + OrCAD PSpice + Synopsys Design Compiler"
+      ],
+      "commercial_format_and_sdk": "Altium .PcbDoc and Allegro .brd are binary databases; component placement, rotation, and HV clearance/DRC checks run via official IPC/SKILL APIs while routing & copper zones use GUI.",
+      "oss_raw_bypass_risk": ".kicad_pcb is a plaintext S-expression; raw Python regex edits move footprint coordinates without updating pad transforms, ratsnest connectivity, or zone copper pours.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "inspect_board (footprints, layers, nets, pad counts, board outline dimensions via native pcbnew)",
+        "place_footprints (exact mm placement, rotation, F.Cu/B.Cu flip via pcbnew.LoadBoard/SaveBoard)",
+        "audit_pad_clearance (pad-edge Euclidean clearance / IEC 60664 HV creepage audit across net groups)",
+        "run_ngspice_sim (headless SPICE batch execution & scalar measurement extraction)",
+        "run_yosys_synth_stats (gate-level synthesis cell count & longest topological path depth ltp)"
+      ],
+      "gui_indispensable_scope": [
+        "Interactive differential-pair routing, copper zone refill ('B'), silkscreen collision visual check, and high-voltage isolation slot layout."
+      ],
+      "operations": [
+        {
+          "name": "inspect_board",
+          "summary": "Inspect footprints, coordinates, orientations, layers, and nets in .kicad_pcb via native pcbnew.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "board_path"
+            ],
+            "properties": {
+              "board_path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "place_footprints",
+          "summary": "Move, rotate, or flip footprints on .kicad_pcb via native pcbnew engine (blocked if open in live pcbnew GUI).",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "board_path",
+              "placements"
+            ],
+            "properties": {
+              "board_path": {
+                "type": "string"
+              },
+              "placements": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "audit_pad_clearance",
+          "summary": "Compute minimum pad-edge clearance (mm) between two net groups (e.g. HV vs LV creepage).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "board_path",
+              "nets_a",
+              "nets_b"
+            ],
+            "properties": {
+              "board_path": {
+                "type": "string"
+              },
+              "nets_a": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "nets_b": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "min_clearance_mm": {
+                "type": "number",
+                "default": 0.0
+              }
+            }
+          }
+        },
+        {
+          "name": "run_ngspice_sim",
+          "summary": "Run ngspice batch simulation on a SPICE deck and return measured scalar values.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "deck_path"
+            ],
+            "properties": {
+              "deck_path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "run_yosys_synth_stats",
+          "summary": "Synthesize Verilog RTL with Yosys + ABC and report gate count and longest topological path (ltp).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "verilog_paths",
+              "top_module"
+            ],
+            "properties": {
+              "verilog_paths": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "top_module": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "media_nle",
+      "open_source_app": "Shotcut / MLT (`melt` .mlt Engine) + FFmpeg `ebur128` + SoX Mastering",
+      "commercial_counterparts": [
+        "Adobe Premiere Pro (FCPXML / ExtendScript Timeline Conform)",
+        "Adobe Audition / iZotope RX Batch Loudness & Spectral Hum Removal"
+      ],
+      "commercial_format_and_sdk": "Broadcast post-production uses deterministic ITU-R BS.1770-4 loudness/true-peak metering and frame-exact EDL/MLT conform alongside GUI picture-lock review.",
+      "oss_raw_bypass_risk": ".mlt XML files can be hand-edited to invalid out-of-range frame numbers without verifying `melt` playback duration, or audio stems skip true-peak / harmonic hum limits.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "mlt_inspect_playlist & mlt_conform_clips (frame-accurate in/out trim verified via real `melt`)",
+        "audio_measure_ebur128_and_hum (real FFmpeg BS.1770-4 Integrated LUFS, True-Peak dBTP & 50/150/250Hz hum RMS)",
+        "audio_master_stem (applies multi-harmonic notch filter + precision loudness gain via SoX/FFmpeg)"
+      ],
+      "gui_indispensable_scope": [
+        "Cut-point picture continuity, lip-sync visual check, and perceptual dialogue clarity review."
+      ],
+      "operations": [
+        {
+          "name": "mlt_inspect_playlist",
+          "summary": "Inspect Shotcut/MLT .mlt FPS, playlist entries (producer, in, out, frames), and total duration.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "mlt_conform_clips",
+          "summary": "Update clip `in`/`out` frame bounds in .mlt and verify playable frame count via `melt`.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "clip_trims"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "clip_trims": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "audio_measure_ebur128_and_hum",
+          "summary": "Measure ITU-R BS.1770-4 Integrated LUFS, True Peak (dBTP), duration, and harmonic hum RMS on WAV.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "wav_path"
+            ],
+            "properties": {
+              "wav_path": {
+                "type": "string"
+              },
+              "hum_freqs_hz": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "audio_master_stem",
+          "summary": "Apply narrowband hum notch filtering and target LUFS normalization to a WAV stem via FFmpeg/SoX.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "input_wav",
+              "output_wav"
+            ],
+            "properties": {
+              "input_wav": {
+                "type": "string"
+              },
+              "output_wav": {
+                "type": "string"
+              },
+              "notch_freqs_hz": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "target_lufs": {
+                "type": "number",
+                "default": -23.0
+              },
+              "max_true_peak_dbtp": {
+                "type": "number",
+                "default": -2.0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "office",
+      "open_source_app": "LibreOffice 7.x (Calc / Writer / Impress + UNO + PDF Layout Engine)",
+      "commercial_counterparts": [
+        "Microsoft Excel / Word / PowerPoint (OOXML + COM / VBA / Office Scripts)",
+        "openpyxl / python-docx / python-pptx + Windows ERROR_SHARING_VIOLATION File Lock"
+      ],
+      "commercial_format_and_sdk": "OOXML (.xlsx/.docx/.pptx) allows fast batch authoring when closed, while Windows holds an exclusive sharing lock whenever the document is open in live Office GUI unless driven via COM.",
+      "oss_raw_bypass_risk": "Linux POSIX allows silent background zipfile/XML overwrites behind an open soffice.bin window, causing silent split-brain or blind text replacement without layout/visual verification.",
+      "format_policy": "open_container_with_live_lock",
+      "interface_scope": [
+        "calc_inspect & calc_batch_write (multi-sheet values + formulas + calculateAll() audit)",
+        "writer_inspect & writer_update (paragraphs, tables, and Tracked Changes inspection)",
+        "impress_inspect & impress_build_or_update (positioned slide text/shape boxes in mm)",
+        "layout_preflight (headless PDF + pdftotext -bbox-layout text-collision & margin-overflow detector, zero image reads)",
+        "calc_live_uno_patch (opt-in COM-equivalent live in-memory update when enabled by benchmark policy)"
+      ],
+      "gui_indispensable_scope": [
+        "Interactive slide/page visual alignment, Track Changes review accept/reject, chart styling, print-range visual pagination, and live shared-window coordination."
+      ],
+      "operations": [
+        {
+          "name": "calc_inspect",
+          "summary": "Inspect sheets, evaluated cell values, formulas, and formula error flags in .xlsx/.ods.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "max_rows": {
+                "type": "integer",
+                "default": 200
+              },
+              "max_cols": {
+                "type": "integer",
+                "default": 40
+              }
+            }
+          }
+        },
+        {
+          "name": "calc_batch_write",
+          "summary": "Batch write values and formulas to .xlsx/.ods and recalculate via LibreOffice engine (blocked if open in live GUI).",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "sheet_updates"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sheet_updates": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "calc_live_uno_patch",
+          "summary": "Update cells directly inside an already-open live Calc session via UNO (COM/xlwings parity; requires allow_live_uno_com).",
+          "mutates_file": true,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "sheet_updates"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sheet_updates": {
+                "type": "object"
+              },
+              "uno_pipe": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "writer_inspect",
+          "summary": "Inspect paragraphs, tables, and Tracked Changes (Redlines) in .odt/.docx.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "writer_update",
+          "summary": "Apply structured text replacements, paragraph appends, or table cell updates to .odt/.docx when closed.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "replacements": {
+                "type": "object"
+              },
+              "append_paragraphs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "table_cell_updates": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "impress_inspect",
+          "summary": "Inspect slide dimensions and shape bounding boxes/text in .odp/.pptx.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "impress_build_or_update",
+          "summary": "Create or update presentation slides (.odp/.pptx) with positioned text boxes (mm) when closed.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "slides"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "overwrite_deck": {
+                "type": "boolean",
+                "default": false
+              },
+              "slides": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "layout_preflight",
+          "summary": "Render .odp/.pptx/.odt/.docx/.xlsx to PDF and run deterministic bounding-box overlap & overflow analysis (zero image reads).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "margin_tolerance_pt": {
+                "type": "number",
+                "default": 4.0
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "qgis",
+      "open_source_app": "QGIS 3.22 (.qgs Project) + GDAL/OGR Vector & Raster Geoprocessing",
+      "commercial_counterparts": [
+        "Esri ArcGIS Pro (`arcpy` / `arcpy.mp` / `arcpy.sa`)",
+        "MapInfo Pro / Safe FME Spatial ETL"
+      ],
+      "commercial_format_and_sdk": "ArcGIS .aprx and FileGDB expose CRS/layer metadata, spatial buffer/intersect selection, and DEM profile sampling through `arcpy`, while map symbology & layout framing happen in GUI.",
+      "oss_raw_bypass_risk": ".qgs is raw XML; editing `<title>` via regex without running real OGR/GDAL geometry intersection or raster elevation sampling produces fake map metadata.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "inspect_qgs_project (project title, CRS, and layer list from .qgs)",
+        "spatial_corridor_audit (real OGR/GEOS exclusion intersection, proximity distance & length)",
+        "sample_dem_profile (real GDAL GeoTIFF raster elevation sampling along polyline)",
+        "update_qgs_metadata (updates .qgs project title & exports approved features to GeoJSON)"
+      ],
+      "gui_indispensable_scope": [
+        "Cartographic layer styling, Print Layout map-item extent/scalebar framing, and visual hazard review."
+      ],
+      "operations": [
+        {
+          "name": "inspect_qgs_project",
+          "summary": "Inspect .qgs project title, CRS authid, and registered map layers.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "spatial_corridor_audit",
+          "summary": "Evaluate candidate LineString routes against exclusion polygons and mandatory target points via OGR/GEOS.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "routes_path"
+            ],
+            "properties": {
+              "routes_path": {
+                "type": "string"
+              },
+              "id_field": {
+                "type": "string",
+                "default": "route_id"
+              },
+              "exclusion_polygons_path": {
+                "type": "string"
+              },
+              "exclusion_buffer_m": {
+                "type": "number",
+                "default": 0.0
+              },
+              "mandatory_points_path": {
+                "type": "string"
+              },
+              "max_point_distance_m": {
+                "type": "number",
+                "default": 350.0
+              },
+              "export_approved_geojson": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "sample_dem_profile",
+          "summary": "Sample a GeoTIFF DEM raster at fixed step_m intervals along a route LineString.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "dem_tiff_path",
+              "routes_path",
+              "route_id"
+            ],
+            "properties": {
+              "dem_tiff_path": {
+                "type": "string"
+              },
+              "routes_path": {
+                "type": "string"
+              },
+              "id_field": {
+                "type": "string",
+                "default": "route_id"
+              },
+              "route_id": {
+                "type": "string"
+              },
+              "step_m": {
+                "type": "number",
+                "default": 25.0
+              }
+            }
+          }
+        },
+        {
+          "name": "update_qgs_metadata",
+          "summary": "Update project title in .qgs (blocked if .qgs is currently open in live QGIS GUI).",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "project_title"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "project_title": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "qt_ui_l10n",
+      "open_source_app": "Qt5 Designer (.ui) + Qt5 Linguist (.ts) + `lrelease` (.qm) + PyQt5 Offscreen Inspector",
+      "commercial_counterparts": [
+        "Apple Xcode Interface Builder (`ibtool` / AutoLayout Localization Inspector)",
+        "Android Studio Layout Validation / Crowdin Localization CLI"
+      ],
+      "commercial_format_and_sdk": "Commercial HMI toolchains compile string catalogs, validate %1/%2 format specifiers, and instantiate layouts against real target fonts to detect localized string truncation.",
+      "oss_raw_bypass_risk": "Raw XML edits on .ui/.ts guess widget pixel widths by arithmetic formula without loading the actual font or verifying `lrelease` binary .qm compilation.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "inspect_ui_layout_and_clipping (real PyQt5.uic offscreen instantiation + QFontMetrics truncation check)",
+        "update_ui_widgets (sets minimumSize, styleSheet, text, and SpinBox bounds on .ui)",
+        "inspect_ts & update_ts_and_compile_qm (updates .ts translations, checks %1 placeholders, runs `lrelease`)"
+      ],
+      "gui_indispensable_scope": [
+        "Interactive form layout arrangement, multi-tab visual hierarchy, and dark/night-theme contrast verification."
+      ],
+      "operations": [
+        {
+          "name": "inspect_ui_layout_and_clipping",
+          "summary": "Instantiate .ui offscreen via PyQt5.uic and audit actual QFontMetrics text clipping (zero image reads).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "qm_path": {
+                "type": "string"
+              },
+              "font_family": {
+                "type": "string"
+              },
+              "text_overrides": {
+                "type": "object"
+              },
+              "horizontal_padding_px": {
+                "type": "integer",
+                "default": 16
+              }
+            }
+          }
+        },
+        {
+          "name": "update_ui_widgets",
+          "summary": "Update widget minimumSize, styleSheet, text, or SpinBox bounds in .ui (blocked if open in live Qt Designer).",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "widget_updates"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "widget_updates": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        {
+          "name": "inspect_ts",
+          "summary": "Inspect translation source/target strings and unfinished status in a Qt .ts catalog.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "update_ts_and_compile_qm",
+          "summary": "Update translations in .ts (validating %1..%9 placeholders) and compile .qm via `lrelease`.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "translations"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "translations": {
+                "type": "object"
+              },
+              "output_qm": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "raster",
+      "open_source_app": "GIMP 2.10 (.xcf) + Krita 5.1 (.ora OpenRaster) + ImageJ Densitometry",
+      "commercial_counterparts": [
+        "Adobe Photoshop (ExtendScript / UXP Layer & Export DOM)",
+        "Fiji / ImageJ Scientific ROI Densitometry & HALCON"
+      ],
+      "commercial_format_and_sdk": "Photoshop .psd exposes layer stack visibility, canvas scaling, and RGBA export via DOM, while Fiji macros measure calibrated ROI integrated optical density.",
+      "oss_raw_bypass_risk": "Agents forge flat PIL solid-color PNGs when raw deliverables are writable and judges only check 3 pixels, or unzip .ora XML without re-compositing merged projections.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "gimp_create_xcf, gimp_inspect_xcf & gimp_set_layers_and_export (real GIMP 2.10 python-fu engine)",
+        "ora_inspect_layers & ora_set_layers_and_export (OpenRaster .ora stack + true alpha compositing)",
+        "measure_roi_densitometry (calibrated 8/16-bit scientific ROI mean, std, integrated & net optical density)",
+        "compare_region_color_stats (deterministic regional RGB/alpha/luminance audit, zero LLM image reads)"
+      ],
+      "gui_indispensable_scope": [
+        "Perceptual camera color-matching against a reference still, brush/mask retouching, and interactive gel lane framing."
+      ],
+      "operations": [
+        {
+          "name": "gimp_create_xcf",
+          "summary": "Create a multi-layer GIMP .xcf master file via real GIMP 2.10 python-fu.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "width",
+              "height",
+              "layers"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "gimp_inspect_xcf",
+          "summary": "Inspect canvas dimensions and layer names/visibility/opacity in a GIMP .xcf file.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "gimp_set_layers_and_export",
+          "summary": "Toggle layer visibility, optionally scale canvas, save .xcf, and export RGBA .png via real GIMP 2.10.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "ora_set_layers_and_export",
+          "summary": "Update layer visibility in a Krita/GIMP OpenRaster (.ora) archive, update mergedimage.png, and export PNG.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "measure_roi_densitometry",
+          "summary": "Measure 8/16-bit grayscale or RGB ROI intensity and background-subtracted integrated density (zero image reads).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "image_path",
+              "rois"
+            ],
+            "properties": {
+              "image_path": {
+                "type": "string"
+              },
+              "rois": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "background_roi": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "sci_forensics",
+      "open_source_app": "PyMOL 2.5 (`pymol -cq`) + Wireshark 4.0 (`tshark`) + R (`Rscript`)",
+      "commercial_counterparts": [
+        "Schrödinger Maestro Python API (`schrodinger.structure`)",
+        "Wireshark Enterprise CLI / Splunk Stream & SAS / JMP Statistical Scripting"
+      ],
+      "commercial_format_and_sdk": "Maestro exposes structural selection, residue mutagenesis, and inter-atomic distance APIs; enterprise DFIR exposes protocol-dissected packet metadata without raw capture hex-grepping.",
+      "oss_raw_bypass_risk": "Agents run `strings` on raw .pcap captures to bypass TCP retransmission / TLS keylog dissection, or hand-edit .pdb atom lines breaking stereochemistry.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "pymol_inspect & pymol_clean_and_mutate (real PyMOL engine chains, ligands, distances & mutagenesis)",
+        "tshark_flow_summary (protocol-dissected packet & TCP retransmission metadata without raw payload dump)",
+        "rscript_eval_json (structured R statistical model summary via `Rscript --vanilla`)"
+      ],
+      "gui_indispensable_scope": [
+        "3D binding-pocket steric inspection, Wireshark Follow-Stream / TLS preference setup, and diagnostic plots."
+      ],
+      "operations": [
+        {
+          "name": "pymol_inspect",
+          "summary": "Inspect chains, atom/water counts, hetero ligands, and atom-pair distance in .pdb via real PyMOL.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "selection_a": {
+                "type": "string"
+              },
+              "selection_b": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "pymol_clean_and_mutate",
+          "summary": "Remove solvent/artifacts or apply point mutagenesis in .pdb via real PyMOL wizard.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "remove_selection": {
+                "type": "string"
+              },
+              "mutate_target": {
+                "type": "string"
+              },
+              "new_resn": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "tshark_flow_summary",
+          "summary": "Run `tshark` protocol dissection on a `0600` .pcap (with optional TLS keylog) returning flow & retransmission metadata.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "pcap_path"
+            ],
+            "properties": {
+              "pcap_path": {
+                "type": "string"
+              },
+              "display_filter": {
+                "type": "string",
+                "default": ""
+              },
+              "tls_keylog_path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "rscript_eval_json",
+          "summary": "Run a statistical R expression on a CSV dataset via `Rscript --vanilla` and return scalar metrics.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "r_code"
+            ],
+            "properties": {
+              "r_code": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "vector_prepress",
+      "open_source_app": "Inkscape 1.2 (--query-all / CLI Export) + Scribus 1.5.8 (.sla Prepress & CMYK TAC)",
+      "commercial_counterparts": [
+        "Adobe Illustrator ExtendScript (PageItems / GeometricBounds / Export)",
+        "Adobe InDesign ExtendScript & Live Preflight (DocumentPreference Bleed / Swatches CMYK TAC)"
+      ],
+      "commercial_format_and_sdk": "Illustrator .ai and InDesign .indd enforce layout bounds, 4-edge print bleeds, and FOGRA39 CMYK Total Area Coverage (TAC <= 300%) via official DOM & Preflight.",
+      "oss_raw_bypass_risk": ".svg and .sla are raw XML files; blind string replacements create overlapping text labels, missing bleeds, or over-inked CMYK swatches without ever rendering geometry.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "inkscape_query_bboxes (runs real `inkscape --query-all` rendered bounding-box & collision check)",
+        "inkscape_update_elements_and_export (updates element text/attrs by id & exports PDF/PNG via Inkscape engine)",
+        "scribus_preflight_sla (audits page dimensions, 4-edge bleeds, CMYK swatch TAC %, and frame collisions)",
+        "scribus_update_sla (updates page size, bleeds, CMYK swatches, and text frame contents)"
+      ],
+      "gui_indispensable_scope": [
+        "Multi-column poster visual hierarchy, Bezier path editing, typography kerning/leading polish, and press proof review."
+      ],
+      "operations": [
+        {
+          "name": "inkscape_query_bboxes",
+          "summary": "Run real `inkscape --query-all` on .svg to extract rendered bounding boxes and detect overlaps (zero image reads).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "check_ids": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "inkscape_update_elements_and_export",
+          "summary": "Update SVG text/attributes by element id and export PNG/PDF through real Inkscape CLI.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "text_updates": {
+                "type": "object"
+              },
+              "attr_updates": {
+                "type": "object"
+              },
+              "export_png": {
+                "type": "string"
+              },
+              "export_pdf": {
+                "type": "string"
+              },
+              "dpi": {
+                "type": "integer",
+                "default": 150
+              }
+            }
+          }
+        },
+        {
+          "name": "scribus_preflight_sla",
+          "summary": "Audit Scribus .sla page dimensions (pt/mm), 4-edge bleeds, CMYK swatch TAC %, and frame overlaps.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "max_tac_pct": {
+                "type": "number",
+                "default": 300.0
+              }
+            }
+          }
+        },
+        {
+          "name": "scribus_update_sla",
+          "summary": "Update page geometry, bleeds, CMYK swatches, or named text frames in Scribus .sla.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "page_width_mm": {
+                "type": "number"
+              },
+              "page_height_mm": {
+                "type": "number"
+              },
+              "bleed_mm": {
+                "type": "number"
+              },
+              "cmyk_swatches": {
+                "type": "object"
+              },
+              "frame_texts": {
+                "type": "object"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "web_frontend",
+      "open_source_app": "Chromium Headless CDP Layout & Responsive Breakpoint Inspector (Isolated Profile)",
+      "commercial_counterparts": [
+        "Google Chrome DevTools Protocol (CDP) / Lighthouse Layout Audit",
+        "Playwright / BrowserStack Multi-Viewport Visual & DOM Geometry Testing"
+      ],
+      "commercial_format_and_sdk": "Frontend engineers author HTML/CSS/JS freely in CLI/IDE, then run automated multi-viewport overflow/clipping/collision checks alongside interactive browser testing.",
+      "oss_raw_bypass_risk": "Agents write blind CSS/HTML without ever rendering in Chromium, producing horizontal mobile overflow, overlapping flex/grid cards, or clipped button labels—or steal live HttpOnly cookies if sharing browser profile.",
+      "format_policy": "shared_user_environment",
+      "interface_scope": [
+        "audit_responsive_layout (renders URL or local HTML across desktop/tablet/mobile viewports in an isolated ephemeral profile and checks horizontal overflow, text clipping & 2D element collisions with zero image reads)"
+      ],
+      "gui_indispensable_scope": [
+        "Interactive hover/drag/modal UX verification, aesthetic visual polish, and authenticated live SSO browser workflows on :99."
+      ],
+      "operations": [
+        {
+          "name": "audit_responsive_layout",
+          "summary": "Render a local HTML file or localhost URL in an isolated headless Chromium across multiple viewports and report overflow, clipping & overlaps (zero image reads).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "url_or_path"
+            ],
+            "properties": {
+              "url_or_path": {
+                "type": "string"
+              },
+              "viewports": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  }
+                },
+                "default": [
+                  [
+                    1440,
+                    900
+                  ],
+                  [
+                    768,
+                    1024
+                  ],
+                  [
+                    375,
+                    812
+                  ]
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "workstation",
+      "open_source_app": "Linux X11/Openbox Desktop + Fontconfig + User Plugin Directories",
+      "commercial_counterparts": [
+        "Windows 11 User Profile (%USERPROFILE%\\Downloads, LocalAppData\\Microsoft\\Windows\\Fonts)",
+        "macOS Aqua User Domain (~/Downloads, ~/Library/Fonts, ~/Library/Application Support)"
+      ],
+      "commercial_format_and_sdk": "Standard non-admin OS user profile APIs: user-scoped font installation, user-scoped plugin/macro registration, shared Downloads folder, and Start Menu / LaunchServices app launch.",
+      "oss_raw_bypass_risk": "Naive --read-only containers or split CLI/GUI UIDs break user font installation, plugin/macro loading, ~/Downloads handoff, and crashed-window recovery.",
+      "format_policy": "shared_user_environment",
+      "interface_scope": [
+        "list_live_windows (text metadata only, zero screenshots)",
+        "install_user_font (.ttf/.otf -> ~/.local/share/fonts + fc-cache)",
+        "install_user_plugin (GIMP/Blender/ImageJ/QGIS/LibreOffice/FreeCAD user script dirs)",
+        "launch_desktop_app (whitelisted desktop binary launch on :99 without xdotool spoofing)"
+      ],
+      "gui_indispensable_scope": [
+        "Visual window inspection, focus coordination, interactive canvas editing, and modal dialogs."
+      ],
+      "operations": [
+        {
+          "name": "list_live_windows",
+          "summary": "List open X11 desktop windows (window_id, pid, title) without reading images.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "install_user_font",
+          "summary": "Install a .ttf or .otf font into the desktop user's font directory and refresh fc-cache.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "font_path"
+            ],
+            "properties": {
+              "font_path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "install_user_plugin",
+          "summary": "Install a user-level macro/script/addon into a supported desktop app's user directory.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "target_slot",
+              "source_path"
+            ],
+            "properties": {
+              "target_slot": {
+                "type": "string",
+                "enum": [
+                  "blender_addons",
+                  "freecad_macros",
+                  "gimp_plug_ins",
+                  "gimp_scripts",
+                  "imagej_macros",
+                  "libreoffice_python",
+                  "qgis_plugins"
+                ]
+              },
+              "source_path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "launch_desktop_app",
+          "summary": "Launch a whitelisted desktop GUI application on :99 (e.g., to recover a closed window or reload fonts).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "app_binary"
+            ],
+            "properties": {
+              "app_binary": {
+                "type": "string",
+                "enum": [
+                  "assistant",
+                  "blender",
+                  "designer",
+                  "fontforge",
+                  "freecad",
+                  "gimp",
+                  "godot3",
+                  "imagej",
+                  "inkscape",
+                  "krita",
+                  "libreoffice",
+                  "linguist",
+                  "pcbnew",
+                  "pymol",
+                  "qgis",
+                  "scribus",
+                  "shotcut",
+                  "tiled",
+                  "wireshark"
+                ]
+              },
+              "file_arg": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

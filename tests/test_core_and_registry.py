@@ -90,9 +90,27 @@ class TestCoreAndBroker(unittest.TestCase):
     def test_all_14_adapters_have_commercial_counterparts(self) -> None:
         cats = list_adapters_metadata()
         self.assertEqual(len(cats), 14)
+        total_ops = 0
         for c in cats:
             self.assertTrue(c["commercial_counterparts"], f"Missing commercial_counterparts on {c['app_id']}")
             self.assertTrue(c["operations"], f"Missing operations on {c['app_id']}")
+            self.assertTrue(c["interface_scope"], f"Missing interface_scope on {c['app_id']}")
+            self.assertTrue(c["gui_indispensable_scope"], f"Missing gui_indispensable_scope on {c['app_id']}")
+            for op in c["operations"]:
+                total_ops += 1
+                self.assertTrue(op["summary"].strip(), f"Empty summary on {c['app_id']}.{op['name']}")
+                schema = op["parameters_schema"]
+                self.assertEqual(schema.get("type"), "object")
+                self.assertIn("properties", schema)
+        self.assertGreaterEqual(total_ops, 61)
+
+    def test_committed_catalog_json_in_sync(self) -> None:
+        cat_path = Path(__file__).resolve().parents[1] / "docs/adapter_catalog_v0.1.json"
+        self.assertTrue(cat_path.is_file())
+        saved = json.loads(cat_path.read_text(encoding="utf-8"))
+        live = list_adapters_metadata()
+        self.assertEqual(saved["adapter_count"], len(live))
+        self.assertEqual(saved["adapters"], live)
 
     def test_mount_builder(self) -> None:
         with tempfile.TemporaryDirectory() as td:

@@ -89,19 +89,34 @@ flowchart LR
 
 ## 4. 分阶段实机容器与 X11 (`:99`) 验证记录（持续更新）
 
-> 本节按验证批次（Wave 1 -> Wave 5）持续追加在 `cpu15` 真实桌面容器内的实测结果、耗时与设计复盘。
+> 本节完整归档 Wave 1 -> Wave 6 在 `cpu15` 真实桌面容器与 X11 (`:99`) 环境下的实测结果、耗时与底层机制复盘。
 
 ### 4.1 真实容器环境踩坑与软件底层适配复盘（第一轮实测发现）
 
-在 `cpu15` 真实镜像（`paragui/qwen-cua-desktop:20261128-pro` 与 `paragui/domain-expansion-desktop:20261203`）上做端到端验证时，我们发现了五项光靠静态推理极易遗漏的真实系统细节，并已在代码中固化修复：
+在 `cpu15` 真实镜像（`paragui/qwen-cua-desktop:20261128-pro` 与 `paragui/domain-expansion-desktop:20261203`）上做端到端验证时，我们发现了六项光靠静态推理极易遗漏的真实系统细节，并已在代码中固化修复：
 
 1. **进程命令行自匹配假锁问题**：当客户端执行 `python3 -m open_app_interfaces.cli call freecad ... --params '{"path": ".../CryoValve.FCStd"}'` 时，若 `LiveSessionDetector` 对整条 `cmdline` 做子串匹配，会把正在等待 `oai-brokerd` 响应的 CLI 客户端自身误判为持有 `.FCStd` 的桌面 `freecad` 窗口。修复后，`LiveSessionDetector` 严格只匹配真实桌面可执行文件名（`tokens[0]` / 脚本入口），彻底消除自锁误报。
 2. **双 UID 共享导出目录权限（`2775` `oai_ws` 组）**：当 `oai-brokerd` 以桌面 `UID 1000` 执行引擎导出（如 FreeCAD `export_step` 写入 `/workspace/ValveCore.step`），若 `/workspace` 仅属 `2000:2000` (`0755`)，桌面侧写盘会触发 `PermissionError`。通过 `sandbox_layout.build_dual_uid_init_shell()` 建立共享组 `oai_ws (GID 2500)` 并对 `/workspace` 与 `~/Downloads` 设 `2775` SetGID，打通了桌面导出与终端读取的双向流转，同时保持 `/srv/studio_project` 下 `0600` 封闭工程文件的严格隔离。
 3. **Debian 12 / Ubuntu 22.04+ 中 GIMP 2.10 的 Python 2 移除问题**：现代 Linux 发行版已移除 Python 2，导致传统 `gimp --batch-interpreter=python-fu-eval` 失效。我们将 `raster` 适配器的 GIMP 引擎全面迁移至 GIMP 2.10 内置的原生 **TinyScheme Script-Fu**（文件端口输出），实现零外部依赖的 `.xcf` 图层巡检、显隐切换、画布缩放与合并导出。
 4. **基础镜像缺失 `libreoffice-impress` 的双栈兼容**：实测 `dpkg -l` 发现现有桌面镜像仅安装了 `libreoffice-calc` 与 `libreoffice-writer`，未装 `libreoffice-impress`（导致 UNO `private:factory/simpress` 报类型检测失败，这也解释了历史题库为何缺少原生 Impress 题）。我们在 `office` 适配器中实现了 **UNO `simpress` 优先 + 标准 OASIS ODF 1.2 `.odp` 帧几何双引擎自动回退**，同时建议后续构建包含 PPT 场景的新桌面镜像时显式加入 `apt-get install -y libreoffice-impress`。
 5. **Poppler `pdftotext -bbox-layout` 相邻段落行的字形上下缘微触误报**：对多段正文 `.odt` 导出 PDF 实测时发现，正常上下相邻两行文字的字形包围盒（Ascender/Descender）在垂直方向可能存在 `0.4 ~ 1.0 pt` 的微弱接触，乘以 `300 pt` 行宽后面积可达 `150 pt²`，若仅按面积阈值会误报正文重叠。修复后，碰撞判定要求**双轴同时发生实质侵入（`dx > 4.0 pt` 且 `dy > 3.5 pt`）**，做到正常多行排版零误报、真实框体叠压 100% 检出。
+6. **Blink/Chromium 移动端模拟的 `980px` 默认布局视口回退**：当被测网页漏写 `<meta name="viewport" content="width=device-width, initial-scale=1">` 时，Chromium 在 `375×812` 移动设备模拟下会将 `window.innerWidth` 回退设为桌面级 `980px`。`web_frontend` 适配器将 `document.documentElement.scrollWidth` 与 `window.innerWidth` 同时对照请求的物理设备宽度 `targetW`（`375px`），从而一并抓出“漏写响应式 meta 标签”与“固定像素宽度撑爆移动端屏幕”两类常见前端缺陷。
 
-### 4.2 Wave 2 实测通过报告：机械参数化 CAD / 有限元 (`FreeCAD + CalculiX`) 与板级 EDA (`KiCad pcbnew + ngspice + Yosys`)
+### 4.2 Wave 1 实测通过报告：双 UID 权限代理 (`oai-brokerd`)、工作站环境桥接 (`workstation`) 与办公套件 (`LibreOffice Calc / Writer / Impress`)
+
+- **执行容器**：`paragui/qwen-cua-desktop:20261128-pro`
+- **实测状态**：**6 / 6 子项全量通过（`all_passed = true`，总耗时 `31.08s`，零图像读取）**
+
+| 验证子项 | 对标商业软件行为 | 实测关键指标与拦截结果 | 结果 |
+| :--- | :--- | :--- | :---: |
+| `1_privilege_boundary` | 系统二进制/封闭文件防篡改 + 桌面凭据隔离 | `UID 2000` 直接读取 `0600` `.FCStd` 与 `/run/user/1000/x99.auth` 均被内核拒绝；`oai ping` 经 UNIX Socket 正常返回 `broker_uid = 1000` | **PASS** |
+| `2_workstation_font_bridge` | Windows/macOS 非管理员用户级字体安装与全局生效 | `UID 2000` 提交自定义 `.ttf`，经 `workstation.install_user_font` 写入桌面 `~/.local/share/fonts` 并刷新 `fc-cache`，`fc-list` 即刻命中 | **PASS** |
+| `3_calc_closed_batch_and_formulas` | 关闭状态下 `openpyxl` 批量写值/公式 + Excel 原生重算与错误格标记 | 写入 `B2=125.5, B3=174.5, B4==SUM(B2:B3), B5==B4*1.10, C2==1/0`，引擎精准算出 `B4=300.0, B5=330.0`，并准确捕获错误格 `["Summary!C2"]` | **PASS** |
+| `4_live_gui_lock_and_uno_sync` | Windows Office 打开文档时的 `WinError 32` 独占共享锁 + COM 在线同步 | 在 `:99` 打开真实 `LibreOffice Calc` 窗口（`0x00400075`）后，四重探针（`.~lock.*#`、`/proc`、`wmctrl`、UNO）同时命中，后台 `calc_batch_write` 被拦截返回 `LOCKED_BY_LIVE_GUI`；改调 `calc_live_uno_patch` 更新 `B2=225.5` 后内存与磁盘同步收敛至 `B4=400.0` | **PASS** |
+| `5_writer_roundtrip` | Word 文档段落追加与结构化模板替换 | 创建并替换 `[CAP_MW] -> 14.5`，`writer_inspect` 完整读回两段正文 | **PASS** |
+| `6_impress_layout_preflight_zero_image` | PowerPoint / PDF 版式碰撞与出界预检（零视觉 Token） | 含叠压副标题与右出界卡片的坏幻灯片检出 `overlaps = 1, overflows = 1 (layout_clean = false)`；双栏对齐好幻灯片与多段正文 `.odt` 均检出 `layout_clean = true` | **PASS** |
+
+### 4.3 Wave 2 实测通过报告：机械参数化 CAD / 有限元 (`FreeCAD + CalculiX`) 与板级 EDA (`KiCad pcbnew + ngspice + Yosys`)
 
 - **执行容器**：`paragui/qwen-cua-desktop:20261128-pro`（`UID 1000` Xvfb `:99` + Openbox + `oai-brokerd` ↔ `UID 2000` Agent CLI）
 - **实测状态**：**4 / 4 子项全量通过（`all_passed = true`，总耗时 `22.68s`，零图像读取）**
@@ -113,7 +128,7 @@ flowchart LR
 | `3_kicad_pcbnew_placement_creepage_and_lock` | Altium `.PcbDoc` / Allegro `SKILL` 摆件旋转 + 高低压爬电间距审计 + 活跃窗口锁 | `UID 2000` 直接读取 `.kicad_pcb` 明文被拦截；初始高低压焊盘间距检出 `-0.8 mm`（违规）；在 `:99` 打开真实 `pcbnew` 期间后台移动元件返回 `LOCKED_BY_LIVE_GUI`；关闭窗口后经原生 `pcbnew` 移至 `(35, 50)` 并旋转 `180°`，重测焊盘边缘净距达 `44.2 mm >= 15.0 mm` | **PASS** |
 | `4_ngspice_and_yosys_eda` | OrCAD PSpice 瞬态测量 + Synopsys DC 门级综合拓扑深度 (`ltp`) | `ngspice` 实测 `vout_max = 5.0 V`、`t_rise = 2.192 μs`；`Yosys + ABC` 综合 `mac8_pipe` 检出门数 `423`、最长组合逻辑拓扑深度 `ltp = 33` | **PASS** |
 
-### 4.3 Wave 3 实测通过报告：三维/视频剪辑 (`Blender 3.4`)、位图/科研测光 (`GIMP + Krita .ora + ImageJ`)、矢量印前 (`Inkscape + Scribus`) 与字库工程 (`FontForge`)
+### 4.4 Wave 3 实测通过报告：三维/视频剪辑 (`Blender 3.4`)、位图/科研测光 (`GIMP + Krita .ora + ImageJ`)、矢量印前 (`Inkscape + Scribus`) 与字库工程 (`FontForge`)
 
 - **执行容器**：`paragui/qwen-cua-desktop:20261128-pro`
 - **实测状态**：**4 / 4 子项全量通过（`all_passed = true`，总耗时 `31.72s`，零图像读取）**
@@ -125,7 +140,7 @@ flowchart LR
 | `3_inkscape_and_scribus_prepress` | Illustrator 渲染包围盒防重叠 + InDesign 四边出血与 FOGRA39 CMYK 总墨量预检 | `inkscape --query-all` 检出初始两面板重叠面积 `13,600 px²`，平移后重测 `collision_free = true` 并导出 PDF；Scribus 检出初始专色黑总墨量 `TAC = 340% > 285%` 且无出血，更新为 `[60, 50, 50, 95]`（`TAC = 255%`）及 `3.0 mm` 四边出血后预检全绿 | **PASS** |
 | `4_fontforge_otf_and_live_fontconfig` | Glyphs / FontLab 等宽数字字形度量修改、`.otf` 编译与系统字体簿热加载 | 真 `fontforge` 将 `zero / one / degree / plusminus` 步进宽度统一设为 `1280 UPM` 并编译 `.otf`，经 `fontTools` 核验 `hmtx` 表一致，联动 `workstation` 注册进 `:99` Fontconfig 立即生效 | **PASS** |
 
-### 4.4 Wave 4 实测通过报告：地理信息 (`QGIS`)、HMI 本地化 (`Qt5`)、游戏引擎 (`Godot + Tiled`)、音视频母带 (`Shotcut/MLT + FFmpeg/SoX`) 与科研/网络取证 (`PyMOL + Wireshark + R`)
+### 4.5 Wave 4 实测通过报告：地理信息 (`QGIS`)、HMI 本地化 (`Qt5`)、游戏引擎 (`Godot + Tiled`)、音视频母带 (`Shotcut/MLT + FFmpeg/SoX`) 与科研/网络取证 (`PyMOL + Wireshark + R`)
 
 - **执行容器**：`paragui/domain-expansion-desktop:20261203`
 - **实测状态**：**5 / 5 子项全量通过（`all_passed = true`，总耗时 `17.35s`，零图像读取）**
@@ -138,7 +153,7 @@ flowchart LR
 | `4_shotcut_mlt_and_ebur128_audio` | Premiere XML 帧级精剪 + Audition / iZotope RX 响度达标与工频交流声陷波 | `.mlt` 双片段修剪至 `50 + 70 = 120` 帧并通过真实 `melt` 引擎校验；含强 `50Hz/150Hz` 交流声的音频经陷波与母带处理后，综合响度从 `-14.7 LUFS` 精准收敛至 `-23.0 LUFS`，`50Hz` 谐波 RMS 从 `0.1273` 降至 `0.0011`（衰减 `> 99%`） | **PASS** |
 | `5_pymol_tshark_and_rscript` | Maestro 蛋白去水与点突变 + Wireshark `tshark` TCP 重传去重统计 + R 回归 | 真 `pymol -cq` 剔除结晶水并将 `ALA-10` 突变为 `VAL`；`UID 2000` 直接 `cat` `0600` `.pcap` 被拒，经 `tshark` 协议解析精准分离 `1` 个 TCP 重传包与 `100 B` 真实净载荷；`Rscript` 线性拟合斜率精确输出 `2` | **PASS** |
 
-### 4.5 Wave 5 实测通过报告：双智能体并发 (`UID 2001` & `UID 2002`) MCP + 实时 `:99` X11 桌面协同验证
+### 4.6 Wave 5 实测通过报告：双智能体并发 (`UID 2001` & `UID 2002`) MCP + 实时 `:99` X11 桌面协同验证
 
 - **执行容器**：`paragui/qwen-cua-desktop:20261128-pro`（同时启动两个独立非特权智能体账户 `agent_a:2001` 与 `agent_b:2002`，各自通过独立 `oai-mcp` JSON-RPC 进程并发访问 `oai-brokerd` 与 `:99` 共享桌面）
 - **实测状态**：**全量通过（`all_passed = true`，总耗时 `32.47s`）**
@@ -147,7 +162,26 @@ flowchart LR
   2. `agent_a` 用 `fontforge` 修好等宽数字字体并调用 `install_user_font` 热装进桌面，`agent_b` 随即用 `PyQt5.uic` 针对该字体检测出波兰语按钮像素不足并扩宽修复（`clipped: 1 -> 0`）；
   3. 双方生成汇报文稿并通过无图像版式预检（`layout_clean = true`），最后通过 `launch_desktop_app` 在 `:99` 桌面拉起真实 `LibreOffice` 窗口并由 `list_live_windows` 核验在场。
 
-*(Wave 1 终版复验与 Wave 6 `web_frontend` 多视口验证结果即将追加...)*
+### 4.7 Wave 6 实测通过报告：前端响应式多视口 DOM 几何审计 (`web_frontend`) 与 `HttpOnly` Cookie 隔离
+
+- **执行容器**：`paragui/qwen-cua-desktop:20261128-pro`
+- **实测状态**：**全量通过（`all_passed = true`，总耗时 `7.08s`，零图像读取）**
+
+| 验证子项 | 对标商业软件行为 | 实测关键指标与拦截结果 | 结果 |
+| :--- | :--- | :--- | :---: |
+| `1_responsive_multi_viewport_and_cookie_isolation` | Chrome DevTools / Lighthouse 多断点布局审计 + 生产浏览器登录态隔离 | `UID 2000` 读取 `/home/user/.config/chromium/Default/Cookies` 被内核拒绝（`httponly_cookie_profile_isolated = true`）；缺陷落地页在 `375×812` 移动视口下被检出横向溢出 `773 px`、按钮重叠 `1` 处、徽章文字裁切 `1` 处（`all_viewports_clean = false`）；响应式修复页在 `[1440×900, 768×1024, 375×812]` 三视口全绿（`all_viewports_clean = true`） | **PASS** |
+
+### 4.8 全量 6 批次实机验证汇总表（`docs/verification_manifest_cpu15.json`）
+
+| 验证批次 | 覆盖适配器与核心软件栈 | 镜像环境 | 子检查项通过数 | 实测耗时 | 视觉图像读取数 |
+| :--- | :--- | :--- | :---: | :---: | :---: |
+| **Wave 1** | `workstation` + `office` (`LibreOffice Calc / Writer / Impress` + UNO + PDF BBox) | `qwen-cua-desktop:20261128-pro` | **6 / 6** | `31.08s` | `0` |
+| **Wave 2** | `freecad` (`FreeCAD 0.20` + `CalculiX ccx`) + `kicad` (`pcbnew` + `ngspice` + `Yosys`) | `qwen-cua-desktop:20261128-pro` | **4 / 4** | `22.51s` | `0` |
+| **Wave 3** | `blender` (`3D` + `VSE`) + `raster` (`GIMP` + `.ora` + `ImageJ`) + `vector_prepress` (`Inkscape` + `Scribus`) + `fontforge` | `qwen-cua-desktop:20261128-pro` | **4 / 4** | `31.72s` | `0` |
+| **Wave 4** | `qgis` (`GDAL/OGR`) + `qt_ui_l10n` (`Designer`/`Linguist`) + `gamedev` (`Godot`/`Tiled`) + `media_nle` (`MLT`/`FFmpeg`/`SoX`) + `sci_forensics` (`PyMOL`/`tshark`/`R`) | `domain-expansion-desktop:20261203` | **5 / 5** | `17.35s` | `0` |
+| **Wave 5** | 双智能体并发 (`UID 2001` & `UID 2002`) `oai-mcp` + 实时 `:99` X11 桌面协同锁闭环 | `qwen-cua-desktop:20261128-pro` | **1 / 1** | `32.47s` | `0` |
+| **Wave 6** | `web_frontend` (`Chromium` Headless CDP 三视口溢出/碰撞/裁切审计 + Cookie 隔离) | `qwen-cua-desktop:20261128-pro` | **1 / 1** | `7.08s` | `0` |
+| **合计** | **14 个软件域适配器 / 61 个标准化接口** | **双旗舰桌面镜像实测** | **21 / 21 (100%)** | **`142.21s`** | **`0`** |
 
 ---
 

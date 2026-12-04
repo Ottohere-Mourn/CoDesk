@@ -23,13 +23,13 @@ from open_app_interfaces.types import (
     OperationSpec,
 )
 
-_DOM_AUDIT_JS = r"""
-(() => {
+_DOM_AUDIT_JS_TEMPLATE = r"""
+((targetW, targetH) => {
   const vw = window.innerWidth;
   const vh = window.innerHeight;
   const docScrollW = document.documentElement.scrollWidth;
   const docScrollH = document.documentElement.scrollHeight;
-  const horizontalOverflowPx = Math.max(0, docScrollW - vw);
+  const horizontalOverflowPx = Math.max(0, docScrollW - targetW, vw - targetW);
 
   const isVisible = (el) => {
     const st = window.getComputedStyle(el);
@@ -92,7 +92,8 @@ _DOM_AUDIT_JS = r"""
   }
 
   return {
-    viewport: [vw, vh],
+    viewport: [targetW, targetH],
+    layout_viewport: [vw, vh],
     document_scroll_wh: [docScrollW, docScrollH],
     horizontal_overflow_px: horizontalOverflowPx,
     clipped_elements: clipped,
@@ -100,7 +101,7 @@ _DOM_AUDIT_JS = r"""
     measured_element_count: leafBoxes.length,
     layout_clean: horizontalOverflowPx <= 2 && clipped.length === 0 && overlaps.length === 0,
   };
-})()
+})(__TARGET_W__, __TARGET_H__)
 """
 
 
@@ -321,9 +322,10 @@ class WebFrontendAdapter(AppAdapter):
                             {"width": int(vw), "height": int(vh), "deviceScaleFactor": 1, "mobile": int(vw) < 600},
                         )
                         time.sleep(0.25)
+                        expr = _DOM_AUDIT_JS_TEMPLATE.replace("__TARGET_W__", str(int(vw))).replace("__TARGET_H__", str(int(vh)))
                         ev = ws.call_cdp(
                             "Runtime.evaluate",
-                            {"expression": _DOM_AUDIT_JS, "returnByValue": True},
+                            {"expression": expr, "returnByValue": True},
                         )
                         val = (ev.get("result") or {}).get("value") or {}
                         vp_reports.append(val)
