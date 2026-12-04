@@ -957,7 +957,7 @@ CASE_CATALOG_ZH: dict[str, dict[str, Any]] = {
         "title_zh": "冷案电子与物证刑侦室：Wireshark 4.0 重传去重与去蜜罐 + ImageJ 暗/明场光密度标定 + 单例 Calc/Writer 宣誓书",
         "summary_zh": "网络与微量 DNA 检验官（Case A）同工控与毒理检验官（Case B）共用冷案取证工作站：分别在 Wireshark 4.0 打开 0700 封存抓包，剔除蜜罐与校验错探针并对 TCP 重传段按序列号去重重组；在 ImageJ 对暗场荧光电泳胶与明场薄层色谱板扣除本地空白背景并导出阳性条带/斑点裁剪图，对照 Evince 四参数非线性标准曲线判读浓度；结合 DB Browser 与 Claws Mail 核定合格证物与夜班 28 槽位进样上限，共同完成单实例 LibreOffice Calc 排期表与 Writer 法庭宣誓书。",
         "mechanism": "office_uno",
-        "domain_cat": "it_security_ops",
+        "domain_cat": "medical_bio",
         "software_stack": ["Wireshark 4.0", "ImageJ", "DB Browser", "Evince", "Claws Mail", "LibreOffice Calc", "LibreOffice Writer"],
         "contention_zh": "双 ImageJ 图像选区测量与裁剪串窗、Wireshark/DB Browser 焦点翻转，叠加同一 soffice.bin 内共享 Calc 进样表与共享 Writer 法庭宣誓书并发写盘覆盖。",
         "roles_zh": {
