@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>paraGUI / CoDesk 任务资产与轨迹分析工作台</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span class="brand-badge">paraGUI · CoDesk</span>
+      <div>
+        <h1>多智能体任务资产 · 初始资源 · 评测指标 · 轨迹分析工作台</h1>
+        <p id="header-subtitle">正在加载全量中文任务目录与实测成绩单…</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <div id="kpi-strip" class="kpi-strip"></div>
+      <button id="btn-refresh" class="btn btn-ghost" title="重新扫描 CoDesk 目录重建索引">刷新索引</button>
+      <button id="btn-export-tuning" class="btn btn-primary" title="导出已保存的任务调优方案 JSON">导出调优清单</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="sidebar-filters">
+        <div id="origin-pills" class="origin-pills"></div>
+        <select id="suite-select" class="input-select">
+          <option value="all">全部子套件</option>
+        </select>
+        <input id="search-input" type="search" class="input-text" placeholder="搜索任务 ID、中文标题、软件、冲突机制…" />
+        <div class="filter-checks">
+          <label><input type="checkbox" id="chk-has-traj" /> 仅含轨迹</label>
+          <label><input type="checkbox" id="chk-has-video" /> 仅含录像</label>
+          <label><input type="checkbox" id="chk-tuned" /> 已标调优</label>
+        </div>
+        <div id="list-counter" class="list-counter">共 0 项任务</div>
+      </div>
+      <div id="task-list" class="task-list"></div>
+    </aside>
+
+    <main class="workspace">
+      <nav class="tabs-bar">
+        <button class="tab-btn active" data-tab="overview">全景分类总览</button>
+        <button class="tab-btn" data-tab="spec">任务设定 · 初始资源 · 评测指标</button>
+        <button class="tab-btn" data-tab="trajectory">轨迹回放与并发分析 <span id="tab-traj-badge" class="pill-mini">0</span></button>
+        <button class="tab-btn" data-tab="tuning">任务调整与源码对照</button>
+      </nav>
+
+      <section id="panel-overview" class="tab-panel active"></section>
+      <section id="panel-spec" class="tab-panel"></section>
+      <section id="panel-trajectory" class="tab-panel"></section>
+      <section id="panel-tuning" class="tab-panel"></section>
+    </main>
+  </div>
+
+  <div id="img-modal" class="modal hidden">
+    <div class="modal-backdrop" id="modal-close"></div>
+    <div class="modal-box">
+      <div class="modal-head">
+        <span id="modal-title">桌面截图预览</span>
+        <button id="modal-close-btn" class="btn btn-ghost">关闭</button>
+      </div>
+      <img id="modal-img" src="" alt="截图预览" />
+    </div>
+  </div>
+
+  <script src="/render_overview.js"></script>
+  <script src="/render_task.js"></script>
+  <script src="/render_trajectory.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>
