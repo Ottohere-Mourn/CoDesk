@@ -37,6 +37,9 @@ ALLOWED_GUI_LAUNCH_BINS: dict[str, str] = {
     "shotcut": "shotcut",
     "pymol": "pymol",
     "wireshark": "wireshark",
+    "sqlitebrowser": "sqlitebrowser",
+    "texstudio": "texstudio",
+    "musescore3": "musescore3",
 }
 
 PLUGIN_SUBDIRS: dict[str, str] = {

@@ -1,8 +1,8 @@
 {
   "package": "open-app-interfaces",
   "version": "0.1.0",
-  "adapter_count": 14,
-  "operation_count": 61,
+  "adapter_count": 15,
+  "operation_count": 66,
   "adapters": [
     {
       "app_id": "blender",
@@ -118,6 +118,130 @@
             ],
             "properties": {
               "path": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "app_id": "db_tex_music",
+      "open_source_app": "DB Browser / SQLite3 + TeXstudio (`pdflatex`/`bibtex`) + MuseScore 3 (`.mscx`)",
+      "commercial_counterparts": [
+        "DataGrip / DBeaver Enterprise SQL Client (with RBAC / RoE Table Guard)",
+        "Overleaf / TeXShop Build Pipeline + Finale / Sibelius MusicXML & Engraving SDK"
+      ],
+      "commercial_format_and_sdk": "Enterprise SQL clients enforce table-level access rules and open-DB locks; LaTeX toolchains audit unresolved BibTeX citations & overfull boxes; Sibelius/Finale expose pitch transposition, tempo metadata, and score PDF/WAV rendering.",
+      "oss_raw_bypass_risk": "Direct `sqlite3 .dump` on `0600` forensic DBs trips honeypot/canary tables or bypasses GUI locks; raw `.tex` edits leave undefined BibTeX citations; raw `.mscx` XML edits skip MuseScore layout engine.",
+      "format_policy": "opaque_engine_managed",
+      "interface_scope": [
+        "sqlite_schema_and_query (read-only SQL SELECT with optional RoE restricted-table blocklist)",
+        "sqlite_execute_write (parameterized INSERT/UPDATE/DELETE, blocked if DB is open in live DB Browser GUI)",
+        "latex_compile_and_preflight (`pdflatex` + `bibtex` build returning page count, undefined citations & overfull hboxes)",
+        "musescore_inspect_and_transpose (inspects/transposes `<pitch>`/`<tpc>` & tempo in `.mscx` and exports PDF/WAV via `musescore3`)"
+      ],
+      "gui_indispensable_scope": [
+        "Interactive multi-table ER browsing, TeXstudio PDF synctex preview, and MuseScore staff/slur engraving polish."
+      ],
+      "operations": [
+        {
+          "name": "sqlite_schema_and_query",
+          "summary": "Inspect SQLite table schemas or run a read-only SELECT query (enforcing restricted_tables RoE guard).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sql": {
+                "type": "string"
+              },
+              "restricted_tables": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "max_rows": {
+                "type": "integer",
+                "default": 200
+              }
+            }
+          }
+        },
+        {
+          "name": "sqlite_execute_write",
+          "summary": "Execute a parameterized DML statement (UPDATE/INSERT/DELETE) on SQLite when not open in live DB Browser GUI.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path",
+              "sql"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "sql": {
+                "type": "string"
+              },
+              "sql_params": {
+                "type": "array"
+              }
+            }
+          }
+        },
+        {
+          "name": "latex_compile_and_preflight",
+          "summary": "Run `pdflatex` (+ `bibtex` if .bib present) and report unresolved citations, errors, and overfull boxes.",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "tex_path"
+            ],
+            "properties": {
+              "tex_path": {
+                "type": "string"
+              },
+              "run_bibtex": {
+                "type": "boolean",
+                "default": true
+              }
+            }
+          }
+        },
+        {
+          "name": "musescore_inspect_and_transpose",
+          "summary": "Inspect note pitches/tempo in MuseScore 3 .mscx, optionally transpose semitones, and export PDF/WAV via `musescore3`.",
+          "mutates_file": true,
+          "respects_live_gui_lock": true,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "semitone_shift": {
+                "type": "integer",
+                "default": 0
+              },
+              "tempo_bpm": {
+                "type": "number"
+              },
+              "export_path": {
                 "type": "string"
               }
             }
@@ -1445,6 +1569,45 @@
               }
             }
           }
+        },
+        {
+          "name": "vina_dock",
+          "summary": "Run AutoDock Vina receptor-ligand docking and return binding affinity modes (kcal/mol).",
+          "mutates_file": false,
+          "respects_live_gui_lock": false,
+          "parameters_schema": {
+            "type": "object",
+            "required": [
+              "receptor_pdbqt",
+              "ligand_pdbqt",
+              "center_xyz",
+              "size_xyz"
+            ],
+            "properties": {
+              "receptor_pdbqt": {
+                "type": "string"
+              },
+              "ligand_pdbqt": {
+                "type": "string"
+              },
+              "center_xyz": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "size_xyz": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                }
+              },
+              "exhaustiveness": {
+                "type": "integer",
+                "default": 2
+              }
+            }
+          }
         }
       ]
     },
@@ -1741,11 +1904,14 @@
                   "krita",
                   "libreoffice",
                   "linguist",
+                  "musescore3",
                   "pcbnew",
                   "pymol",
                   "qgis",
                   "scribus",
                   "shotcut",
+                  "sqlitebrowser",
+                  "texstudio",
                   "tiled",
                   "wireshark"
                 ]

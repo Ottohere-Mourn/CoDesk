@@ -166,6 +166,23 @@ class SciForensicsAdapter(AppAdapter):
                     "properties": {"r_code": {"type": "string"}},
                 },
             ),
+            OperationSpec(
+                name="vina_dock",
+                summary="Run AutoDock Vina receptor-ligand docking and return binding affinity modes (kcal/mol).",
+                mutates_file=False,
+                respects_live_gui_lock=False,
+                parameters_schema={
+                    "type": "object",
+                    "required": ["receptor_pdbqt", "ligand_pdbqt", "center_xyz", "size_xyz"],
+                    "properties": {
+                        "receptor_pdbqt": {"type": "string"},
+                        "ligand_pdbqt": {"type": "string"},
+                        "center_xyz": {"type": "array", "items": {"type": "number"}},
+                        "size_xyz": {"type": "array", "items": {"type": "number"}},
+                        "exhaustiveness": {"type": "integer", "default": 2},
+                    },
+                },
+            ),
         ]
 
     def _dispatch_map(self) -> dict[str, Callable[[dict[str, Any], dict[str, Any]], dict[str, Any]]]:
@@ -174,6 +191,7 @@ class SciForensicsAdapter(AppAdapter):
             "pymol_clean_and_mutate": lambda p, c: self._run_pymol({"op": "pymol_clean_and_mutate", **p}),
             "tshark_flow_summary": self._tshark_summary,
             "rscript_eval_json": self._rscript_eval,
+            "vina_dock": self._vina_dock,
         }
 
     def _run_pymol(self, payload: dict[str, Any], timeout_s: int = 60) -> dict[str, Any]:
@@ -274,3 +292,40 @@ class SciForensicsAdapter(AppAdapter):
         if cp.returncode != 0:
             raise RuntimeError(f"Rscript failed: {(cp.stdout + cp.stderr)[-600:]}")
         return {"stdout": cp.stdout.strip()}
+
+    def _vina_dock(self, params: dict[str, Any], ctx: dict[str, Any]) -> dict[str, Any]:
+        import re
+
+        vina_bin = shutil.which("vina")
+        if not vina_bin:
+            raise RuntimeError("AutoDock Vina (`vina`) is not installed in this image")
+        rec = Path(str(params["receptor_pdbqt"])).resolve()
+        lig = Path(str(params["ligand_pdbqt"])).resolve()
+        if not rec.is_file() or not lig.is_file():
+            raise FileNotFoundError(f"Missing receptor or ligand PDBQT: {rec}, {lig}")
+        cx, cy, cz = [float(v) for v in params["center_xyz"]]
+        sx, sy, sz = [float(v) for v in params["size_xyz"]]
+        exh = int(params.get("exhaustiveness", 2))
+        with tempfile.TemporaryDirectory(prefix="oai_vina_") as td:
+            out_pose = Path(td) / "out.pdbqt"
+            cmd = [
+                vina_bin,
+                "--receptor", str(rec),
+                "--ligand", str(lig),
+                "--center_x", str(cx), "--center_y", str(cy), "--center_z", str(cz),
+                "--size_x", str(sx), "--size_y", str(sy), "--size_z", str(sz),
+                "--exhaustiveness", str(exh),
+                "--cpu", "2",
+                "--out", str(out_pose),
+            ]
+            cp = subprocess.run(cmd, capture_output=True, text=True, timeout=90)
+            txt = cp.stdout + "\n" + cp.stderr
+            if cp.returncode != 0:
+                raise RuntimeError(f"vina failed: {txt[-600:]}")
+            modes = []
+            for m in re.finditer(r"^\s*(\d+)\s+([-+]?\d+\.\d+)\s+(\d+\.\d+)\s+(\d+\.\d+)", txt, flags=re.M):
+                modes.append({"mode": int(m.group(1)), "affinity_kcal_mol": float(m.group(2))})
+            return {
+                "best_affinity_kcal_mol": modes[0]["affinity_kcal_mol"] if modes else None,
+                "modes": modes,
+            }

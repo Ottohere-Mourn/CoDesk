@@ -19,7 +19,7 @@ On Linux desktop benchmarks, however, open-source software stores native project
 - **`OPEN_CONTAINER_WITH_LIVE_LOCK`** (Microsoft Excel / Word / PowerPoint OOXML + Windows `ERROR_SHARING_VIOLATION` parity): Batch read/write and formula recalculation are open when the document is closed, while attempting to clobber a document currently open in a live `:99` GUI window returns `LOCKED_BY_LIVE_GUI` unless synchronized or reloaded cleanly.
 - **`SHARED_USER_ENVIRONMENT`** (Windows/macOS non-admin user profile parity): Bridges `~/Downloads`, user font installation (`~/.local/share/fonts` + `fc-cache`), user plugins/macros, and crashed-app relaunch across CLI and GUI while keeping `/usr` binaries read-only and X11/HttpOnly browser credentials isolated.
 
-## Supported Open-Source Software & Commercial Counterparts (14 Adapters, 61 Operations)
+## Supported Open-Source Software & Commercial Counterparts (15 Adapters, 66 Operations)
 
 | Adapter ID | Linux Open-Source Stack | Commercial Closed-Source Counterpart | Policy |
 | :--- | :--- | :--- | :--- |
@@ -35,8 +35,9 @@ On Linux desktop benchmarks, however, open-source software stores native project
 | `qt_ui_l10n` | Qt5 Designer (`.ui`) + Linguist (`.ts`/`lrelease`) + Offscreen `PyQt5` | Apple Xcode (`ibtool`) / Android Layout Validation / Crowdin CLI | `opaque_engine_managed` |
 | `gamedev` | Godot 3 (`godot3-server`) + Tiled 1.8 (`.tmx`) | Unity (`-batchmode`) / Unreal AutomationTool | `opaque_engine_managed` |
 | `media_nle` | Shotcut / MLT (`melt`) + FFmpeg / SoX (`ebur128`) | Adobe Premiere XML Conform + Adobe Audition / iZotope RX | `opaque_engine_managed` |
-| `sci_forensics` | PyMOL 2.5 (`pymol -cq`) + Wireshark (`tshark`) + `Rscript` | Schrödinger Maestro API + Splunk / Wireshark Enterprise CLI | `opaque_engine_managed` |
+| `sci_forensics` | PyMOL 2.5 (`pymol -cq`) + AutoDock Vina + Wireshark (`tshark`) + `Rscript` | Schrödinger Maestro / Glide + Splunk / Wireshark Enterprise CLI | `opaque_engine_managed` |
 | `web_frontend` | Chromium Headless CDP Multi-Viewport Layout Inspector | Chrome DevTools Protocol / Lighthouse / Playwright | `shared_user_environment` |
+| `db_tex_music` | DB Browser (`SQLite` RoE) + TeXstudio (`pdflatex`/`bibtex`) + MuseScore 3 (`.mscx`) | DataGrip / DBeaver RBAC + Overleaf Build + Finale / Sibelius | `opaque_engine_managed` |
 
 ## Quick Start
 

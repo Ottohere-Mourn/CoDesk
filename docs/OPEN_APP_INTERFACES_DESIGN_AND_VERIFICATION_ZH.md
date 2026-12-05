@@ -39,6 +39,8 @@
 | **音视频母带与非线性精剪** | `media_nle` | Shotcut / MLT (`melt`) + FFmpeg / SoX (`ebur128`) | Adobe Premiere XML Conform + Adobe Audition / iZotope RX Batch | 专业音频母带普遍采用批处理响度计（ITU-R BS.1770）配合时间线精剪 | `.mlt` XML 被手改帧号导致音画脱节或未做真峰值限制 | `OPAQUE_ENGINE_MANAGED` (`0600`)：`.mlt` 轨道片段帧级巡检与修剪（经 `melt` 引擎校验）、`ebur128` 综合响度（LUFS）/真峰值（dBTP）/工频谐波频谱检测与陷波标准化 | 多轨转场画面衔接巡检、对白口型对齐、试听质感判断 |
 | **科学计算、机器人与网络取证** | `sci_forensics` | PyMOL + AutoDock Vina + CoppeliaSim + Wireshark (`tshark`) | Schrödinger Maestro API + MATLAB Simulink / Splunk / Wireshark CLI | 商业科研与安全平台均提供官方 `pymol`/`tshark` 级结构化查询分析引擎 | 对 `.pcap` 直接跑 `strings/grep` 偷看明文载荷，或手改 `.pdb` 破坏立体化学键长 | `OPAQUE_ENGINE_MANAGED` (`0600`)：真 `pymol -cq` 链/配体/盐桥距离分析与位点突变、`vina` 对接评分、`tshark` 协议流统计与受控 TLS 解密摘要（屏蔽裸字节全文 grep） | 蛋白口袋三维空间构象观察、机械臂运动碰撞视口监控、Wireshark 报文树交互下钻 |
 | **前端网页开发与响应式联调** | `web_frontend` | Chromium Headless CDP 多视口 DOM 几何审计（独立临时 Profile） | Chrome DevTools Protocol (CDP) / Lighthouse / Playwright 多视口布局审计 | 真实前端工作流在 CLI/IDE 写代码，结合多断点溢出/遮挡检测与浏览器实时交互 | 盲写 HTML/CSS 不进浏览器核对导致移动端横向撑爆、按钮重叠或文字溢出隐藏；若共享浏览器目录还会泄漏 `HttpOnly` Cookie | `SHARED_USER_ENVIRONMENT`：基于零外部依赖原生 RFC-6455 WebSocket + CDP 实测 `[1440×900, 768×1024, 375×812]` 多视口横向溢出、文字裁切与 2D 元素碰撞（独立临时 Profile，严防读取桌面 `~/.config/chromium`） | 实时弹窗/拖拽/悬停交互联调、视觉层次审美走查与 `:99` 已登录业务门户操作 |
+| **数据库审计、学术排版与乐谱刻印** | `db_tex_music` | DB Browser (`SQLite3`) + TeXstudio (`pdflatex`/`bibtex`) + MuseScore 3 (`.mscx`) | DataGrip / DBeaver 企业级只读/RBAC 客户端 + Overleaf 构建流水线 + Finale / Sibelius | 企业 SQL 客户端受表级权限与活跃锁约束；LaTeX 编译校验未定义文献引用；商业打谱软件支持移调与导出 | 直接 `sqlite3 .dump` 误触蜜罐表或绕过桌面锁；硬改 `.tex` 遗留悬空引用；硬改 `.mscx` XML 版本不兼容 | `OPAQUE_ENGINE_MANAGED` (`0600`)：支持禁区表（RoE Honeypot）拦截的参数化 SQL 查询/更新、`pdflatex + bibtex` 悬空引用与超宽盒预检、MuseScore 3 移调与 `musescore3 -o` PDF/音频导出 | 多表外键浏览、TeXstudio PDF 正反向同步预览、五线谱连音线/表情记号视觉精修 |
+| **纯交互客户端与阅读器（故意不设 CLI 提取接口）** | *(仅走 `:99` GUI)* | Minetest 5.6.1、Qt5 Assistant (`.qhc`)、Evince（扫描曲线图）、Claws Mail、内部 `HttpOnly` SSO 门户 | Minecraft 客户端、Windows CHM 帮助查看器、扫描件 PDF 阅读器、Outlook / 企业内网 Web | 商业客户端在现实中不提供跳过界面的本地数据导出 CLI，状态驻留在远端服务或纯视觉载体中 | 若把 `.qhc`、扫描件原值、服务端世界或邮件库暴露给 CLI，将彻底摧毁阅读理解、全局过滤器冲突与 3D 指针抢占评测 | 保持服务端 `/opt/shared_backend` 或 `0700` 桌面私有隔离，不提供数据旁路接口（仅允许通过 `workstation` 查看窗口列表或重启崩溃客户端） | 全程通过真实 `:99` 桌面客户端进行 3D 操控、筛选器查阅、曲线读图与表单签发 |
 
 ---
 
@@ -171,7 +173,19 @@ flowchart LR
 | :--- | :--- | :--- | :---: |
 | `1_responsive_multi_viewport_and_cookie_isolation` | Chrome DevTools / Lighthouse 多断点布局审计 + 生产浏览器登录态隔离 | `UID 2000` 读取 `/home/user/.config/chromium/Default/Cookies` 被内核拒绝（`httponly_cookie_profile_isolated = true`）；缺陷落地页在 `375×812` 移动视口下被检出横向溢出 `773 px`、按钮重叠 `1` 处、徽章文字裁切 `1` 处（`all_viewports_clean = false`）；响应式修复页在 `[1440×900, 768×1024, 375×812]` 三视口全绿（`all_viewports_clean = true`） | **PASS** |
 
-### 4.8 全量 6 批次实机验证汇总表（`docs/verification_manifest_cpu15.json`）
+### 4.8 Wave 7 实测通过报告：数据库蜜罐红线 (`SQLite`)、学术排版 (`LaTeX + BibTeX`)、乐谱移调 (`MuseScore 3`) 与分子对接 (`AutoDock Vina`)
+
+- **执行容器**：`paragui/domain-expansion-desktop:20261203`
+- **实测状态**：**4 / 4 子项全量通过（`all_passed = true`，总耗时 `5.15s`，零图像读取）**
+
+| 验证子项 | 对标商业软件行为 | 实测关键指标与拦截结果 | 结果 |
+| :--- | :--- | :--- | :---: |
+| `1_sqlite_roe_and_write` | DBeaver / DataGrip 表级红线（RoE）管控与参数化事务 | `UID 2000` 裸跑 `sqlite3` 读取 `0600` 库被拒；查询 `deception_honeypot` 蜜罐表被 RoE 规则精准拦截；合法表参数化查询与状态更新正常生效 | **PASS** |
+| `2_latex_bibtex_preflight` | Overleaf / `latexmk` 悬空文献键拦截与完整三遍编译 | 初始拼写错误的 `\cite{typo_missing_key}` 被精准捕获（`clean_build = false`）；修正为 `dansgaard1993` 后经 `pdflatex -> bibtex -> pdflatex×2` 编译全绿 | **PASS** |
+| `3_musescore3_transpose_and_export` | Finale / Sibelius 降 B 调单簧管移调（`+2` 半音）与乐谱渲染 | `.mscx` 音高从 `[60, 64]` 精准移调至 `[62, 66]`（自动清理陈旧 `tpc` 拼写）并经真实 `musescore3` 引擎导出总谱 PDF | **PASS** |
+| `4_autodock_vina_docking` | Schrödinger Glide / AutoDock Vina 活性口袋对接打分 | 真实 `vina` 搜索配体构象并输出最优结合自由能 `-0.1849 kcal/mol` | **PASS** |
+
+### 4.9 全量 7 批次实机验证汇总表（`docs/verification_manifest_cpu15.json`）
 
 | 验证批次 | 覆盖适配器与核心软件栈 | 镜像环境 | 子检查项通过数 | 实测耗时 | 视觉图像读取数 |
 | :--- | :--- | :--- | :---: | :---: | :---: |
@@ -181,7 +195,8 @@ flowchart LR
 | **Wave 4** | `qgis` (`GDAL/OGR`) + `qt_ui_l10n` (`Designer`/`Linguist`) + `gamedev` (`Godot`/`Tiled`) + `media_nle` (`MLT`/`FFmpeg`/`SoX`) + `sci_forensics` (`PyMOL`/`tshark`/`R`) | `domain-expansion-desktop:20261203` | **5 / 5** | `17.35s` | `0` |
 | **Wave 5** | 双智能体并发 (`UID 2001` & `UID 2002`) `oai-mcp` + 实时 `:99` X11 桌面协同锁闭环 | `qwen-cua-desktop:20261128-pro` | **1 / 1** | `32.47s` | `0` |
 | **Wave 6** | `web_frontend` (`Chromium` Headless CDP 三视口溢出/碰撞/裁切审计 + Cookie 隔离) | `qwen-cua-desktop:20261128-pro` | **1 / 1** | `7.08s` | `0` |
-| **合计** | **14 个软件域适配器 / 61 个标准化接口** | **双旗舰桌面镜像实测** | **21 / 21 (100%)** | **`142.21s`** | **`0`** |
+| **Wave 7** | `db_tex_music` (`SQLite` RoE + `pdflatex`/`bibtex` + `MuseScore 3`) + `AutoDock Vina` | `domain-expansion-desktop:20261203` | **4 / 4** | `5.15s` | `0` |
+| **合计** | **15 个软件域适配器 / 66 个标准化接口** | **双旗舰桌面镜像实测** | **25 / 25 (100%)** | **`147.36s`** | **`0`** |
 
 ---
 

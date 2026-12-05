@@ -22,6 +22,7 @@ _ADAPTER_MODULES: tuple[tuple[str, str], ...] = (
     ("open_app_interfaces.adapters.media_nle_audio", "MediaNleAudioAdapter"),
     ("open_app_interfaces.adapters.sci_forensics", "SciForensicsAdapter"),
     ("open_app_interfaces.adapters.web_frontend", "WebFrontendAdapter"),
+    ("open_app_interfaces.adapters.db_tex_music", "DbTexMusicAdapter"),
 )
 
 

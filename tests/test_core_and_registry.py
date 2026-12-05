@@ -87,9 +87,9 @@ class TestCoreAndBroker(unittest.TestCase):
         self.assertIn("oai_qt_ui_l10n__inspect_ui_layout_and_clipping", tool_names)
         self.assertIn("oai_sci_forensics__tshark_flow_summary", tool_names)
 
-    def test_all_14_adapters_have_commercial_counterparts(self) -> None:
+    def test_all_15_adapters_have_commercial_counterparts(self) -> None:
         cats = list_adapters_metadata()
-        self.assertEqual(len(cats), 14)
+        self.assertEqual(len(cats), 15)
         total_ops = 0
         for c in cats:
             self.assertTrue(c["commercial_counterparts"], f"Missing commercial_counterparts on {c['app_id']}")
@@ -102,7 +102,7 @@ class TestCoreAndBroker(unittest.TestCase):
                 schema = op["parameters_schema"]
                 self.assertEqual(schema.get("type"), "object")
                 self.assertIn("properties", schema)
-        self.assertGreaterEqual(total_ops, 61)
+        self.assertGreaterEqual(total_ops, 66)
 
     def test_committed_catalog_json_in_sync(self) -> None:
         cat_path = Path(__file__).resolve().parents[1] / "docs/adapter_catalog_v0.1.json"
