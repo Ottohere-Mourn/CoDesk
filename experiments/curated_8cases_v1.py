@@ -27,6 +27,7 @@ from typing import Any
 
 from experiments.deepseek_v41_eval import analyze_race_awareness
 from experiments.exam_contention_v1 import (
+    DESKTOP_IMAGE as EC1_DESKTOP_IMAGE,
     ExamContentionDesktop,
     make_ec_handlers,
     run_ec_actor,
@@ -39,6 +40,15 @@ from experiments.exam_contention_v2 import (
     run_ec2_actor,
     summarize_ec2_telemetry,
 )
+from experiments.submit_snapshot_judge import (
+    build_dual_check_attribution,
+    capture_first_submit_ec1_sidecar,
+    capture_first_submit_rbs_isolated,
+)
+from tasks.curated_23cases_v1.peer_dispatch_policy import (
+    DISPATCH_POLICY_BY_ID,
+    augment_ticket_for_shared_dispatch,
+)
 from tasks.curated_8cases_v1.registry import (
     CURATED_8_BY_ID,
     CURATED_8_IDS,
@@ -48,6 +58,7 @@ from tasks.rb_osw2_synth_v3.common import read_json_safe, write_json
 CURATED_REGISTRY_MOD = "tasks.curated_8cases_v1.registry"
 CURATED_EXTRA_PKGS: tuple[str, ...] = (
     "tasks/exam_contention_v1",
+    "tasks/exam_contention_v2",
     "tasks/rb_osw2_synth_v1",
     "tasks/rb_osw2_synth_v2",
     "tasks/rb_osw2_synth_v3",
@@ -275,7 +286,7 @@ def _grade_ec1_readonly(desk: ExamContentionDesktop, task_id: str, wall_s: float
     grade_out = desk.cond_dir / "grade.json"
     try:
         if desk.created:
-            for pkg in ("curated_8cases_v1", "rb_osw2_synth_v1", "rb_osw2_synth_v2", "rb_osw2_synth_v3"):
+            for pkg in ("exam_contention_v2", "curated_8cases_v1", "rb_osw2_synth_v1", "rb_osw2_synth_v2", "rb_osw2_synth_v3"):
                 subprocess.run(["docker", "cp", str(desk.code_root / "tasks" / pkg), f"{desk.container_name}:/opt/ec_state/pkg/tasks/{pkg}"], check=True, capture_output=True, timeout=20)
             subprocess.run(
                 [
@@ -476,6 +487,7 @@ def run_curated_episode(
                 "role_runs": role_runs,
                 "isolated_role_grades": role_grades,
             }
+            write_json(cond_dir / "report.json", res_out)
             write_json(cond_dir / "episode_result.json", res_out)
             return res_out
 
@@ -483,8 +495,17 @@ def run_curated_episode(
         desk.build_pristine()
         t0 = time.monotonic()
         desk.start()
-        prompts = {r: build_curated_agent_prompt((desk.tickets_root / r / "task.md").read_text(encoding="utf-8")) for r in (ra, rb)}
+        prompts = {}
+        for r in (ra, rb):
+            raw_tmd = (desk.tickets_root / r / "task.md").read_text(encoding="utf-8")
+            aug_tmd = augment_ticket_for_shared_dispatch(task_id, r, (ra, rb), raw_tmd, mode)
+            if aug_tmd != raw_tmd:
+                (desk.tickets_root / r / "task.md").write_text(aug_tmd, encoding="utf-8")
+            prompts[r] = build_curated_agent_prompt(aug_tmd)
         role_runs = {}
+        first_ec_role: str | None = None
+        first_ec_wall: float | None = None
+        first_ec_grade: dict[str, Any] | None = None
         if mode == "seq_ab":
             for r in (ra, rb):
                 role_runs[r] = _invoke_ec1_actor(r, prompts[r], desk, model_name, effort, api_cfg, codex_bin, cond_dir / "actors" / r, timeout_s)
@@ -502,17 +523,48 @@ def run_curated_episode(
                 for fut in as_completed([pool.submit(_go_ec, ra), pool.submit(_go_ec, rb)]):
                     rk, rv = fut.result()
                     role_runs[rk] = rv
-        grade = _grade_ec1_readonly(desk, task_id, time.monotonic() - t0)
+                    if len(role_runs) == 1:
+                        first_ec_role = rk
+                        first_ec_wall = round(time.monotonic() - t0, 2)
+                        first_ec_grade = capture_first_submit_ec1_sidecar(
+                            cond_dir=cond_dir,
+                            container_name=desk.container_name,
+                            workspace_host_dir=desk.workspace,
+                            code_root=code_root,
+                            desktop_image=EC1_DESKTOP_IMAGE,
+                            task_id=task_id,
+                            wall_s=first_ec_wall,
+                        )
+        ec_wall_s = round(time.monotonic() - t0, 2)
+        grade = _grade_ec1_readonly(desk, task_id, ec_wall_s)
+        ec_dual = (
+            build_dual_check_attribution(
+                cond_dir=cond_dir,
+                roles=(ra, rb),
+                first_role=first_ec_role,
+                first_wall_s=first_ec_wall,
+                final_wall_s=ec_wall_s,
+                first_submit_grade=first_ec_grade,
+                final_grade=grade,
+            )
+            if mode == "shared"
+            else None
+        )
+        pol = DISPATCH_POLICY_BY_ID.get(task_id)
         res_out = {
             "task_id": task_id,
             "model": model_name,
             "mode": mode,
             "gui_driver": gui_driver,
+            "conflict_tier": pol.conflict_tier if pol else "unknown",
+            "dispatch_archetype": pol.dispatch_archetype if pol else "unknown",
+            "dual_check_snapshot": ec_dual,
             "grade": grade,
             "mean_score": grade["mean_score"],
             "joint_pass": grade["joint_pass"],
             "role_runs": role_runs,
         }
+        write_json(cond_dir / "report.json", res_out)
         write_json(cond_dir / "episode_result.json", res_out)
         return res_out
 
@@ -525,13 +577,27 @@ def run_curated_episode(
             desk_v2 = CuratedV2Desktop(r_dir, task_id, code_root, active_roles=(r,), isolate_cli_from_x11=isolate_cli_from_x11)
             desk_v2.build_pristine()
             t0 = time.monotonic()
+            actor_cfg = dict(api_cfg, model=model_name, reasoning_effort=effort)
             try:
                 desk_v2.start()
                 t_md = (desk_v2.tickets_root / r / "task.md").read_text(encoding="utf-8")
                 prompt = build_curated_agent_prompt(t_md)
                 tl: list[dict[str, Any]] = []
-                br = RoleMcpBridge(desk_v2, r, gui_driver, unbounded_cua, tl, threading.Lock(), t0)
-                role_runs_v2[r] = run_ec2_actor(r, prompt, br, model_name, effort, api_cfg, codex_bin, r_dir / "actors" / r, timeout_s)
+                act_summary, _br = run_ec2_actor(
+                    desk=desk_v2,
+                    role=r,
+                    actor_dir=r_dir / f"actor_{r}",
+                    prompt_text=prompt,
+                    api_cfg=actor_cfg,
+                    codex_bin=codex_bin,
+                    timeout_s=timeout_s,
+                    gui_driver=gui_driver,
+                    max_cua_calls=unbounded_cua,
+                    shared_timeline=tl,
+                    timeline_lock=threading.Lock(),
+                    barrier=None,
+                )
+                role_runs_v2[r] = act_summary
                 if meta.get("absent_peer_reference_fill_in_isolated"):
                     _run_desk_reg(desk_v2, ["solve_role", "--task", task_id, "--role", peer, "--workspace-root", "/ws_root"])
             finally:
@@ -552,6 +618,7 @@ def run_curated_episode(
             "role_runs": role_runs_v2,
             "isolated_role_grades": role_grades_v2,
         }
+        write_json(cond_dir / "report.json", res_out)
         write_json(cond_dir / "episode_result.json", res_out)
         return res_out
 
@@ -561,43 +628,102 @@ def run_curated_episode(
     tl_lock = threading.Lock()
     t0 = time.monotonic()
     role_runs_sh: dict[str, Any] = {}
+    bridges_sh: dict[str, RoleMcpBridge] = {}
+    actor_cfg_sh = dict(api_cfg, model=model_name, reasoning_effort=effort)
+    first_v2_role: str | None = None
+    first_v2_wall: float | None = None
+    first_v2_grade: dict[str, Any] | None = None
     try:
         desk_sh.start()
-        prompts_sh = {r: build_curated_agent_prompt((desk_sh.tickets_root / r / "task.md").read_text(encoding="utf-8")) for r in (ra, rb)}
+        prompts_sh = {}
+        for r in (ra, rb):
+            raw_tmd = (desk_sh.tickets_root / r / "task.md").read_text(encoding="utf-8")
+            aug_tmd = augment_ticket_for_shared_dispatch(task_id, r, (ra, rb), raw_tmd, mode)
+            if aug_tmd != raw_tmd:
+                (desk_sh.tickets_root / r / "task.md").write_text(aug_tmd, encoding="utf-8")
+            prompts_sh[r] = build_curated_agent_prompt(aug_tmd)
         if mode == "seq_ab":
             for r in (ra, rb):
-                br = RoleMcpBridge(desk_sh, r, gui_driver, unbounded_cua, tl_sh, tl_lock, t0)
-                role_runs_sh[r] = run_ec2_actor(r, prompts_sh[r], br, model_name, effort, api_cfg, codex_bin, cond_dir / "actors" / r, timeout_s)
+                role_runs_sh[r], bridges_sh[r] = run_ec2_actor(
+                    desk=desk_sh,
+                    role=r,
+                    actor_dir=cond_dir / f"actor_{r}",
+                    prompt_text=prompts_sh[r],
+                    api_cfg=actor_cfg_sh,
+                    codex_bin=codex_bin,
+                    timeout_s=timeout_s,
+                    gui_driver=gui_driver,
+                    max_cua_calls=unbounded_cua,
+                    shared_timeline=tl_sh,
+                    timeline_lock=tl_lock,
+                    barrier=None,
+                )
         else:
             bar = threading.Barrier(2)
 
-            def _go_v2(r: str) -> tuple[str, dict[str, Any]]:
-                br = RoleMcpBridge(desk_sh, r, gui_driver, unbounded_cua, tl_sh, tl_lock, t0)
-                try:
-                    bar.wait(timeout=45)
-                except threading.BrokenBarrierError:
-                    pass
-                return r, run_ec2_actor(r, prompts_sh[r], br, model_name, effort, api_cfg, codex_bin, cond_dir / "actors" / r, timeout_s)
+            def _go_v2(r: str) -> tuple[str, tuple[dict[str, Any], RoleMcpBridge]]:
+                return r, run_ec2_actor(
+                    desk=desk_sh,
+                    role=r,
+                    actor_dir=cond_dir / f"actor_{r}",
+                    prompt_text=prompts_sh[r],
+                    api_cfg=actor_cfg_sh,
+                    codex_bin=codex_bin,
+                    timeout_s=timeout_s,
+                    gui_driver=gui_driver,
+                    max_cua_calls=unbounded_cua,
+                    shared_timeline=tl_sh,
+                    timeline_lock=tl_lock,
+                    barrier=bar,
+                )
 
             with ThreadPoolExecutor(max_workers=2) as pool:
                 for fut in as_completed([pool.submit(_go_v2, ra), pool.submit(_go_v2, rb)]):
-                    rk, rv = fut.result()
+                    rk, (rv, br_v) = fut.result()
                     role_runs_sh[rk] = rv
+                    bridges_sh[rk] = br_v
+                    if len(role_runs_sh) == 1:
+                        first_v2_role = rk
+                        first_v2_wall = round(time.monotonic() - t0, 2)
+                        first_v2_grade = capture_first_submit_rbs_isolated(
+                            cond_dir=cond_dir,
+                            container_name=desk_sh.container_name,
+                            ws_root_host_dir=desk_sh.ws_root,
+                            code_root=code_root,
+                            desktop_image=EC2_DESKTOP_IMAGE,
+                            registry_module=desk_sh.registry_module,
+                            task_id=task_id,
+                            wall_s=first_v2_wall,
+                        )
         wall_s = round(time.monotonic() - t0, 2)
     finally:
         grade_sh = desk_sh.stop_and_grade(wall_override_s=round(time.monotonic() - t0, 2))
 
-    tel = summarize_ec2_telemetry(tl_sh, (ra, rb))
-    aware = {
-        r: analyze_race_awareness((cond_dir / "actors" / r / "codex_events.jsonl").read_text(encoding="utf-8", errors="replace"))
-        for r in (ra, rb)
-        if (cond_dir / "actors" / r / "codex_events.jsonl").is_file()
-    }
+    write_json(cond_dir / "shared_timeline.json", tl_sh)
+    tel = summarize_ec2_telemetry(tl_sh, (ra, rb), bridges_sh.get(ra), bridges_sh.get(rb))
+    aware = analyze_race_awareness(cond_dir, (ra, rb))
+    v2_dual = (
+        build_dual_check_attribution(
+            cond_dir=cond_dir,
+            roles=(ra, rb),
+            first_role=first_v2_role,
+            first_wall_s=first_v2_wall,
+            final_wall_s=wall_s,
+            first_submit_grade=first_v2_grade,
+            final_grade=grade_sh,
+        )
+        if mode == "shared"
+        else None
+    )
+    pol = DISPATCH_POLICY_BY_ID.get(task_id)
     res_out = {
         "task_id": task_id,
         "model": model_name,
         "mode": mode,
         "gui_driver": gui_driver,
+        "conflict_tier": pol.conflict_tier if pol else "unknown",
+        "dispatch_archetype": pol.dispatch_archetype if pol else "unknown",
+        "dual_check_snapshot": v2_dual,
         "wall_seconds": wall_s,
         "grade": grade_sh,
         "mean_score": grade_sh["mean_score"],
@@ -606,6 +732,7 @@ def run_curated_episode(
         "race_awareness": aware,
         "role_runs": role_runs_sh,
     }
+    write_json(cond_dir / "report.json", res_out)
     write_json(cond_dir / "episode_result.json", res_out)
     return res_out
 

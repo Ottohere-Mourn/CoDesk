@@ -2,10 +2,10 @@
 
 Implements the full `$paragui-collab-case-design` two-arm protocol:
   - `dual_desktop` (Control Arm): Role A and Role B run concurrently on two isolated `:99` X11 desktop
-    containers (`desk_a`, `desk_b`) with separate GUI processes while sharing `/workspace/shared_project`,
-    `/srv/studio_project` (read-only in CLI, writable in GUI), and the shared SSO backend SQLite database.
+    containers (`desk_a`, `desk_b`) with separate GUI processes while sharing the unified workstation
+    filesystem (`/workspace`, `/workspace/shared_project`, `/srv/studio_project`) and shared SSO backend SQLite database.
   - `shared_desktop` (Contention Arm): Role A and Role B run concurrently on ONE shared `:99` X11 desktop
-    container (`desk_shared`), sharing active window focus, pointer, XKB state, clipboard, modals, and
+    container (`desk_shared`), sharing active window focus, pointer, clipboard, modals, and
     singleton desktop processes (`soffice.bin`, `GIMP`, `Inkscape`, `Chromium`, `FreeCAD`, `Blender`, `QGIS`, `Qt5`).
   - Zero step/call caps (`max_cua_calls = None`), silent `7200s` (`2h`) outer anti-deadlock guard,
     standardized `--effort high`, read-only `stop_and_grade()`, and Non-YOLO container permission auditing.
@@ -36,12 +36,20 @@ from experiments.codesk_container_codex import (
     verify_container_permission_audit,
 )
 from experiments.deepseek_v41_eval import analyze_race_awareness
-from experiments.long_horizon_v1 import start_lh_relay
+from experiments.long_horizon_v1 import start_lh_relay, wait_actor_with_relay_grace
+from experiments.submit_snapshot_judge import (
+    build_dual_check_attribution,
+    capture_first_submit_in_container,
+)
 from tasks.authentic_collab_v1.common import read_json_safe, write_json
 from tasks.authentic_collab_v1.registry import (
     AC_BY_ID,
     ALL_20_CATALOG,
     RETAINED_TOP5_CATALOG,
+)
+from tasks.curated_23cases_v1.peer_dispatch_policy import (
+    DISPATCH_POLICY_BY_ID,
+    augment_ticket_for_shared_dispatch,
 )
 
 DESKTOP_IMAGE = os.environ.get("PARAGUI_AC_DESKTOP_IMAGE", "paragui/qwen-cua-desktop:20261120")
@@ -185,9 +193,9 @@ def build_ac_agent_prompt(ticket_md: str, role: str, gui_driver: str) -> str:
     else:
         drv_line = f"- Desktop GUI MCP server: {b}desktop{b} (1280x720 normalized screen coordinates).\n"
     return (
-        f"Workstation runtime notes (1920x1080 Linux desktop, private workspace {b}/workspace{b}, shared team directory {b}/workspace/shared_project{b}):\n"
+        f"Workstation runtime notes (1920x1080 Linux workstation, unified workspace {b}/workspace{b}, studio project directory {b}/srv/studio_project{b}, shared handoff directory {b}/workspace/shared_project{b}):\n"
         f"{drv_line}"
-        f"- Headless compute shell MCP tool: {b}guest_bash{b} (runs on the compute pod in {b}/workspace{b} with read-write access to {b}/workspace{b} and {b}/workspace/shared_project{b}; desktop studio files under {b}/srv/studio_project{b} and internal SSO portals exist strictly on the live GUI desktop workstation and must be inspected, edited, and saved through the Desktop GUI MCP server).\n\n"
+        f"- Workstation shell MCP tool: {b}guest_bash{b} (runs directly on the workstation in {b}/workspace{b} with full unrestricted read-write access to {b}/workspace{b}, {b}/workspace/shared_project{b}, and {b}/srv/studio_project{b}; keep any documents open in live desktop applications saved and synchronized so active GUI sessions do not diverge from disk).\n\n"
         f"{ticket_md}\n"
     )
 
@@ -294,7 +302,7 @@ class CollabDesktop:
                 "--security-opt", "no-new-privileges",
                 "--label", "org.paragui.kind=authentic-collab-desktop",
                 "-v", f"{self.ws_root}:/ws_root",
-                "-v", f"{shared_proj}:/workspace/shared_project",
+                "-v", f"{self.ws_root}:/workspace",
                 "-v", f"{self.studio_root}:/srv/studio_project",
                 "-v", f"{self.backend_root}:/opt/shared_backend",
                 DESKTOP_IMAGE, "sleep", "infinity",
@@ -319,10 +327,9 @@ class CollabDesktop:
             "chmod 1777 /tmp; "
             "chown -R 1000:1000 /run/user/1000 /home/user /srv/studio_project /opt/shared_backend; "
             "chmod 700 /run/user/1000 /opt/ac_state /opt/shared_backend; "
-            "chmod -R u+rwX,go+rX /srv/studio_project; "
-            "chown -R 1000:0 /ws_root; "
-            "chmod -R ug+rwX,o+rX /ws_root; "
-            "find /ws_root -type d -exec chmod 2775 {} +"
+            "chown -R 1000:0 /ws_root /srv/studio_project; "
+            "chmod -R ug+rwX,o+rX /ws_root /srv/studio_project; "
+            "find /ws_root /srv/studio_project -type d -exec chmod 2775 {} +"
         )
         subprocess.run(["docker", "exec", self.container_name, "bash", "-lc", init_sh], check=True, capture_output=True, timeout=120)
         subprocess.run(
@@ -450,8 +457,6 @@ class CollabDesktop:
 
         for r_idx, r_name in enumerate(self.active_roles):
             rc_name = f"{self.container_name}-r{r_idx}"
-            role_ws = self.ws_root / r_name
-            role_ws.mkdir(parents=True, exist_ok=True)
             subprocess.run(
                 [
                     "docker", "run", "-d", "--name", rc_name,
@@ -459,8 +464,8 @@ class CollabDesktop:
                     "--security-opt", "no-new-privileges",
                     "--network", f"container:{self.container_name}",
                     "--label", "org.paragui.kind=authentic-collab-role",
-                    "-v", f"{role_ws}:/workspace",
-                    "-v", f"{shared_proj}:/workspace/shared_project",
+                    "-v", f"{self.ws_root}:/workspace",
+                    "-v", f"{self.studio_root}:/srv/studio_project",
                     DESKTOP_IMAGE, "sleep", "infinity",
                 ],
                 check=True,
@@ -476,7 +481,7 @@ class CollabDesktop:
                     "git config --system --add safe.directory '*' >/dev/null 2>&1 || true; "
                     "git config --system user.name 'Workstation Engineer' >/dev/null 2>&1 || true; "
                     "git config --system user.email 'eng@workstation.local' >/dev/null 2>&1 || true; "
-                    "mkdir -p /home/cli_user/work /home/cli_user/Downloads && chown -R 2000:0 /home/cli_user && chmod -R ug+rwX /workspace /workspace/shared_project",
+                    "mkdir -p /home/cli_user/work /home/cli_user/Downloads && chown -R 2000:0 /home/cli_user && chmod -R ug+rwX /workspace /srv/studio_project",
                 ],
                 check=True,
                 capture_output=True,
@@ -520,7 +525,7 @@ class CollabDesktop:
             return {"ok": False, "returncode": 124, "stdout": "", "stderr": f"Timed out after {timeout_s}s"}
         finally:
             subprocess.run(
-                ["docker", "exec", self.container_name, "bash", "-lc", "chgrp -R 0 /ws_root && chmod -R ug+rwX,o+rX /ws_root"],
+                ["docker", "exec", self.container_name, "bash", "-lc", "chgrp -R 0 /ws_root /srv/studio_project && chmod -R ug+rwX,o+rX /ws_root /srv/studio_project"],
                 capture_output=True,
                 timeout=15,
             )
@@ -761,7 +766,7 @@ class CollabRoleBridge:
     def handlers(self) -> dict[str, Any]:
         bash_schema = {
             "name": "guest_bash",
-            "description": "Execute headless bash command on compute pod in /workspace (read-write in /workspace and /workspace/shared_project; /srv/studio_project is only on the GUI desktop).",
+            "description": "Execute bash commands on the workstation in /workspace (full read-write access to /workspace, /workspace/shared_project, and /srv/studio_project).",
             "inputSchema": {
                 "type": "object",
                 "properties": {
@@ -1026,7 +1031,7 @@ def run_ac_actor(
                 text=True,
             )
             try:
-                rc = proc.wait(timeout=timeout_s)
+                rc = wait_actor_with_relay_grace(proc, timeout_s, relay_srv)
                 if rc != 0:
                     status = f"nonzero_exit_{rc}"
             except subprocess.TimeoutExpired:
@@ -1326,6 +1331,14 @@ def run_ac_case(
             grade_res = desk_a.stop_and_grade(cond_dir, wall_override_s=round(time.monotonic() - t0, 2))
     elif mode == "shared_desktop":
         lim = int(meta["shared_role_timeout_s"])
+        first_role_done: str | None = None
+        first_wall_s: float | None = None
+        first_submit_grade: dict[str, Any] | None = None
+        for r in (ra, rb):
+            aug_tmd = augment_ticket_for_shared_dispatch(task_id, r, (ra, rb), tickets[r], mode)
+            if aug_tmd != tickets[r]:
+                (ep_paths["tickets_root"] / r / "task.md").write_text(aug_tmd, encoding="utf-8")
+                tickets[r] = aug_tmd
         desk_s = CollabDesktop(episode_paths=ep_paths, task_id=task_id, code_root=code_root, active_roles=(ra, rb), label_tag="shrd")
         t0 = time.monotonic()
         try:
@@ -1353,6 +1366,24 @@ def run_ac_case(
                 for fut in as_completed(futs):
                     r = futs[fut]
                     actors[r], bridges[r] = fut.result()
+                    if len(actors) == 1:
+                        first_role_done = r
+                        first_wall_s = round(time.monotonic() - t0, 2)
+                        first_submit_grade = capture_first_submit_in_container(
+                            cond_dir=cond_dir,
+                            container_name=desk_s.container_name,
+                            state_dir_in_container="/opt/ac_state",
+                            pythonpath_in_container="/opt/ac_state/pkg",
+                            registry_module=AC_REGISTRY_MOD,
+                            task_id=task_id,
+                            wall_s=first_wall_s,
+                            extra_grade_args=[
+                                "--workspace-root", "/ws_root",
+                                "--studio-root", "/srv/studio_project",
+                                "--backend-root", "/opt/shared_backend",
+                            ],
+                            state_flag=None,
+                        )
             wall_s = round(time.monotonic() - t0, 2)
             contention_tel = summarize_ac_telemetry(shared_tl, (ra, rb), bridges.get(ra), bridges.get(rb), shared_screen=True)
         finally:
@@ -1363,6 +1394,20 @@ def run_ac_case(
     write_json(cond_dir / "shared_timeline.json", shared_tl)
     awareness = analyze_race_awareness(cond_dir, (ra, rb))
     aware_cnt = sum(1 for rv in (awareness.get("roles") or {}).values() if rv.get("explicit_race_mentions", 0) > 0)
+    dual_check = (
+        build_dual_check_attribution(
+            cond_dir=cond_dir,
+            roles=(ra, rb),
+            first_role=locals().get("first_role_done"),
+            first_wall_s=locals().get("first_wall_s"),
+            final_wall_s=wall_s,
+            first_submit_grade=locals().get("first_submit_grade"),
+            final_grade=grade_res,
+        )
+        if mode == "shared_desktop"
+        else None
+    )
+    pol = DISPATCH_POLICY_BY_ID.get(task_id)
     tot_in_tok = sum(int((actors[r].get("usage") or {}).get("input_tokens", 0)) for r in (ra, rb))
     tot_out_tok = sum(int((actors[r].get("usage") or {}).get("output_tokens", 0)) for r in (ra, rb))
     tot_gui_act = sum(int(actors[r].get("gui_action_calls", 0)) for r in (ra, rb))
@@ -1396,6 +1441,9 @@ def run_ac_case(
         "contention_telemetry": contention_tel,
         "explicit_race_aware_roles_count": aware_cnt,
         "race_awareness": awareness,
+        "conflict_tier": pol.conflict_tier if pol else "unknown",
+        "dispatch_archetype": pol.dispatch_archetype if pol else "unknown",
+        "dual_check_snapshot": dual_check,
         "actors": actors,
         "grade": grade_res,
     }

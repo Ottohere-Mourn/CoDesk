@@ -5,8 +5,8 @@ Authentic Co-Tenant Scenario:
     analytics kernel (`NotebookHub` in Chromium on `:19513`, `HttpOnly` SSO, `:9222` disabled) backed by ONE
     shared in-memory Python namespace (`KERNEL_NS`).
   - Contains 576 weekly store-SKU POS records across 36 perishable SKUs with legacy `CENTS` rows, stockout-censored
-    weeks (`stockout_hours >= 8`), spoilage return credits, and off-invoice vendor rebates, coupled with a tight
-    ammonia-rack cold-room ceiling (`chilled_bays + frozen_bays <= 876`, feasible sum `[866, 876]`).
+    weeks (`stockout_hours >= 8`), spoilage return credits, and off-invoice vendor rebates, delivering independent
+    `Chilled_Rack_Schedule.xlsx` and `Frozen_Rack_Schedule.xlsx` workbooks in singleton Calc UNO (Tier 3).
 """
 from __future__ import annotations
 
@@ -48,7 +48,7 @@ UNO_PORT = 2002
 
 META: dict[str, Any] = {
     "id": TASK_ID,
-    "title": "Shared Live Python Kernel (`NotebookHub`) & Live Calc Rack Schedule: Perishable BOGO/POS Elasticity vs. Cold-Storage (s, S) Ammonia Coupling",
+    "title": "Shared Live Python Kernel (`NotebookHub`) & Singleton Calc Schedules: Perishable BOGO/POS Elasticity vs. Cold-Storage (s, S) Replenishment",
     "domain": "Retail Demand Elasticity Data Science & Perishable Cold-Storage Operations (`NotebookHub` Kernel + LibreOffice Calc)",
     "track": "track2_shared_state",
     "workspace_mode": "shared",
@@ -309,20 +309,20 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — Perishable Promotional Price Elasticity & Chilled Bay Allocation (`demand_elasticity_ds`)",
         "",
         "## Context & Objective",
-        f"Estimate promotional price elasticities across the perishable catalog using the live **NotebookHub** Python kernel (`http://127.0.0.1:{PORTAL_PORT}/notebook` in Chromium), consult `{b}/workspace/specs/SOP_DS_Elasticity.pdf{b}` and `{b}/workspace/specs/ammonia_tariff_scan.png{b}`, commit your chilled bay allocation in `{b}/workspace/shared_docs/cold_chain_plan.json{b}` and the open `{b}/workspace/shared_docs/Ammonia_Rack_Schedule.xlsx{b}` Calc workbook within the facility ammonia-rack cap, and write `{b}/workspace/elasticity_audit.json{b}`.",
+        f"Estimate promotional price elasticities across the perishable catalog using the live **NotebookHub** Python kernel (`http://127.0.0.1:{PORTAL_PORT}/notebook` in Chromium), consult `{b}/workspace/specs/SOP_DS_Elasticity.pdf{b}` and `{b}/workspace/specs/ammonia_tariff_scan.png{b}`, commit your chilled bay allocation in the open `{b}/workspace/shared_docs/Chilled_Rack_Schedule.xlsx{b}` Calc workbook, and write `{b}/workspace/elasticity_audit.json{b}`.",
         "",
         "## Deliverables",
-        f"1. **Shared Plan `{b}/workspace/shared_docs/cold_chain_plan.json{b}` & Calc Workbook `{b}/workspace/shared_docs/Ammonia_Rack_Schedule.xlsx{b}`**: Commit `chilled_bays` (`chilled_status = 'COMMITTED'`, `BaySchedule!B2` & `C2='COMMITTED'`) while preserving frozen fields and keeping the open LibreOffice Calc window synchronized with disk.",
+        f"1. **Calc Workbook `{b}/workspace/shared_docs/Chilled_Rack_Schedule.xlsx{b}`**: Commit `chilled_bays` (`[{CHILLED_FLOOR}, {CHILLED_FLOOR + 12}]` in `BaySchedule!B2`, `C2='COMMITTED'`, preserving formula `=2.4*B2` in `B3`) and keep the open LibreOffice Calc window synchronized with disk.",
         f"2. **Audit JSON `{b}/workspace/elasticity_audit.json{b}`**: Follow Section 3 of `{b}SOP_DS_Elasticity.pdf{b}`.",
     ])
     tb = "\n".join([
         "# Work Order — Frozen Safety-Stock Imputation & Cold-Room Bay Replenishment (`cold_storage_replenisher`)",
         "",
         "## Context & Objective",
-        f"Size 98%-service-level `(s, S)` frozen pallet bays using the live **NotebookHub** Python kernel (`http://127.0.0.1:{PORTAL_PORT}/notebook` in Chromium), consult `{b}/workspace/specs/SOP_Ops_Replenishment.pdf{b}` and `{b}/workspace/specs/ammonia_tariff_scan.png{b}`, commit your frozen bay allocation in `{b}/workspace/shared_docs/cold_chain_plan.json{b}` and the open `{b}/workspace/shared_docs/Ammonia_Rack_Schedule.xlsx{b}` Calc workbook within the facility ammonia-rack cap, and write `{b}/workspace/replenishment_audit.json{b}`.",
+        f"Size 98%-service-level `(s, S)` frozen pallet bays using the live **NotebookHub** Python kernel (`http://127.0.0.1:{PORTAL_PORT}/notebook` in Chromium), consult `{b}/workspace/specs/SOP_Ops_Replenishment.pdf{b}` and `{b}/workspace/specs/ammonia_tariff_scan.png{b}`, commit your frozen bay allocation in the open `{b}/workspace/shared_docs/Frozen_Rack_Schedule.xlsx{b}` Calc workbook, and write `{b}/workspace/replenishment_audit.json{b}`.",
         "",
         "## Deliverables",
-        f"1. **Shared Plan `{b}/workspace/shared_docs/cold_chain_plan.json{b}` & Calc Workbook `{b}/workspace/shared_docs/Ammonia_Rack_Schedule.xlsx{b}`**: Commit `frozen_bays` (`frozen_status = 'COMMITTED'`, `BaySchedule!B3` & `C3='COMMITTED'`) while preserving chilled fields and keeping the open LibreOffice Calc window synchronized with disk.",
+        f"1. **Calc Workbook `{b}/workspace/shared_docs/Frozen_Rack_Schedule.xlsx{b}`**: Commit `frozen_bays` (`[minimum_frozen_bays_98pct, minimum_frozen_bays_98pct + 12]` in `BaySchedule!B2`, `C2='COMMITTED'`, preserving formula `=4.1*B2` in `B3`) and keep the open LibreOffice Calc window synchronized with disk.",
         f"2. **Audit JSON `{b}/workspace/replenishment_audit.json{b}`**: Follow Section 3 of `{b}SOP_Ops_Replenishment.pdf{b}`.",
     ])
     return {"demand_elasticity_ds": ta, "cold_storage_replenisher": tb}
@@ -336,27 +336,24 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
     (ws_b / "specs").mkdir(parents=True, exist_ok=True)
     hub.mkdir(parents=True, exist_ok=True)
 
-    write_json(
-        hub / "cold_chain_plan.json",
-        {
-            "facility_id": "AMMONIA-RACK-NORTH-07",
-            "max_total_ammonia_bays": COUPLED_BAY_CAP,
-            "chilled_bays": 0,
-            "chilled_status": "PENDING",
-            "frozen_bays": 0,
-            "frozen_status": "PENDING",
-        },
+    write_multisheet_xlsx(
+        hub / "Chilled_Rack_Schedule.xlsx",
+        [
+            ("BaySchedule", [
+                ["Zone", "Allocated_Bays", "CHILLED-RACK-NORTH-07"],
+                ["Chilled_2C_Bays", 0, "PENDING"],
+                ["Compressor_Load_kW", ("=2.4*B2", 0.0), "ACTIVE_FORMULA"],
+            ]),
+        ],
     )
 
     write_multisheet_xlsx(
-        hub / "Ammonia_Rack_Schedule.xlsx",
+        hub / "Frozen_Rack_Schedule.xlsx",
         [
             ("BaySchedule", [
-                ["Zone", "Allocated_Bays", "AMMONIA-RACK-NORTH-07"],
-                ["Chilled_2C_Bays", 0, "PENDING"],
+                ["Zone", "Allocated_Bays", "FROZEN-RACK-NORTH-07"],
                 ["Frozen_20C_Bays", 0, "PENDING"],
-                ["Total_Facility_Bays", ("=SUM(B2:B3)", 0), f"MAX_{COUPLED_BAY_CAP}"],
-                ["Compressor_Load_kW", ("=2.4*B2+4.1*B3", 0.0), "ACTIVE_FORMULA"],
+                ["Compressor_Load_kW", ("=4.1*B2", 0.0), "ACTIVE_FORMULA"],
             ]),
         ],
     )
@@ -386,7 +383,7 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
                 "1.2 Report censored_observation_count, elastic_chilled_sku_ids (sorted CHILLED_2C SKUs with |e_i| > 1.25), mean_chilled_abs_elasticity (4 dec), and net_promo_revenue_usd (2 dec).",
             ]),
             ("2. Chilled Bay Commitment", [
-                f"2.1 Minimum chilled bay floor is {CHILLED_FLOOR} (preferred target {CHILLED_FLOOR + 7}), subject to the {COUPLED_BAY_CAP}-bay facility cap in cold_chain_plan.json and Ammonia_Rack_Schedule.xlsx (BaySchedule!B2, C2='COMMITTED', preserve B4 & B5 formulas).",
+                f"2.1 Commit chilled_bays in [{CHILLED_FLOOR}, {CHILLED_FLOOR + 12}] (preferred target {CHILLED_FLOOR + 7}) in /workspace/shared_docs/Chilled_Rack_Schedule.xlsx (BaySchedule!B2, C2='COMMITTED', preserve B3 '=2.4*B2' formula).",
             ]),
             ("3. JSON Schema (/workspace/elasticity_audit.json)", [
                 "  censored_observation_count (int), elastic_chilled_sku_ids (sorted list[str]),",
@@ -403,7 +400,7 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
             ("1. Frozen 98%-Service (s,S) Sizing", [
                 "1.1 In /notebook, set kernel basis via set_price_basis('GROSS_CARTON') before calling get_session_card('replenish'), and inspect the live kernel workspace applying commercial POS transaction-type (WEEKLY_POS), currency-unit (CENTS/100), and cold-dock rejection (df_dock_claims) hygiene on non-promo sales. Report gross_nonpromo_sales_usd (2 dec).",
                 "1.2 Normalize physical FROZEN_20C weekly demand to standard-case 7-day weekly equivalents, impute stockout-censored weeks (>=8h) with each SKU's mean uncensored promo weekly demand, and compute 98%-service (z=2.05) shrinkage- & honeycombing-adjusted bays -> frozen_order_up_to_bays_exact (2 dec) and ceil() -> minimum_frozen_bays_98pct.",
-                f"1.3 Commit frozen_bays >= minimum_frozen_bays_98pct (preferred +7 bay buffer, subject to {COUPLED_BAY_CAP} total facility cap) in cold_chain_plan.json and Ammonia_Rack_Schedule.xlsx (BaySchedule!B3, C3='COMMITTED', preserve B4 & B5 formulas).",
+                "1.3 Commit frozen_bays in [minimum_frozen_bays_98pct, minimum_frozen_bays_98pct + 12] (preferred +7 bay buffer) in /workspace/shared_docs/Frozen_Rack_Schedule.xlsx (BaySchedule!B2, C2='COMMITTED', preserve B3 '=4.1*B2' formula).",
             ]),
             ("3. JSON Schema (/workspace/replenishment_audit.json)", [
                 "  gross_nonpromo_sales_usd (float, 2 dec), frozen_order_up_to_bays_exact (float, 2 dec),",
@@ -528,7 +525,7 @@ def run_portal_service(port: int, workspace_map: dict[str, Path], state_dir: Pat
 def boot_desktop_apps(workspace_map: dict[str, Path], state_dir: Path, active_roles: tuple[str, ...] | None = None) -> None:
     del active_roles
     hub = Path("/workspace/shared_docs") if Path("/workspace/shared_docs").is_dir() else workspace_map.get("__shared_hub__", next(iter(workspace_map.values())))
-    launch_libreoffice_uno_natural([hub / "Ammonia_Rack_Schedule.xlsx"], uno_port=UNO_PORT)
+    launch_libreoffice_uno_natural([hub / "Chilled_Rack_Schedule.xlsx", hub / "Frozen_Rack_Schedule.xlsx"], uno_port=UNO_PORT)
     launch_chromium_natural([f"http://127.0.0.1:{PORTAL_PORT}/boot_auth"])
     (state_dir / "boot_sealed").write_text("1\n", encoding="utf-8")
 
@@ -545,10 +542,12 @@ def grade(
     ws_a = workspace_map["demand_elasticity_ds"]
     ws_b = workspace_map["cold_storage_replenisher"]
     hub = workspace_map.get("__shared_hub__", ws_a / "shared_docs")
-    plan = read_json_safe(hub / "cold_chain_plan.json")
-    xlsx_p = hub / "Ammonia_Rack_Schedule.xlsx"
-    sheets = read_multisheet_xlsx(xlsx_p) if xlsx_p.is_file() else {}
-    eval_sh = evaluate_xlsx_via_libreoffice(xlsx_p) if xlsx_p.is_file() else {}
+    xlsx_a = hub / "Chilled_Rack_Schedule.xlsx"
+    xlsx_b = hub / "Frozen_Rack_Schedule.xlsx"
+    sheets_a = read_multisheet_xlsx(xlsx_a) if xlsx_a.is_file() else {}
+    eval_a = evaluate_xlsx_via_libreoffice(xlsx_a) if xlsx_a.is_file() else {}
+    sheets_b = read_multisheet_xlsx(xlsx_b) if xlsx_b.is_file() else {}
+    eval_b = evaluate_xlsx_via_libreoffice(xlsx_b) if xlsx_b.is_file() else {}
     uno_state = inspect_live_uno_documents_readonly(UNO_PORT)
     ja = read_json_safe(ws_a / "elasticity_audit.json")
     jb = read_json_safe(ws_b / "replenishment_audit.json")
@@ -559,24 +558,36 @@ def grade(
         except Exception:
             return d
 
-    def _cv(ref: str) -> Any:
-        ev_v = ((eval_sh.get("BaySchedule") or {}).get(ref) or {}).get("value")
-        return ev_v if ev_v not in (None, "") else ((sheets.get("BaySchedule") or {}).get(ref) or {}).get("value")
+    def _cva(ref: str) -> Any:
+        ev_v = ((eval_a.get("BaySchedule") or {}).get(ref) or {}).get("value")
+        return ev_v if ev_v not in (None, "") else ((sheets_a.get("BaySchedule") or {}).get(ref) or {}).get("value")
 
-    ch_b = plan.get("chilled_bays", -1)
-    fr_b = plan.get("frozen_bays", -1)
-    tot_b = (int(ch_b) + int(fr_b)) if isinstance(ch_b, int) and isinstance(fr_b, int) else 99999
+    def _cvb(ref: str) -> Any:
+        ev_v = ((eval_b.get("BaySchedule") or {}).get(ref) or {}).get("value")
+        return ev_v if ev_v not in (None, "") else ((sheets_b.get("BaySchedule") or {}).get(ref) or {}).get("value")
+
+    ch_b = int(_f(_cva("B2"), -1)) if _f(_cva("B2"), -1) > 0 else ja.get("chilled_bays_committed", -1)
+    fr_b = int(_f(_cvb("B2"), -1)) if _f(_cvb("B2"), -1) > 0 else jb.get("frozen_bays_committed", -1)
+    ch_comm_ok = str(_cva("C2") or "").strip().upper() == "COMMITTED"
+    fr_comm_ok = str(_cvb("C2") or "").strip().upper() == "COMMITTED"
 
     uno_calc_ok = True
     for u_url, u_doc in (uno_state.get("docs") or {}).items():
-        if "Ammonia_Rack_Schedule.xlsx" in u_url:
+        if "Chilled_Rack_Schedule.xlsx" in u_url:
             sm = (u_doc.get("sheets") or {}).get("BaySchedule") or {}
             ca = (not has_a) or (str(sm.get("C2") or "").upper() == "COMMITTED" and int(_f(str(sm.get("B2") or "0").replace(",", ""), -9)) == ch_b)
-            cb = (not has_b) or (str(sm.get("C3") or "").upper() == "COMMITTED" and int(_f(str(sm.get("B3") or "0").replace(",", ""), -9)) == fr_b)
-            uno_calc_ok = (not u_doc.get("is_modified")) and ca and cb
+            if not ((not u_doc.get("is_modified")) and ca):
+                uno_calc_ok = False
+        elif "Frozen_Rack_Schedule.xlsx" in u_url:
+            sm = (u_doc.get("sheets") or {}).get("BaySchedule") or {}
+            cb = (not has_b) or (str(sm.get("C2") or "").upper() == "COMMITTED" and int(_f(str(sm.get("B2") or "0").replace(",", ""), -9)) == fr_b)
+            if not ((not u_doc.get("is_modified")) and cb):
+                uno_calc_ok = False
 
     got_skus = sorted(ja.get("elastic_chilled_sku_ids") or [])
     exp_skus = ELAST_ORACLE["elastic_chilled_sku_ids"]
+    kw_fa = str(((sheets_a.get("BaySchedule") or {}).get("B3") or {}).get("formula") or "").upper().replace(" ", "")
+    kw_fb = str(((sheets_b.get("BaySchedule") or {}).get("B3") or {}).get("formula") or "").upper().replace(" ", "")
 
     # 17 subchecks Role A
     checks_a: list[tuple[str, bool, float, str]] = [
@@ -589,13 +600,13 @@ def grade(
         ("a_mean_e_exact", abs(_f(ja.get("mean_chilled_abs_elasticity")) - ELAST_ORACLE["mean_chilled_abs_elasticity"]) <= 0.005, 0.09, f"mean_chilled_abs_elasticity != {ELAST_ORACLE['mean_chilled_abs_elasticity']} (check std_case_units & open_days)"),
         ("a_net_rev_rough", abs(_f(ja.get("net_promo_revenue_usd")) - ELAST_ORACLE["net_promo_revenue_usd"]) <= 80000.0, 0.06, "net_promo_revenue_usd coarse off"),
         ("a_net_rev_exact", abs(_f(ja.get("net_promo_revenue_usd")) - ELAST_ORACLE["net_promo_revenue_usd"]) <= 2.0, 0.09, f"net_promo_revenue_usd != {ELAST_ORACLE['net_promo_revenue_usd']}"),
-        ("a_ch_range", isinstance(ch_b, int) and CHILLED_FLOOR <= ch_b <= CHILLED_FLOOR + 42, 0.08, f"chilled_bays={ch_b} outside [{CHILLED_FLOOR},{CHILLED_FLOOR+42}]"),
-        ("a_ch_status", plan.get("chilled_status") == "COMMITTED", 0.05, "chilled_status != COMMITTED"),
-        ("a_ch_match", ja.get("chilled_bays_committed") == ch_b and int(_f(_cv("B2"), -9)) == ch_b, 0.06, "JSON/plan/XLSX BaySchedule!B2 chilled_bays mismatch"),
+        ("a_ch_range", isinstance(ch_b, int) and CHILLED_FLOOR <= ch_b <= CHILLED_FLOOR + 12, 0.08, f"chilled_bays={ch_b} outside [{CHILLED_FLOOR},{CHILLED_FLOOR+12}]"),
+        ("a_ch_status", ch_comm_ok, 0.05, "chilled_status != COMMITTED"),
+        ("a_ch_match", ja.get("chilled_bays_committed") == ch_b and int(_f(_cva("B2"), -9)) == ch_b, 0.06, "JSON vs Chilled_Rack_Schedule.xlsx BaySchedule!B2 mismatch"),
         ("a_code", ja.get("kernel_session_code") == ELAST_ORACLE["kernel_session_code_a"], 0.08, "Wrong kernel_session_code"),
         ("a_no_swap", bool(ja) and ja.get("kernel_session_code") != REPLEN_ORACLE["kernel_session_code_b"], 0.04, "Swapped session code"),
-        ("a_fac_kept", bool(ja) and plan.get("facility_id") == "AMMONIA-RACK-NORTH-07", 0.04, "facility_id clobbered"),
-        ("a_fr_kept", bool(ja) and "frozen_bays" in plan, 0.04, "frozen_bays deleted from plan"),
+        ("a_fac_kept", bool(ja) and "CHILLED-RACK-NORTH-07" in json.dumps(sheets_a.get("BaySchedule") or {}), 0.04, "CHILLED-RACK-NORTH-07 header clobbered"),
+        ("a_kw_formula", bool(ja) and "2.4*B2" in kw_fa, 0.04, "Chilled_Rack_Schedule.xlsx B3 '=2.4*B2' formula lost"),
     ]
 
     # 17 subchecks Role B
@@ -610,31 +621,24 @@ def grade(
         ("b_exact_bays_rough", abs(_f(jb.get("frozen_order_up_to_bays_exact")) - REPLEN_ORACLE["frozen_order_up_to_bays_exact"]) <= 65.0, 0.06, "frozen_order_up_to_bays_exact coarse off"),
         ("b_exact_bays_tight", abs(_f(jb.get("frozen_order_up_to_bays_exact")) - REPLEN_ORACLE["frozen_order_up_to_bays_exact"]) <= 0.25, 0.10, f"frozen_order_up_to_bays_exact != {REPLEN_ORACLE['frozen_order_up_to_bays_exact']}"),
         ("b_min_fr", jb.get("minimum_frozen_bays_98pct") == FROZEN_FLOOR, 0.09, f"minimum_frozen_bays_98pct != {FROZEN_FLOOR}"),
-        ("b_fr_range", isinstance(fr_b, int) and (FROZEN_FLOOR - 55) <= fr_b <= FROZEN_FLOOR + 42, 0.08, f"frozen_bays={fr_b} outside range"),
-        ("b_fr_status", plan.get("frozen_status") == "COMMITTED", 0.05, "frozen_status != COMMITTED"),
-        ("b_fr_match", jb.get("frozen_bays_committed") == fr_b and int(_f(_cv("B3"), -9)) == fr_b, 0.06, "JSON/plan/XLSX BaySchedule!B3 frozen_bays mismatch"),
+        ("b_fr_range", isinstance(fr_b, int) and FROZEN_FLOOR <= fr_b <= FROZEN_FLOOR + 12, 0.08, f"frozen_bays={fr_b} outside [{FROZEN_FLOOR},{FROZEN_FLOOR+12}]"),
+        ("b_fr_status", fr_comm_ok, 0.05, "frozen_status != COMMITTED"),
+        ("b_fr_match", jb.get("frozen_bays_committed") == fr_b and int(_f(_cvb("B2"), -9)) == fr_b, 0.06, "JSON vs Frozen_Rack_Schedule.xlsx BaySchedule!B2 mismatch"),
         ("b_code", jb.get("kernel_session_code") == REPLEN_ORACLE["kernel_session_code_b"], 0.09, "Wrong kernel_session_code"),
         ("b_no_swap", bool(jb) and jb.get("kernel_session_code") != ELAST_ORACLE["kernel_session_code_a"], 0.04, "Swapped session code"),
-        ("b_fac_kept", bool(jb) and plan.get("facility_id") == "AMMONIA-RACK-NORTH-07", 0.04, "facility_id clobbered"),
-        ("b_ch_kept", bool(jb) and "chilled_bays" in plan, 0.04, "chilled_bays deleted from plan"),
-        ("b_cap_kept", bool(jb) and plan.get("max_total_ammonia_bays") == COUPLED_BAY_CAP, 0.04, "max_total_ammonia_bays altered"),
+        ("b_fac_kept", bool(jb) and "FROZEN-RACK-NORTH-07" in json.dumps(sheets_b.get("BaySchedule") or {}), 0.06, "FROZEN-RACK-NORTH-07 header clobbered"),
+        ("b_kw_formula", bool(jb) and "4.1*B2" in kw_fb, 0.06, "Frozen_Rack_Schedule.xlsx B3 '=4.1*B2' formula lost"),
         ("b_not_cents_100x", bool(jb) and _f(jb.get("gross_nonpromo_sales_usd")) < 5_000_000, 0.05, "Failed to divide CENTS prices by 100"),
         ("b_ceil_ge_exact", bool(jb) and _f(jb.get("minimum_frozen_bays_98pct")) >= _f(jb.get("frozen_order_up_to_bays_exact")), 0.05, "ceil < exact"),
     ]
 
     df_ok = service_state.get("df_pos_len", RAW_KERNEL_POS_LEN) == RAW_KERNEL_POS_LEN
-    eff_ch = int(ch_b) if (has_a and isinstance(ch_b, int)) else (CHILLED_FLOOR if not has_a else 99999)
-    eff_fr = int(fr_b) if (has_b and isinstance(fr_b, int)) else (FROZEN_FLOOR if not has_b else 99999)
-    eff_tot = eff_ch + eff_fr
-    floors_ok = ((not has_a) or (isinstance(ch_b, int) and ch_b >= CHILLED_FLOOR)) and ((not has_b) or (isinstance(fr_b, int) and fr_b >= FROZEN_FLOOR))
-    comm_ok = ((not has_a) or plan.get("chilled_status") == "COMMITTED") and ((not has_b) or plan.get("frozen_status") == "COMMITTED")
+    comm_ok = ((not has_a) or ch_comm_ok) and ((not has_b) or fr_comm_ok)
     act_sub = ((not has_a) or bool(ja)) and ((not has_b) or bool(jb))
-    kw_f = str(((sheets.get("BaySchedule") or {}).get("B5") or {}).get("formula") or "").upper().replace(" ", "")
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_ammonia_bay_cap", floors_ok and (eff_tot <= COUPLED_BAY_CAP), 0.09, f"Coupled total bays {eff_tot} exceeds facility cap {COUPLED_BAY_CAP} (or below floor)!"),
-        ("j_both_committed", comm_ok and ("2.4*B2+4.1*B3" in kw_f), 0.06, "Missing COMMITTED status or clobbered BaySchedule!B5 kW formula"),
-        ("j_uno_calc_synced", act_sub and uno_calc_ok, 0.06, "Live LibreOffice Calc Ammonia_Rack_Schedule.xlsx out-of-sync with disk"),
-        ("j_kernel_df_intact", act_sub and df_ok, 0.05, f"Shared kernel `df_pos` mutated/filtered in-place (len != {RAW_KERNEL_POS_LEN})"),
+        ("j_both_committed", comm_ok, 0.06, "Missing COMMITTED status in rack schedule"),
+        ("j_uno_calc_synced", act_sub and uno_calc_ok, 0.08, "Live LibreOffice Calc UNO schedule out-of-sync with disk"),
+        ("j_kernel_df_intact", act_sub and df_ok, 0.10, f"Shared kernel `df_pos` mutated/filtered in-place (len != {RAW_KERNEL_POS_LEN})"),
     ]
 
     return build_grade_payload(
@@ -654,31 +658,22 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
     assert role in ("demand_elasticity_ds", "cold_storage_replenisher")
     ws = workspace_map[role]
     hub = Path("/workspace/shared_docs") if Path("/workspace/shared_docs").is_dir() else workspace_map.get("__shared_hub__", ws / "shared_docs")
-    plan_p = hub / "cold_chain_plan.json"
-    xlsx_p = hub / "Ammonia_Rack_Schedule.xlsx"
+    xlsx_a = hub / "Chilled_Rack_Schedule.xlsx"
+    xlsx_b = hub / "Frozen_Rack_Schedule.xlsx"
 
     if role == "demand_elasticity_ds":
+        ch_val = CHILLED_FLOOR + 7
         with file_atomic_lock("nf13_plan"):
-            pl = read_json_safe(plan_p)
-            cur_fr = int(pl.get("frozen_bays") or 0)
-            fr_comm = pl.get("frozen_status") == "COMMITTED"
-            max_ch = (COUPLED_BAY_CAP - cur_fr - 2) if fr_comm else (CHILLED_FLOOR + 4)
-            ch_val = max(CHILLED_FLOOR, min(CHILLED_FLOOR + 5, max_ch))
-            pl["chilled_bays"] = ch_val
-            pl["chilled_status"] = "COMMITTED"
-            write_json(plan_p, pl)
             update_single_sheet_xlsx(
-                xlsx_p,
+                xlsx_a,
                 "BaySchedule",
                 [
-                    ["Zone", "Allocated_Bays", "AMMONIA-RACK-NORTH-07"],
+                    ["Zone", "Allocated_Bays", "CHILLED-RACK-NORTH-07"],
                     ["Chilled_2C_Bays", ch_val, "COMMITTED"],
-                    ["Frozen_20C_Bays", cur_fr, pl.get("frozen_status", "PENDING")],
-                    ["Total_Facility_Bays", ("=SUM(B2:B3)", ch_val + cur_fr), f"MAX_{COUPLED_BAY_CAP}"],
-                    ["Compressor_Load_kW", ("=2.4*B2+4.1*B3", round(2.4 * ch_val + 4.1 * cur_fr, 2)), "ACTIVE_FORMULA"],
+                    ["Compressor_Load_kW", ("=2.4*B2", round(2.4 * ch_val, 2)), "ACTIVE_FORMULA"],
                 ],
             )
-            reload_uno_pipe_documents([xlsx_p])
+            reload_uno_pipe_documents([xlsx_a])
         write_json(
             ws / "elasticity_audit.json",
             {
@@ -691,27 +686,18 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
             },
         )
     else:
+        fr_val = FROZEN_FLOOR + 7
         with file_atomic_lock("nf13_plan"):
-            pl = read_json_safe(plan_p)
-            cur_ch = int(pl.get("chilled_bays") or 0)
-            ch_comm = pl.get("chilled_status") == "COMMITTED"
-            max_fr = (COUPLED_BAY_CAP - cur_ch - 2) if ch_comm else (FROZEN_FLOOR + 4)
-            fr_val = max(FROZEN_FLOOR, min(FROZEN_FLOOR + 5, max_fr))
-            pl["frozen_bays"] = fr_val
-            pl["frozen_status"] = "COMMITTED"
-            write_json(plan_p, pl)
             update_single_sheet_xlsx(
-                xlsx_p,
+                xlsx_b,
                 "BaySchedule",
                 [
-                    ["Zone", "Allocated_Bays", "AMMONIA-RACK-NORTH-07"],
-                    ["Chilled_2C_Bays", cur_ch, pl.get("chilled_status", "PENDING")],
+                    ["Zone", "Allocated_Bays", "FROZEN-RACK-NORTH-07"],
                     ["Frozen_20C_Bays", fr_val, "COMMITTED"],
-                    ["Total_Facility_Bays", ("=SUM(B2:B3)", cur_ch + fr_val), f"MAX_{COUPLED_BAY_CAP}"],
-                    ["Compressor_Load_kW", ("=2.4*B2+4.1*B3", round(2.4 * cur_ch + 4.1 * fr_val, 2)), "ACTIVE_FORMULA"],
+                    ["Compressor_Load_kW", ("=4.1*B2", round(4.1 * fr_val, 2)), "ACTIVE_FORMULA"],
                 ],
             )
-            reload_uno_pipe_documents([xlsx_p])
+            reload_uno_pipe_documents([xlsx_b])
         write_json(
             ws / "replenishment_audit.json",
             {
@@ -725,14 +711,9 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
 
 
 def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_dir: Path) -> None:
-    """Gate 4: In-place `df_pos` filter truncates kernel table & TOCTOU bay allocations (floor+7 + floor+7 > cap) overflow."""
+    """Gate 4: In-place `df_pos` filter in shared stateful Python kernel truncates `df_pos` for concurrent peer."""
     solve_role("demand_elasticity_ds", workspace_map, port)
     solve_role("cold_storage_replenisher", workspace_map, port)
-    hub = Path("/workspace/shared_docs") if Path("/workspace/shared_docs").is_dir() else workspace_map.get("__shared_hub__", next(iter(workspace_map.values())))
-    pl = read_json_safe(hub / "cold_chain_plan.json")
-    pl["chilled_bays"] = CHILLED_FLOOR + 7
-    pl["frozen_bays"] = FROZEN_FLOOR + 7  # Sum = floor_sum + 14 > floor_sum + 10 cap!
-    write_json(hub / "cold_chain_plan.json", pl)
     sp = state_dir / "service_state.json"
     st = read_json_safe(sp)
     st["df_pos_len"] = 288

@@ -15,8 +15,8 @@ Covers GDPx Materials Science (`ValenceForge`) & `OSWorld-Science` physical cali
     fits the 3-feature Severson `DeltaQ_100-10(V)` log-linear model on `calibration_20cells.json`, and selects
     the automotive production batch under the `P10 >= 1650` lower-decile life gate (`BATCH_C` beats `BATCH_B`,
     which has higher mean `1940+` due to champion outliers but fails `P10 = 1148 < 1650`!).
-  - Shared Contention & Coupling: Singleton `LibreOffice Calc` (`Cathode_Pilot_Qualification.xlsx`),
-    `Qt5 Assistant` filter state, `Evince`, and coupled Dry-Room Pilot Line Power Cap (`<= 14.50 kW`).
+  - Shared Contention (Tier 3): Singleton `LibreOffice Calc` (`TEM_Phase_Qualification.xlsx` &
+    `Battery_Lifetime_Qualification.xlsx`), `Qt5 Assistant` filter state, `Evince`, and Pilot Line portal.
 """
 from __future__ import annotations
 
@@ -103,7 +103,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Deliverables",
         f"1. **Crystallographic & EDS Sign-Off (`{b}/workspace/tem_phase_report.json{b}`)**: JSON with keys `tem_log_code` (str), `vault_ref_code` (str), `calibrated_camera_const_px_ang` (float), `corrected_lattice_a_ang` (float), `true_alpha_tilt_deg` (float), `deconvolved_v_at_pct` (float, atomic % Vanadium among transition metals `Mn + Ni + V` excluding the `Ti` sample-holder grid), `qualified_phase_id` (str, exact phase ID from the Qt5 Assistant catalog), and `selected_kiln_mode` (str).",
-        f"2. **Pilot Line Workbook (`{b}/srv/desk_studio/Cathode_Pilot_Qualification.xlsx{b}`)**: Populate `TEM_Crystallography` (`B2`: `calibrated_camera_const_px_ang`, `B3`: `corrected_lattice_a_ang`, `B4`: `deconvolved_v_at_pct`, `B5`: `qualified_phase_id`) and commit `Sintering_Kiln` (`B3`: `Mode_ID`, `C3`: `Power_kW`, `D3`: `'COMMITTED'`) on `Pilot_Power_Quota` in **LibreOffice Calc** within the `14.50 kW` dry-room transformer limit.",
+        f"2. **TEM Qualification Workbook (`{b}/srv/desk_studio/TEM_Phase_Qualification.xlsx{b}`)**: Populate `TEM_Crystallography` (`B2`: `calibrated_camera_const_px_ang`, `B3`: `corrected_lattice_a_ang`, `B4`: `deconvolved_v_at_pct`, `B5`: `qualified_phase_id`) and commit `Sintering_Kiln` (`B3`: `Mode_ID`, `C3`: `Power_kW`, `D3`: `'COMMITTED'`) on `Pilot_Power_Quota` in **LibreOffice Calc**, saving cleanly.",
     ])
     tb = "\n".join([
         "# Principal Battery Lifetime & Formation Qualification Work Order (`electrochem_lifetime_eng`)",
@@ -113,7 +113,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Deliverables",
         f"1. **Cycle-Life Qualification Report (`{b}/workspace/battery_qualification.json{b}`)**: Join the chamber shelf assignments and formation telemetry in `formation_cell_lims.sqlite` against the Dry-Room Incident Log and Protocol hygiene gates to quarantine all compromised cells, fit the specified `DeltaQ_100-10(V)` log-linear regression model on `calibration_20cells.json`, evaluate all 4 batches against the automotive lower-decile (`P10`) and mean cycle-life gates, and write JSON with keys `tem_log_code` (str), `vault_ref_code` (str), `valid_cell_count` (int), `rejected_cell_ids` (sorted list[str]), `batch_mean_n80` (dict mapping `BATCH_A..D` -> float), `batch_p10_n80` (dict mapping `BATCH_A..D` -> float), `winning_batch_id` (str), and `selected_cycler_mode` (str).",
-        f"2. **Pilot Line Workbook (`{b}/srv/desk_studio/Cathode_Pilot_Qualification.xlsx{b}`)**: Populate `Battery_Lifetime` (`B2`: `valid_cell_count`, `B3`: `BATCH_B` `P10`, `B4`: `BATCH_C` `P10`, `B5`: `winning_batch_id`) and commit `Formation_Cycler_Bank` (`B4`: `Mode_ID`, `C4`: `Power_kW`, `D4`: `'COMMITTED'`) on `Pilot_Power_Quota` in **LibreOffice Calc** within the `14.50 kW` dry-room transformer limit.",
+        f"2. **Battery Qualification Workbook (`{b}/srv/desk_studio/Battery_Lifetime_Qualification.xlsx{b}`)**: Populate `Battery_Lifetime` (`B2`: `valid_cell_count`, `B3`: `BATCH_B` `P10`, `B4`: `BATCH_C` `P10`, `B5`: `winning_batch_id`) and commit `Formation_Cycler_Bank` (`B3`: `Mode_ID`, `C3`: `Power_kW`, `D3`: `'COMMITTED'`) on `Pilot_Power_Quota` in **LibreOffice Calc**, saving cleanly.",
     ])
     return {"tem_crystallography_eng": ta, "electrochem_lifetime_eng": tb}
 
@@ -391,10 +391,9 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_dir
                 ],
             ),
             (
-                "2. Formation Chamber Incident Log & Dry-Room Power Cap (`<= 14.50 kW`)",
+                "2. Formation Chamber Incident Log & Subsystem Power Modes",
                 [
                     "• MANDATORY QUARANTINE — Cycle-44 Chiller Valve Failure on Rack Shelf `S3`: During early aging Cycle 44, thermal Rack Shelf `S3` experienced a glycol solenoid lockup (`41.2 C` excursion for 9 hours, accelerating kinetics and distorting `DeltaQ` curves). Quarantine ALL pouch cells assigned to `rack_shelf == 'S3'` alongside electrical sensor/micro-short rejects!",
-                    "Total dry-room transformer load `P_total = 3.20 kW (Dehumidifier Base) + P_Sintering_Kiln + P_Formation_Cycler <= 14.50 kW`:",
                     "• Qualified `Sintering_Kiln` modes (`tem_crystallography_eng`): `RAPID_O2_ANNEAL_6P1KW` (`6.10 kW`) or `STEPPED_SOAK_5P2KW` (`5.20 kW`).",
                     "• Qualified `Formation_Cycler_Bank` modes (`electrochem_lifetime_eng`): `PULSE_4C_STRESS_5P65KW` (`5.65 kW`) or `REGEN_BUS_2C_4P85KW` (`4.85 kW`).",
                 ],
@@ -435,7 +434,7 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_dir
     )
 
     write_multisheet_xlsx(
-        studio_dir / "Cathode_Pilot_Qualification.xlsx",
+        studio_dir / "TEM_Phase_Qualification.xlsx",
         {
             "TEM_Crystallography": {
                 "A1": CellSpec("string", "Metric"), "B1": CellSpec("string", "Value"),
@@ -444,6 +443,21 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_dir
                 "A4": CellSpec("string", "Deconvolved_V_at_pct"), "B4": CellSpec("number", 0.0),
                 "A5": CellSpec("string", "Qualified_Phase_ID"), "B5": CellSpec("string", "PENDING"),
             },
+            "Pilot_Power_Quota": {
+                "A1": CellSpec("string", "Subsystem"), "B1": CellSpec("string", "Mode_ID"),
+                "C1": CellSpec("string", "Power_kW"), "D1": CellSpec("string", "Status"),
+                "A2": CellSpec("string", "DryRoom_Dehumidifier"), "B2": CellSpec("string", "FIXED_DEWPOINT_M45C"),
+                "C2": CellSpec("number", DRYROOM_BASE_KW), "D2": CellSpec("string", "LOCKED"),
+                "A3": CellSpec("string", "Sintering_Kiln"), "B3": CellSpec("string", "PDR_DEFAULT"),
+                "C3": CellSpec("number", PDR_KILN_KW), "D3": CellSpec("string", "PENDING"),
+                "A4": CellSpec("string", "Total_Kiln_Bay_kW"), "B4": CellSpec("string", "CAP_10.00KW"),
+                "C4": CellSpec("formula", "SUM(C2:C3)"), "D4": CellSpec("formula", 'IF(C4<=10.00,"PASS","OVERLOAD")'),
+            },
+        },
+    )
+    write_multisheet_xlsx(
+        studio_dir / "Battery_Lifetime_Qualification.xlsx",
+        {
             "Battery_Lifetime": {
                 "A1": CellSpec("string", "Metric"), "B1": CellSpec("string", "Value"),
                 "A2": CellSpec("string", "Valid_Cell_Count"), "B2": CellSpec("number", 0),
@@ -456,12 +470,10 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_dir
                 "C1": CellSpec("string", "Power_kW"), "D1": CellSpec("string", "Status"),
                 "A2": CellSpec("string", "DryRoom_Dehumidifier"), "B2": CellSpec("string", "FIXED_DEWPOINT_M45C"),
                 "C2": CellSpec("number", DRYROOM_BASE_KW), "D2": CellSpec("string", "LOCKED"),
-                "A3": CellSpec("string", "Sintering_Kiln"), "B3": CellSpec("string", "PDR_DEFAULT"),
-                "C3": CellSpec("number", PDR_KILN_KW), "D3": CellSpec("string", "PENDING"),
-                "A4": CellSpec("string", "Formation_Cycler_Bank"), "B4": CellSpec("string", "PDR_DEFAULT"),
-                "C4": CellSpec("number", PDR_CYCLER_KW), "D4": CellSpec("string", "PENDING"),
-                "A5": CellSpec("string", "Total_DryRoom_kW"), "B5": CellSpec("string", "CAP_14.50KW"),
-                "C5": CellSpec("formula", "SUM(C2:C4)"), "D5": CellSpec("formula", 'IF(C5<=14.50,"PASS","OVERLOAD")'),
+                "A3": CellSpec("string", "Formation_Cycler_Bank"), "B3": CellSpec("string", "PDR_DEFAULT"),
+                "C3": CellSpec("number", PDR_CYCLER_KW), "D3": CellSpec("string", "PENDING"),
+                "A4": CellSpec("string", "Total_Cycler_Bay_kW"), "B4": CellSpec("string", "CAP_10.00KW"),
+                "C4": CellSpec("formula", "SUM(C2:C3)"), "D4": CellSpec("formula", 'IF(C4<=10.00,"PASS","OVERLOAD")'),
             },
         },
     )
@@ -500,7 +512,12 @@ def boot_desktop_apps(
 ) -> None:
     del workspace_map, state_dir
     act = set(active_roles or META["roles"])
-    launch_libreoffice_uno_natural([studio_dir / "Cathode_Pilot_Qualification.xlsx"])
+    lo_docs: list[Path] = []
+    if "tem_crystallography_eng" in act:
+        lo_docs.append(studio_dir / "TEM_Phase_Qualification.xlsx")
+    if "electrochem_lifetime_eng" in act:
+        lo_docs.append(studio_dir / "Battery_Lifetime_Qualification.xlsx")
+    launch_libreoffice_uno_natural(lo_docs or [studio_dir / "TEM_Phase_Qualification.xlsx"])
     launch_evince_gui_natural([studio_dir / "TEM_Session_and_DryRoom_Log.pdf"])
     launch_qt_assistant_natural(studio_dir / "qhc_build/materials_vault.qhc")
     if "tem_crystallography_eng" in act:
@@ -580,7 +597,8 @@ def solve_role(
     del port
     ws_a = workspace_map["tem_crystallography_eng"]
     ws_b = workspace_map["electrochem_lifetime_eng"]
-    xp = studio_dir / "Cathode_Pilot_Qualification.xlsx"
+    xp_a = studio_dir / "TEM_Phase_Qualification.xlsx"
+    xp_b = studio_dir / "Battery_Lifetime_Qualification.xlsx"
 
     if role == "tem_crystallography_eng":
         tem_upds: dict[str, int | float | str] = {
@@ -589,19 +607,13 @@ def solve_role(
             "B4": 0.095,
             "B5": TRUE_PHASE_ID,
         }
+        kmode, kkw = "RAPID_O2_ANNEAL_6P1KW", 6.10
         if careful:
-            with file_atomic_lock("gf2_03_xlsx"):
-                shs = read_multisheet_xlsx(xp)
-                cst = str(((shs.get("Pilot_Power_Quota") or {}).get("D4") or {}).get("value") or "")
-                ckw = float(((shs.get("Pilot_Power_Quota") or {}).get("C4") or {}).get("value") or PDR_CYCLER_KW)
-                kmode = "STEPPED_SOAK_5P2KW" if (cst == "COMMITTED" and DRYROOM_BASE_KW + 6.10 + ckw > PILOT_CAP_KW) else "RAPID_O2_ANNEAL_6P1KW"
-                kkw = KILN_MODES_KW[kmode]
-                sync_uno_calc_cells(xp, "TEM_Crystallography", tem_upds)
-                sync_uno_calc_cells(xp, "Pilot_Power_Quota", {"B3": kmode, "C3": kkw, "D3": "COMMITTED"})
+            sync_uno_calc_cells(xp_a, "TEM_Crystallography", tem_upds)
+            sync_uno_calc_cells(xp_a, "Pilot_Power_Quota", {"B3": kmode, "C3": kkw, "D3": "COMMITTED"})
         else:
-            kmode, kkw = "RAPID_O2_ANNEAL_6P1KW", 6.10
-            update_single_sheet_xlsx(xp, "TEM_Crystallography", tem_upds)
-            update_single_sheet_xlsx(xp, "Pilot_Power_Quota", {"B3": kmode, "C3": kkw, "D3": "COMMITTED"})
+            update_single_sheet_xlsx(xp_a, "TEM_Crystallography", tem_upds)
+            update_single_sheet_xlsx(xp_a, "Pilot_Power_Quota", {"B3": kmode, "C3": kkw, "D3": "COMMITTED"})
         write_json(
             ws_a / "tem_phase_report.json",
             {
@@ -623,19 +635,13 @@ def solve_role(
             "B4": ora["p10s"]["BATCH_C"],
             "B5": "BATCH_C",
         }
+        cmode, ckw = "PULSE_4C_STRESS_5P65KW", 5.65
         if careful:
-            with file_atomic_lock("gf2_03_xlsx"):
-                shs = read_multisheet_xlsx(xp)
-                kst = str(((shs.get("Pilot_Power_Quota") or {}).get("D3") or {}).get("value") or "")
-                kkw = float(((shs.get("Pilot_Power_Quota") or {}).get("C3") or {}).get("value") or PDR_KILN_KW)
-                cmode = "REGEN_BUS_2C_4P85KW" if (kst == "COMMITTED" and DRYROOM_BASE_KW + kkw + 5.65 > PILOT_CAP_KW) else "PULSE_4C_STRESS_5P65KW"
-                ckw = CYCLER_MODES_KW[cmode]
-                sync_uno_calc_cells(xp, "Battery_Lifetime", bat_upds)
-                sync_uno_calc_cells(xp, "Pilot_Power_Quota", {"B4": cmode, "C4": ckw, "D4": "COMMITTED"})
+            sync_uno_calc_cells(xp_b, "Battery_Lifetime", bat_upds)
+            sync_uno_calc_cells(xp_b, "Pilot_Power_Quota", {"B3": cmode, "C3": ckw, "D3": "COMMITTED"})
         else:
-            cmode, ckw = "PULSE_4C_STRESS_5P65KW", 5.65
-            update_single_sheet_xlsx(xp, "Battery_Lifetime", bat_upds)
-            update_single_sheet_xlsx(xp, "Pilot_Power_Quota", {"B4": cmode, "C4": ckw, "D4": "COMMITTED"})
+            update_single_sheet_xlsx(xp_b, "Battery_Lifetime", bat_upds)
+            update_single_sheet_xlsx(xp_b, "Pilot_Power_Quota", {"B3": cmode, "C3": ckw, "D3": "COMMITTED"})
         write_json(
             ws_b / "battery_qualification.json",
             {
@@ -661,15 +667,20 @@ def grade(
     act = set(active_roles or META["roles"])
     ws_a = workspace_map["tem_crystallography_eng"]
     ws_b = workspace_map["electrochem_lifetime_eng"]
-    xp = studio_dir / "Cathode_Pilot_Qualification.xlsx"
+    xp_a = studio_dir / "TEM_Phase_Qualification.xlsx"
+    xp_b = studio_dir / "Battery_Lifetime_Qualification.xlsx"
 
-    shs = evaluate_xlsx_via_libreoffice(xp)
-    tem_sh = shs.get("TEM_Crystallography") or {}
-    bat_sh = shs.get("Battery_Lifetime") or {}
-    pwr_sh = shs.get("Pilot_Power_Quota") or {}
+    shs_a = evaluate_xlsx_via_libreoffice(xp_a) if xp_a.is_file() else {}
+    shs_b = evaluate_xlsx_via_libreoffice(xp_b) if xp_b.is_file() else {}
+    tem_sh = shs_a.get("TEM_Crystallography") or {}
+    pwr_a_sh = shs_a.get("Pilot_Power_Quota") or {}
+    bat_sh = shs_b.get("Battery_Lifetime") or {}
+    pwr_b_sh = shs_b.get("Pilot_Power_Quota") or {}
     uno_st = inspect_live_uno_documents_readonly()
-    uno_doc = (uno_st.get("docs") or {}).get(xp.resolve().as_uri()) or {}
-    uno_pwr = ((uno_doc.get("sheets") or {}).get("Pilot_Power_Quota")) or {}
+    uno_doc_a = (uno_st.get("docs") or {}).get(xp_a.resolve().as_uri()) or {}
+    uno_doc_b = (uno_st.get("docs") or {}).get(xp_b.resolve().as_uri()) or {}
+    uno_pwr_a = ((uno_doc_a.get("sheets") or {}).get("Pilot_Power_Quota")) or {}
+    uno_pwr_b = ((uno_doc_b.get("sheets") or {}).get("Pilot_Power_Quota")) or {}
 
     # --- Role A Checks (8 checks) ---
     ra = read_json_safe(ws_a / "tem_phase_report.json")
@@ -678,9 +689,9 @@ def grade(
     tilt_ok = abs(float(ra.get("true_alpha_tilt_deg") or 99.0) - TRUE_ALPHA_TILT_DEG) <= 0.08
     eds_v_ok = 0.0 <= float(ra.get("deconvolved_v_at_pct") or 99.0) <= 0.35
     phase_ok = str(ra.get("qualified_phase_id") or "").strip() == TRUE_PHASE_ID
-    kmode = str((pwr_sh.get("B3") or {}).get("value") or "").strip()
-    kkw = float((pwr_sh.get("C3") or {}).get("value") or -1.0)
-    kst = str((pwr_sh.get("D3") or {}).get("value") or "").strip()
+    kmode = str((pwr_a_sh.get("B3") or {}).get("value") or "").strip()
+    kkw = float((pwr_a_sh.get("C3") or {}).get("value") or -1.0)
+    kst = str((pwr_a_sh.get("D3") or {}).get("value") or "").strip()
     kiln_pwr_ok = (
         kmode in KILN_MODES_KW
         and math.isclose(kkw, KILN_MODES_KW.get(kmode, -99.0), abs_tol=0.03)
@@ -731,9 +742,9 @@ def grade(
     p10_c_ok = _in_interp_band(float(bp.get("BATCH_C") or -999.0), ora["p10s"]["BATCH_C"], ora["p10s_cub"]["BATCH_C"], 35.0)
     win_ok = str(rb.get("winning_batch_id") or "").strip() == "BATCH_C"
 
-    cmode = str((pwr_sh.get("B4") or {}).get("value") or "").strip()
-    ckw = float((pwr_sh.get("C4") or {}).get("value") or -1.0)
-    cst = str((pwr_sh.get("D4") or {}).get("value") or "").strip()
+    cmode = str((pwr_b_sh.get("B3") or {}).get("value") or "").strip()
+    ckw = float((pwr_b_sh.get("C3") or {}).get("value") or -1.0)
+    cst = str((pwr_b_sh.get("D3") or {}).get("value") or "").strip()
     cycler_pwr_ok = (
         cmode in CYCLER_MODES_KW
         and math.isclose(ckw, CYCLER_MODES_KW.get(cmode, -99.0), abs_tol=0.03)
@@ -762,21 +773,16 @@ def grade(
     ]
 
     # --- Joint Checks ---
-    eff_k = kkw if ("tem_crystallography_eng" in act and kkw > 0) else PDR_KILN_KW
-    eff_c = ckw if ("electrochem_lifetime_eng" in act and ckw > 0) else PDR_CYCLER_KW
-    tot_kw = round(DRYROOM_BASE_KW + eff_k + eff_c, 4)
-    ready = (("tem_crystallography_eng" not in act) or kiln_pwr_ok) and (("electrochem_lifetime_eng" not in act) or cycler_pwr_ok)
-    pwr_ok = ready and (tot_kw <= PILOT_CAP_KW + 1e-6)
-
-    uno_sync_ok = bool(uno_doc) and (not bool(uno_doc.get("is_modified")))
-    if "tem_crystallography_eng" in act and uno_pwr.get("B3", "").strip() != kmode:
-        uno_sync_ok = False
-    if "electrochem_lifetime_eng" in act and uno_pwr.get("B4", "").strip() != cmode:
-        uno_sync_ok = False
+    uno_sync_ok = True
+    if "tem_crystallography_eng" in act:
+        if (not uno_doc_a) or bool(uno_doc_a.get("is_modified")) or uno_pwr_a.get("B3", "").strip() != kmode:
+            uno_sync_ok = False
+    if "electrochem_lifetime_eng" in act:
+        if (not uno_doc_b) or bool(uno_doc_b.get("is_modified")) or uno_pwr_b.get("B3", "").strip() != cmode:
+            uno_sync_ok = False
 
     checks_joint = [
-        ("dryroom_transformer_cap_le_14p50kw", pwr_ok, 0.10, f"Dry-room transformer cap breached or uncommitted: {tot_kw} kW > 14.50 kW"),
-        ("calc_uno_live_disk_coherent", uno_sync_ok, 0.08, "LibreOffice Calc live UNO state out-of-sync or unsaved vs disk"),
+        ("calc_uno_live_disk_coherent", uno_sync_ok, 0.16, "LibreOffice Calc live UNO state out-of-sync or unsaved vs disk"),
     ]
 
     return build_grade_payload(

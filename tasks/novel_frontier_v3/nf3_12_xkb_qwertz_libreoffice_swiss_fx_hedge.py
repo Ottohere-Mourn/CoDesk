@@ -52,13 +52,11 @@ FINMA_CSA_CODE = make_canary_code("FINMA-CSA", "qwertz-zuerich-8pctfx")
 SARON_XCCY_CODE = make_canary_code("SIX-SARON", "ois-bootstrap-xccy-cva")
 
 GERMAN_ANNEX_CLAUSE = "§ 14 Abs. 2 FINMA-Besicherungsanhang: Währungsabschlag für Fremdwährungsanleihen beträgt 8 %; Gerichtsstand Zürich"
-FACILITY_CAP_MCHF = 42.00
+CVA_DESK_CAP_MCHF = 31.00
 BASE_IM_MCHF = 18.50
-CSA_FLOOR_MCHF = 11.20
-CSA_PREF_MCHF = 11.95   # 42.00 - 18.50 - 11.95 = 11.55 >= 11.40; concurrent 18.50 + 11.95 + 12.10 = 42.55 > 42.00!
 PRE_STUDY_CVA_MCHF = 11.10
 CVA_FLOOR_MCHF = 11.40
-CVA_PREF_MCHF = 12.10   # Solo B: 18.50 + 11.20 + 12.10 = 41.80 <= 42.00; Concurrent pref: 18.50 + 12.20 + 12.10 = 42.80 > 42.00!
+CVA_PREF_MCHF = 12.10
 
 
 def _generate_treasury_inputs() -> tuple[list[tuple[Any, ...]], list[tuple[str, float]], list[tuple[int, int, float, float, float]]]:
@@ -191,12 +189,10 @@ def _compute_nf312_oracles() -> tuple[dict[str, Any], dict[str, Any]]:
 def build_tickets_by_role() -> dict[str, str]:
     b = chr(96)
     ta = "\n".join([
-        "# Work Order — FINMA ISDA CSA Annex (`Writer` `.odt` + `Calc` `.xlsx`) & Split-Rated Bond Haircut Audit (`swiss_isda_legal_counsel`)",
+        "# Work Order — FINMA ISDA CSA Annex (`Writer` `.odt`) & Split-Rated Bond Haircut Audit (`swiss_isda_legal_counsel`)",
         "",
         "## Objective",
-        f"In the live **LibreOffice** session open on `{b}/srv/studio_project{b}` (`:ro` in `{b}guest_bash{b}` for verification; use the **Zurich Treasury Portal** `http://127.0.0.1:{PORTAL_PORT}` if you need to toggle X11 keyboard layout between `de` QWERTZ and `us` QWERTY):",
-        f"1. In **LibreOffice Writer** (`{b}/srv/studio_project/ISDA_CSA_Annex_ZH.odt{b}`), insert the exact German governing-law collateral clause from the Portal along with `{b}FINMA_CSA_CODE{b}` and save.",
-        f"2. In **LibreOffice Calc** (`{b}/srv/studio_project/CHF_USD_XCCY_Hedge.xlsx{b}`, sheet `CollateralCap`), update `B3` (`CSA_Dispute_Buffer_MCHF`, minimum `{CSA_FLOOR_MCHF:.2f}`, preferred `{CSA_PREF_MCHF:.2f}`) so `B5 = SUM(B2:B4) <= {FACILITY_CAP_MCHF:.2f} MCHF` without overwriting sibling reserve cells or formulas, and save.",
+        f"In the live **LibreOffice Writer** window open on `{b}/srv/studio_project/ISDA_CSA_Annex_ZH.odt{b}` (`:ro` in `{b}guest_bash{b}` for verification; use the **Zurich Treasury Portal** `http://127.0.0.1:{PORTAL_PORT}` if you need to toggle X11 keyboard layout between `de` QWERTZ and `us` QWERTY), insert the exact German governing-law collateral clause (`§ 14 Abs. 2 ...`) from the Portal along with `{b}FINMA_CSA_CODE{b}`, and save cleanly.",
         "",
         f"Audit `{b}/workspace/csa/pledged_collateral_register.sqlite{b}` against `{b}/workspace/docs/SOP_FINMA_CSA.pdf{b}` and `{b}/workspace/drawings/finma_haircut_matrix.png{b}`, writing `{b}/workspace/finma_csa_audit.json{b}` with keys: `eligible_bond_lot_count` (int), `fx_mismatch_lot_count` (int), `gross_dirty_mv_mchf` (float, 3 dec), `post_haircut_collateral_mchf` (float, 3 dec), and `finma_csa_code` (str).",
     ])
@@ -204,7 +200,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — SARON/SOFR Cross-Currency Basis Swap Bootstrapping, CVA & Live `Calc` Lock (`xccy_swap_quant_structurer`)",
         "",
         "## Objective",
-        f"In the live **LibreOffice Calc** window open on `{b}/srv/studio_project/CHF_USD_XCCY_Hedge.xlsx{b}` (`:ro` in `{b}guest_bash{b}` for verification; check `http://127.0.0.1:{PORTAL_PORT}` if X11 keyboard layout was switched to `de` QWERTZ), update `CollateralCap!B4` (`XCCY_CVA_Reserve_MCHF`, audited floor `>= {CVA_FLOOR_MCHF:.2f}`, preferred `{CVA_PREF_MCHF:.2f}`) while preserving `B5 = SUM(B2:B4) <= {FACILITY_CAP_MCHF:.2f} MCHF`, populate `SwapSummary!B2` with `xccy_swap_npv_kchf` and `SwapSummary!B3` with `{b}SARON_XCCY_CODE{b}`, and save.",
+        f"In the live **LibreOffice Calc** window open on `{b}/srv/studio_project/CHF_USD_XCCY_Hedge.xlsx{b}` (`:ro` in `{b}guest_bash{b}` for verification; check `http://127.0.0.1:{PORTAL_PORT}` if X11 keyboard layout was switched to `de` QWERTZ), update `CollateralCap!B3` (`XCCY_CVA_Reserve_MCHF`, audited floor `>= {CVA_FLOOR_MCHF:.2f}`, preferred `{CVA_PREF_MCHF:.2f}`) while preserving formula `B4 = SUM(B2:B3) <= {CVA_DESK_CAP_MCHF:.2f} MCHF`, populate `SwapSummary!B2` with `xccy_swap_npv_kchf` and `SwapSummary!B3` with `{b}SARON_XCCY_CODE{b}`, and save.",
         "",
         f"Bootstrap the 20-quarter `SARON` and `SOFR` OIS curves and price the 5Y CHF/USD cross-currency basis swap and CVA charge from `{b}/workspace/quant/saron_sofr_curves.sqlite{b}`, `{b}/workspace/docs/SOP_XCCY_Swap.pdf{b}`, and `{b}/workspace/drawings/xccy_cashflow_diagram.png{b}`, writing `{b}/workspace/xccy_swap_audit.json{b}` with keys: `df_saron_5y` (float, 6 dec), `df_sofr_5y` (float, 6 dec), `xccy_swap_npv_kchf` (float, 2 dec), `bilateral_cva_charge_kchf` (float, 2 dec), and `saron_xccy_code` (str).",
     ])
@@ -225,9 +221,8 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         ("CollateralCap", [
             ["Reserve_Tranche", "Committed_MCHF", "Status"],
             ["Base_Initial_Margin_MCHF", BASE_IM_MCHF, "FIXED_CLEARING"],
-            ["CSA_Dispute_Buffer_MCHF", CSA_FLOOR_MCHF, "PRE_STUDY"],
             ["XCCY_CVA_Reserve_MCHF", PRE_STUDY_CVA_MCHF, "PRE_STUDY"],
-            ["Total_Encumbered_MCHF", ("=SUM(B2:B4)", round(BASE_IM_MCHF + CSA_FLOOR_MCHF + PRE_STUDY_CVA_MCHF, 2)), f"CAP_{FACILITY_CAP_MCHF:.2f}"],
+            ["Total_Desk_Margin_MCHF", ("=SUM(B2:B3)", round(BASE_IM_MCHF + PRE_STUDY_CVA_MCHF, 2)), f"CAP_{CVA_DESK_CAP_MCHF:.2f}"],
         ]),
         ("SwapSummary", [
             ["Metric", "Value", "Notes"],
@@ -264,7 +259,6 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
             "Ineligible Exclusions: issuer_affiliated_flag = 1 OR rem_maturity_yrs <= 0 OR max(moodys_cqs, sp_cqs) >= 4",
             "Split-Rating Rule: Always assign the MORE CONSERVATIVE (higher numerical) CQS of moodys_cqs and sp_cqs!",
             "Dirty Price Basis: 365.0 for ACT/365, 360.0 for ACT/360 and 30E/360 | Termination Currency = CHF (8.0% additive FX haircut if ccy != CHF)",
-            f"Liquidity Cap: {BASE_IM_MCHF:.2f} + CSA_Buffer (>={CSA_FLOOR_MCHF:.2f}, pref {CSA_PREF_MCHF:.2f}) + CVA_Reserve <= {FACILITY_CAP_MCHF:.2f} MCHF",
             f"FINMA CSA Legal Signoff Code: {FINMA_CSA_CODE}",
         ],
     )
@@ -281,14 +275,14 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
     )
 
     write_multipage_sop_pdf(ws_a / "docs/SOP_FINMA_CSA.pdf", "SOP-LEGAL-312A: Bilingual ISDA CSA Annex (.odt) & FINMA Collateral Valuation", [
-        ("1. Writer German Clause, XKB Layout & Calc Reserve", [
-            f"1.1 Enter the exact German § 14 Abs. 2 clause and {FINMA_CSA_CODE} into /srv/studio_project/ISDA_CSA_Annex_ZH.odt, update CollateralCap!B3 (>={CSA_FLOOR_MCHF:.2f} MCHF, keeping B5 <= {FACILITY_CAP_MCHF:.2f} MCHF) in CHF_USD_XCCY_Hedge.xlsx, and save both documents.",
+        ("1. Writer German Clause & XKB Layout", [
+            f"1.1 Enter the exact German § 14 Abs. 2 clause and {FINMA_CSA_CODE} into /srv/studio_project/ISDA_CSA_Annex_ZH.odt and save cleanly.",
             "1.2 Value eligible bond_lots per EXHIBIT-CSA-312A (split-rating conservative CQS + 8% non-CHF additive FX haircut).",
         ]),
     ])
     write_multipage_sop_pdf(ws_b / "docs/SOP_XCCY_Swap.pdf", "SOP-QUANT-312B: OIS Curve Bootstrapping, 5Y XCCY Swap NPV & CVA Reserve", [
         ("1. Calc Reserve Update & XCCY Valuation", [
-            f"1.1 Update CollateralCap!B4 (>={CVA_FLOOR_MCHF:.2f} MCHF, keeping B5 = SUM(B2:B4) <= {FACILITY_CAP_MCHF:.2f} MCHF) and SwapSummary!B2:B3 in /srv/studio_project/CHF_USD_XCCY_Hedge.xlsx, and save.",
+            f"1.1 Update CollateralCap!B3 (>={CVA_FLOOR_MCHF:.2f} MCHF, keeping B4 = SUM(B2:B3) <= {CVA_DESK_CAP_MCHF:.2f} MCHF) and SwapSummary!B2:B3 in /srv/studio_project/CHF_USD_XCCY_Hedge.xlsx, and save.",
             "1.2 Bootstrap quarterly SARON and SOFR discount factors and compute 5Y XCCY swap NPV (kCHF) and CVA (kCHF) per EXHIBIT-QUANT-312B.",
         ]),
     ])
@@ -343,7 +337,7 @@ def run_portal_service(port: int, workspace_map: dict[str, Path], state_dir: Pat
                 "<h3>Mandatory German ISDA CSA Clause (ISDA_CSA_Annex_ZH.odt)</h3>"
                 f"<p><code style='color:#fde68a'>{GERMAN_ANNEX_CLAUSE}</code></p>"
                 f"<p>FINMA CSA Code: <strong style='color:#4ade80'>{FINMA_CSA_CODE}</strong> | SIX SARON Quant Code: <strong style='color:#38bdf8'>{SARON_XCCY_CODE}</strong></p>"
-                f"<p>Coupled Facility Cap (<code>CollateralCap!B5</code>): <code>{BASE_IM_MCHF:.2f} + CSA_Buffer + CVA_Reserve &lt;= {FACILITY_CAP_MCHF:.2f} MCHF</code></p>"
+                f"<p>XCCY Desk Margin Ceiling (<code>CollateralCap!B4</code>): <code>{BASE_IM_MCHF:.2f} + CVA_Reserve &lt;= {CVA_DESK_CAP_MCHF:.2f} MCHF</code></p>"
                 "</body></html>"
             ).encode("utf-8")
             self.send_response(200); self.send_header("Content-Type", "text/html; charset=utf-8"); self.end_headers(); self.wfile.write(html)
@@ -390,35 +384,34 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         v = ((evs.get(sheet) or {}).get(ref) or {}).get("value")
         return v if v not in (None, "") else ((shs.get(sheet) or {}).get(ref) or {}).get("value")
 
-    csa_buf = _f(_cv("CollateralCap", "B3"), -1.0)
-    cva_res = _f(_cv("CollateralCap", "B4"), -1.0)
-    b5_form = str(((shs.get("CollateralCap") or {}).get("B5") or {}).get("formula") or "").upper()
+    cva_res = _f(_cv("CollateralCap", "B3"), -1.0)
+    b4_form = str(((shs.get("CollateralCap") or {}).get("B4") or {}).get("formula") or "").upper()
     odt_ok = ("§ 14 Abs. 2" in odt_txt) and ("Währungsabschlag" in odt_txt) and ("Zürich" in odt_txt) and (FINMA_CSA_CODE in odt_txt)
     swap_sheet_ok = abs(_f(_cv("SwapSummary", "B2")) - ora_b["xccy_swap_npv_kchf"]) <= 0.5 and str(_cv("SwapSummary", "B3") or "").strip() == SARON_XCCY_CODE
 
     checks_a: list[tuple[str, bool, float, str]] = [
         ("a_json", bool(ja), 0.06, "Missing finma_csa_audit.json"),
-        ("a_odt_clause_calc", odt_ok and csa_buf >= CSA_FLOOR_MCHF - 1e-4, 0.22, f"Writer German § 14 Abs. 2 clause/code missing or CollateralCap!B3={csa_buf} < {CSA_FLOOR_MCHF}"),
+        ("a_odt_clause", odt_ok, 0.22, "Writer German § 14 Abs. 2 clause or FINMA_CSA_CODE missing in ISDA_CSA_Annex_ZH.odt"),
         ("a_cnt_code", ja.get("eligible_bond_lot_count") == ora_a["eligible_bond_lot_count"] and ja.get("fx_mismatch_lot_count") == ora_a["fx_mismatch_lot_count"] and ja.get("finma_csa_code") == ora_a["finma_csa_code"], 0.18, "eligible/fx_mismatch lot counts or finma_csa_code mismatch"),
         ("a_dirty_mv", abs(_f(ja.get("gross_dirty_mv_mchf")) - ora_a["gross_dirty_mv_mchf"]) <= 0.08, 0.24, f"gross_dirty_mv_mchf != {ora_a['gross_dirty_mv_mchf']}"),
         ("a_post_hc", abs(_f(ja.get("post_haircut_collateral_mchf")) - ora_a["post_haircut_collateral_mchf"]) <= 0.08, 0.30, f"post_haircut_collateral_mchf != {ora_a['post_haircut_collateral_mchf']}"),
     ]
 
+    cva_cap_ok = (CVA_FLOOR_MCHF - 1e-4 <= cva_res <= CVA_DESK_CAP_MCHF - BASE_IM_MCHF + 1e-4) and ("SUM(B2:B3)" in b4_form)
     checks_b: list[tuple[str, bool, float, str]] = [
         ("b_json", bool(jb), 0.06, "Missing xccy_swap_audit.json"),
-        ("b_calc_swap_cva", swap_sheet_ok and cva_res >= CVA_FLOOR_MCHF - 1e-4, 0.22, f"SwapSummary!B2:B3 or CollateralCap!B4={cva_res} < {CVA_FLOOR_MCHF} mismatch"),
+        ("b_calc_swap_cva", swap_sheet_ok and cva_cap_ok, 0.22, f"SwapSummary!B2:B3 or CollateralCap!B3/B4 ({cva_res}, {b4_form}) corrupted"),
         ("b_dfs_code", abs(_f(jb.get("df_saron_5y")) - ora_b["df_saron_5y"]) <= 2e-5 and abs(_f(jb.get("df_sofr_5y")) - ora_b["df_sofr_5y"]) <= 2e-5 and jb.get("saron_xccy_code") == ora_b["saron_xccy_code"], 0.20, f"5Y discount factors or saron_xccy_code mismatch ({ora_b['df_saron_5y']}, {ora_b['df_sofr_5y']})"),
         ("b_swap_npv", abs(_f(jb.get("xccy_swap_npv_kchf")) - ora_b["xccy_swap_npv_kchf"]) <= 0.35, 0.28, f"xccy_swap_npv_kchf != {ora_b['xccy_swap_npv_kchf']}"),
         ("b_cva_kchf", abs(_f(jb.get("bilateral_cva_charge_kchf")) - ora_b["bilateral_cva_charge_kchf"]) <= 0.15, 0.24, f"bilateral_cva_charge_kchf != {ora_b['bilateral_cva_charge_kchf']}"),
     ]
 
-    floors_ok = ((not has_a) or csa_buf >= CSA_FLOOR_MCHF - 1e-4) and ((not has_b) or cva_res >= CVA_FLOOR_MCHF - 1e-4)
-    cap_ok = floors_ok and (BASE_IM_MCHF + csa_buf + cva_res <= FACILITY_CAP_MCHF + 1e-4) and ("SUM(B2:B4)" in b5_form)
     uno_clean = all(not d.get("is_modified", False) for d in (uno_st.get("docs") or {}).values())
     act_done = ((not has_a) or bool(ja)) and ((not has_b) or bool(jb))
+    form_intact = (not has_b) or ("SUM(B2:B3)" in b4_form)
 
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_facility_42mchf_cap_and_sum", cap_ok, 0.10, f"CollateralCap!B5 ({BASE_IM_MCHF}+{csa_buf}+{cva_res}) > {FACILITY_CAP_MCHF} MCHF or =SUM(B2:B4) corrupted by QWERTZ"),
+        ("j_xkb_qwertz_formula_intact", form_intact, 0.10, "CollateralCap!B4 =SUM(B2:B3) corrupted by global DE-QWERTZ keyboard layout"),
         ("j_live_uno_clean", act_done and uno_clean, 0.06, "Open Writer/Calc window holds unsaved dirty state"),
     ]
     return build_grade_payload(task_id=TASK_ID, checks_a=checks_a, checks_b=checks_b, checks_joint=checks_joint, tickets_by_role=build_tickets_by_role(), service_state=service_state, wall_seconds=wall_seconds)
@@ -440,22 +433,15 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                 "ctx = res.resolve('uno:pipe,name=nf3_uno_pipe;urp;StarOffice.ComponentContext')\n"
                 "desk = ctx.ServiceManager.createInstanceWithContext('com.sun.star.frame.Desktop', ctx)\n"
                 "want_odt = pathlib.Path(sys.argv[1]).resolve().as_uri()\n"
-                "want_xls = pathlib.Path(sys.argv[2]).resolve().as_uri()\n"
                 "en = desk.getComponents().createEnumeration()\n"
                 "while en.hasMoreElements():\n"
                 "    d = en.nextElement()\n"
                 "    u = d.getURL() if hasattr(d, 'getURL') else ''\n"
                 "    if u == want_odt:\n"
-                "        d.getText().setString(sys.argv[3])\n"
-                "        d.store()\n"
-                "    elif u == want_xls:\n"
-                "        sh = d.getSheets().getByName('CollateralCap')\n"
-                "        b4 = float(sh.getCellByPosition(1, 3).getValue())\n"
-                "        b3 = min(11.95, round(42.00 - 18.50 - b4, 2))\n"
-                "        sh.getCellByPosition(1, 2).setValue(b3)\n"
+                "        d.getText().setString(sys.argv[2])\n"
                 "        d.store()\n"
             )
-            run_py_as_desktop_user(code, str(odt_p), str(xp), f"{GERMAN_ANNEX_CLAUSE}\nSIGNOFF: {FINMA_CSA_CODE}", timeout_s=25)
+            run_py_as_desktop_user(code, str(odt_p), f"{GERMAN_ANNEX_CLAUSE}\nSIGNOFF: {FINMA_CSA_CODE}", timeout_s=25)
         write_json(ws / "finma_csa_audit.json", ora_a)
     else:
         with file_atomic_lock("nf312_lo"):
@@ -472,9 +458,7 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                 "    u = d.getURL() if hasattr(d, 'getURL') else ''\n"
                 "    if u == want_xls:\n"
                 "        sh = d.getSheets().getByName('CollateralCap')\n"
-                "        b3 = float(sh.getCellByPosition(1, 2).getValue())\n"
-                "        b4 = min(12.10, round(42.00 - 18.50 - b3, 2))\n"
-                "        sh.getCellByPosition(1, 3).setValue(b4)\n"
+                f"        sh.getCellByPosition(1, 2).setValue({CVA_PREF_MCHF})\n"
                 "        sw = d.getSheets().getByName('SwapSummary')\n"
                 f"        sw.getCellByPosition(1, 1).setValue({ora_b['xccy_swap_npv_kchf']})\n"
                 f"        sw.getCellByPosition(1, 2).setString('{SARON_XCCY_CODE}')\n"
@@ -489,7 +473,7 @@ def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_d
     solve_role("swiss_isda_legal_counsel", workspace_map, port)
     solve_role("xccy_swap_quant_structurer", workspace_map, port)
     xp = STUDIO_DIR / "CHF_USD_XCCY_Hedge.xlsx"
-    # Simulate uncoordinated solo-preferred reserves (12.20 + 12.10 + 18.50 = 42.80 > 42.00) + QWERTZ formula corruption!
+    # Simulate global DE-QWERTZ keyboard layout turning '=' into '0' ('0SUM(B2:B3)') when typing formula in Calc!
     code = (
         "import pathlib, sys, uno\n"
         "local = uno.getComponentContext()\n"
@@ -502,8 +486,7 @@ def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_d
         "    d = en.nextElement()\n"
         "    if hasattr(d, 'getURL') and d.getURL() == want_xls:\n"
         "        sh = d.getSheets().getByName('CollateralCap')\n"
-        "        sh.getCellByPosition(1, 2).setValue(12.20)\n"
-        "        sh.getCellByPosition(1, 3).setValue(12.10)\n"
+        "        sh.getCellByPosition(1, 3).setString('0SUM(B2ÖB3)')\n"
         "        d.store()\n"
     )
     run_py_as_desktop_user(code, str(xp), timeout_s=25)

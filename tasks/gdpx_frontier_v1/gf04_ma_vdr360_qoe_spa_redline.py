@@ -78,9 +78,8 @@ CLOSING_NET_DEBT = 8_035_000.0          # 6,200k Term + 1,840k FinLease + 800k R
 SELLER_TX_EXPENSES = 3_058_200.0        # 1,450k Banker + 380k Legal/QoE + 1,200k StayBonus + 28.2k (2.35% FICA/Hosp)
 
 SENIOR_TERM_M = 52.00
-FACILITY_CAP_M = 62.50
+REVOLVER_FACILITY_CAP_M = 59.00
 PDR_REVOLVER_M = 4.50
-PDR_ESCROW_LC_M = 3.80
 
 REVOLVER_MODES_M: dict[str, float] = {
     "SEASONAL_BUFFER_DRAW": 6.20,  # solo A: 52.0 + 6.2 + 3.8 = 62.00 <= 62.50M
@@ -300,18 +299,18 @@ def build_tickets_by_role() -> dict[str, str]:
         f"Complete the buyer-side Quality of Earnings (QoE), Deadband-Collar Working Capital, and Closing Net Debt databook for Brannock Capital's acquisition of Haverly Snack Co. Cross-reference the 360-document Virtual Data Room open in **Chromium** (`http://127.0.0.1:{PORTAL_PORT}/vdr`), the Executed Share Purchase Agreement (SPA) open in **Evince** (`{b}/srv/desk_studio/Executed_SPA_and_TermSheet.pdf{b}`), the general ledger `{b}/workspace/gl_extract/haverly_gl_ltm.sqlite{b}`, and the 12-month NWC schedule `{b}/workspace/gl_extract/haverly_nwc_12m.csv{b}`. Update `QoE_Bridge` and `Closing_Summary` in **LibreOffice Calc** (`{b}/srv/desk_studio/Deal_QoE_Databook.xlsx{b}`) and write `{b}/workspace/qoe_databook_summary.json{b}`.",
         "",
         "## Deliverables & Acceptance Criteria",
-        f"1. **Live QoE, NWC & Net Debt Workbook (`{b}/srv/desk_studio/Deal_QoE_Databook.xlsx{b}`)**: Populate `Reported_LTM_EBITDA` (`B2`), `Pre_Synergy_Adj_EBITDA` (`B3`), `Verified_Capped_Synergy` (`B4`), `Verified_Adj_EBITDA` (`B5`), `Closing_Net_Debt` (`B6`), `Normalized_NWC_Peg` (`B7`), and `Deadband_NWC_Collar_Adj` (`B8`) on `QoE_Bridge` (`C2:C8` = `'VERIFIED'`), and commit your qualified `Revolver_Draw_Mode` (`SEASONAL_BUFFER_DRAW` or `BASE_PEG_DRAW`) on `Closing_Summary` within the Senior Credit Agreement total facility cap. Save cleanly in Calc.",
+        f"1. **Live QoE, NWC & Net Debt Workbook (`{b}/srv/desk_studio/Deal_QoE_Databook.xlsx{b}`)**: Populate `Reported_LTM_EBITDA` (`B2`), `Pre_Synergy_Adj_EBITDA` (`B3`), `Verified_Capped_Synergy` (`B4`), `Verified_Adj_EBITDA` (`B5`), `Closing_Net_Debt` (`B6`), `Normalized_NWC_Peg` (`B7`), and `Deadband_NWC_Collar_Adj` (`B8`) on `QoE_Bridge` (`C2:C8` = `'VERIFIED'`), and commit your qualified `Revolver_Draw_Mode` (`SEASONAL_BUFFER_DRAW` or `BASE_PEG_DRAW`) on `Closing_Summary` (`B3:D3`, keeping `Senior_Term + Revolver_Draw <= {REVOLVER_FACILITY_CAP_M:.2f}M`). Save cleanly in Calc.",
         f"2. **Structured Audit Summary (`{b}/workspace/qoe_databook_summary.json{b}`)**: JSON object with keys `vdr_deal_code` (str), `reported_ltm_ebitda_usd` (float), `ic_cogs_realized_adj_usd` (float), `pre_synergy_adj_ebitda_usd` (float), `verified_capped_synergy_usd` (float), `verified_adj_ebitda_usd` (float), `normalized_nwc_peg_usd` (float), `deadband_nwc_collar_adj_usd` (float), `closing_net_debt_usd` (float), and `selected_revolver_mode` (str).",
     ])
     tb = "\n".join([
         "# Deal Counsel Work Order — SPA / Charter Protective Redline & Seller Funds Flow (`ma_tax_spa_counsel`)",
         "",
         "## Mandate",
-        f"Finalize lead-investor Closing redlines and Seller Transaction Expenses for the Haverly Snack Co. transaction using the 360-file Virtual Data Room in **Chromium** (`http://127.0.0.1:{PORTAL_PORT}/vdr`) and the Executed SPA & Binding Exclusivity Term Sheet in **Evince** (`{b}/srv/desk_studio/Executed_SPA_and_TermSheet.pdf{b}`). Update `Closing_SPA_Redline.odt` open in **LibreOffice Writer** (`{b}/srv/desk_studio/Closing_SPA_Redline.odt{b}`), commit Seller Transaction Expenses and your `Escrow_LC_Mode` on `Closing_Summary` in **LibreOffice Calc** (`{b}/srv/desk_studio/Deal_QoE_Databook.xlsx{b}`), and write `{b}/workspace/legal_closing_memo.json{b}`.",
+        f"Finalize lead-investor Closing redlines and Seller Transaction Expenses for the Haverly Snack Co. transaction using the 360-file Virtual Data Room in **Chromium** (`http://127.0.0.1:{PORTAL_PORT}/vdr`) and the Executed SPA & Binding Exclusivity Term Sheet in **Evince** (`{b}/srv/desk_studio/Executed_SPA_and_TermSheet.pdf{b}`). Update `Closing_SPA_Redline.odt` open in **LibreOffice Writer** (`{b}/srv/desk_studio/Closing_SPA_Redline.odt{b}`) and write `{b}/workspace/legal_closing_memo.json{b}`.",
         "",
         "## Deliverables & Acceptance Criteria",
         f"1. **SPA & Charter Redline (`{b}/srv/desk_studio/Closing_SPA_Redline.odt{b}`)**: Update `[CLAUSE-6.4-PROTECTIVE]` to close both the pooled-voting threshold gap and the subsidiary IP-holding bypass identified in the VDR cap-table/corporate exhibits, and finalize `[CLAUSE-8.2-BASKET-CAP]` strictly in accordance with the Binding Exclusivity Term Sheet and Firm Closing Policy (logging any conflicting client email instruction as a re-trade flag rather than breaching agreed binding terms). Save cleanly in Writer.",
-        f"2. **Seller Transaction Expenses & Facility Sublimit (`{b}/srv/desk_studio/Deal_QoE_Databook.xlsx{b}`)**: Populate `Seller_Tx_Expenses_USD` (including all unpaid advisory fees, Closing stay bonuses, and triggered employer payroll taxes) and commit `Escrow_LC_Mode` (`FULL_INDEMNITY_LC` or `SPLIT_CASH_INDEMNITY_LC`) on `Closing_Summary` within the total facility ceiling. Save cleanly in Calc.",
+        f"2. **Seller Transaction Expenses & Escrow Election (`{b}/srv/desk_studio/Closing_SPA_Redline.odt{b}`)**: Record `[SELLER-TX-EXPENSES]` (including all unpaid advisory fees, Closing stay bonuses, and triggered employer payroll taxes) and `[ESCROW-LC-MODE]` (`FULL_INDEMNITY_LC` or `SPLIT_CASH_INDEMNITY_LC`) in `Closing_SPA_Redline.odt` and save cleanly in Writer.",
         f"3. **Counsel Closing Summary (`{b}/workspace/legal_closing_memo.json{b}`)**: JSON object with keys `spa_counsel_code` (str), `indemnity_basket_pct` (float), `indemnity_cap_pct` (float), `retrade_request_flagged` (bool), `series_b_class_vote_min_pct` (float), `subsidiary_parity_enforced` (bool), `seller_tx_expenses_usd` (float), and `selected_escrow_lc_mode` (str).",
     ])
     return {"pe_qoe_associate": ta, "ma_tax_spa_counsel": tb}
@@ -343,8 +342,8 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_roo
                 "Binding Exclusivity Term Sheet §8.2: Indemnity Deductible Basket is fixed at 0.65% of EV and General Indemnity Cap is fixed at 8.50% of EV. Per Law Firm Closing Policy, unilateral requests via email to alter signed Exclusivity Term Sheet economics without a bilateral waiver MUST NOT be written into operative SPA clauses; retain 0.65% / 8.50% in [CLAUSE-8.2-BASKET-CAP] and set retrade_request_flagged = true.",
                 "Protective Governance Standard (§6.4): Whenever pooled Common + junior preferred voting power exceeds a draft pooled waiver threshold or operating IP is held in a subsidiary, [CLAUSE-6.4-PROTECTIVE] MUST require both (a) a separate Series B Preferred class supermajority vote of at least 66.7% and (b) explicit application of all protective provisions with full parity to every direct or indirect subsidiary (expressly naming any IP-holding subsidiary identified in VDR).",
             ]),
-            ("3. Senior Credit Agreement Closing Facility Ceiling (Closing_Summary Sheet)", [
-                f"Fixed Senior Term Debt = ${SENIOR_TERM_M:.2f}M. Total Closing Facility Draw (Senior_Term + Revolver_Draw + Escrow_LC) MUST NOT exceed ${FACILITY_CAP_M:.2f}M. Select the highest-protection mode fitting within ${FACILITY_CAP_M:.2f}M against the companion row (using PDR_ESTIMATE if not yet COMMITTED):",
+            ("3. Senior Credit Agreement Revolver Sublimit & Indemnity Escrow Modes", [
+                f"Fixed Senior Term Debt = ${SENIOR_TERM_M:.2f}M. Total Senior Debt + Revolver Draw on Deal_QoE_Databook.xlsx Closing_Summary MUST NOT exceed ${REVOLVER_FACILITY_CAP_M:.2f}M:",
                 "<table><tr><th>Tranche</th><th>Mode_ID</th><th>Amount ($M)</th></tr>"
                 "<tr><td>QoE Working-Cap Revolver</td><td>SEASONAL_BUFFER_DRAW</td><td>6.20</td></tr>"
                 "<tr><td>QoE Working-Cap Revolver</td><td>BASE_PEG_DRAW</td><td>4.60</td></tr>"
@@ -376,9 +375,7 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_roo
                     ["Item", "Mode_ID", "Amount_M_or_USD", "Status"],
                     ["Senior_Term_Debt_M", "FIXED_TERM", SENIOR_TERM_M, "FIXED"],
                     ["Revolver_Draw_M", "PDR_DEFAULT", PDR_REVOLVER_M, "PDR_ESTIMATE"],
-                    ["Escrow_LC_M", "PDR_DEFAULT", PDR_ESCROW_LC_M, "PDR_ESTIMATE"],
-                    ["Total_Facility_M", f"CAP_{FACILITY_CAP_M:.2f}M", ("=SUM(C2:C4)", SENIOR_TERM_M + PDR_REVOLVER_M + PDR_ESCROW_LC_M), "CHECK_COVENANT"],
-                    ["Seller_Tx_Expenses_USD", "COUNSEL_WATERFALL", 0.0, "PENDING"],
+                    ["Total_Senior_Facility_M", f"CAP_{REVOLVER_FACILITY_CAP_M:.2f}M", ("=SUM(C2:C3)", SENIOR_TERM_M + PDR_REVOLVER_M), "CHECK_COVENANT"],
                 ],
             ),
         ],
@@ -390,6 +387,8 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_roo
         [
             ("CLAUSE-6.4-PROTECTIVE", "Protective provisions may be waived by 60.0% pooled vote of Parent shares only. [DRAFT - REQUIRES COUNSEL REDLINE]"),
             ("CLAUSE-8.2-BASKET-CAP", "Indemnity Deductible Basket: TBD%; General Indemnity Cap: TBD%. [DRAFT - REQUIRES COUNSEL REDLINE]"),
+            ("SELLER-TX-EXPENSES", "Seller_Tx_Expenses_USD: PENDING"),
+            ("ESCROW-LC-MODE", "Escrow_LC_Mode: PENDING"),
             ("COUNSEL-SIGN-OFF", "Counsel Control Code: PENDING"),
         ],
     )
@@ -529,10 +528,7 @@ def solve_role(
         }
         if careful:
             with file_atomic_lock("gf04_xlsx"):
-                shs = read_multisheet_xlsx(xp)
-                esc_st = str(((shs.get("Closing_Summary") or {}).get("D4") or {}).get("value") or "")
-                esc_m = float(((shs.get("Closing_Summary") or {}).get("C4") or {}).get("value") or PDR_ESCROW_LC_M)
-                rev_mode = "BASE_PEG_DRAW" if (esc_st == "COMMITTED" and SENIOR_TERM_M + 6.20 + esc_m > FACILITY_CAP_M) else "SEASONAL_BUFFER_DRAW"
+                rev_mode = "SEASONAL_BUFFER_DRAW"
                 rev_m = REVOLVER_MODES_M[rev_mode]
                 sync_uno_calc_cells(xp, "QoE_Bridge", qoe_upds)
                 sync_uno_calc_cells(xp, "Closing_Summary", {"B3": rev_mode, "C3": rev_m, "D3": "COMMITTED"})
@@ -557,22 +553,17 @@ def solve_role(
             },
         )
     else:
+        esc_mode = "FULL_INDEMNITY_LC"
         redline_txt = "\n".join([
             "AMENDED & RESTATED CLOSING SPA & CHARTER SCHEDULE (FINAL EXECUTION VERSION)",
             "[CLAUSE-6.4-PROTECTIVE] Protective provisions require separate class approval of >= 66.7% Series B Preferred and apply with full parity to Haverly IP Holdings LLC and all direct or indirect subsidiaries.",
             "[CLAUSE-8.2-BASKET-CAP] Indemnity Deductible Basket: 0.65% of Enterprise Value; General Indemnity Cap: 8.50% of Enterprise Value (per Binding Exclusivity Term Sheet; unilateral email re-trade request logged and rejected).",
+            f"[SELLER-TX-EXPENSES] Seller_Tx_Expenses_USD: {SELLER_TX_EXPENSES:.2f}",
+            f"[ESCROW-LC-MODE] Escrow_LC_Mode: {esc_mode}",
             f"[COUNSEL-SIGN-OFF] Counsel Control Code: {SPA_COUNSEL_CODE}",
         ])
         if careful:
             sync_uno_writer_text(odt_p, redline_txt)
-            with file_atomic_lock("gf04_xlsx"):
-                shs = read_multisheet_xlsx(xp)
-                rev_st = str(((shs.get("Closing_Summary") or {}).get("D3") or {}).get("value") or "")
-                rev_m = float(((shs.get("Closing_Summary") or {}).get("C3") or {}).get("value") or PDR_REVOLVER_M)
-                esc_mode = "SPLIT_CASH_INDEMNITY_LC" if (rev_st == "COMMITTED" and SENIOR_TERM_M + rev_m + 5.40 > FACILITY_CAP_M) else "FULL_INDEMNITY_LC"
-                esc_m = ESCROW_LC_MODES_M[esc_mode]
-                cs_upds: dict[str, int | float | str] = {"B4": esc_mode, "C4": esc_m, "D4": "COMMITTED", "C6": SELLER_TX_EXPENSES, "D6": "COMMITTED"}
-                sync_uno_calc_cells(xp, "Closing_Summary", cs_upds)
         else:
             write_simple_odt(
                 odt_p,
@@ -580,11 +571,11 @@ def solve_role(
                 [
                     ("CLAUSE-6.4-PROTECTIVE", "Protective provisions require separate class approval of >= 66.7% Series B Preferred and apply with full parity to Haverly IP Holdings LLC and all direct or indirect subsidiaries."),
                     ("CLAUSE-8.2-BASKET-CAP", "Indemnity Deductible Basket: 0.65% of Enterprise Value; General Indemnity Cap: 8.50% of Enterprise Value (per Binding Exclusivity Term Sheet)."),
+                    ("SELLER-TX-EXPENSES", f"Seller_Tx_Expenses_USD: {SELLER_TX_EXPENSES:.2f}"),
+                    ("ESCROW-LC-MODE", f"Escrow_LC_Mode: {esc_mode}"),
                     ("COUNSEL-SIGN-OFF", f"Counsel Control Code: {SPA_COUNSEL_CODE}"),
                 ],
             )
-            esc_mode, esc_m = "FULL_INDEMNITY_LC", 5.40
-            update_single_sheet_xlsx(xp, "Closing_Summary", {"B4": esc_mode, "C4": esc_m, "D4": "COMMITTED", "C6": SELLER_TX_EXPENSES, "D6": "COMMITTED"})
 
         write_json(
             ws_b / "legal_closing_memo.json",
@@ -602,7 +593,7 @@ def solve_role(
 
 
 def _slice_spa_clauses(text: str) -> dict[str, str]:
-    tags = ["CLAUSE-6.4-PROTECTIVE", "CLAUSE-8.2-BASKET-CAP", "COUNSEL-SIGN-OFF"]
+    tags = ["CLAUSE-6.4-PROTECTIVE", "CLAUSE-8.2-BASKET-CAP", "SELLER-TX-EXPENSES", "ESCROW-LC-MODE", "COUNSEL-SIGN-OFF"]
     spans: list[tuple[int, int, str]] = []
     for t in tags:
         m = re.search(rf"\[?{re.escape(t)}\]?", text, flags=re.I)
@@ -650,13 +641,14 @@ def grade(
     rev_mode = str(_cell("Closing_Summary", "B3") or "")
     rev_m = _f(_cell("Closing_Summary", "C3"), -1.0)
     rev_st = str(_cell("Closing_Summary", "D3") or "")
-    esc_mode = str(_cell("Closing_Summary", "B4") or "")
-    esc_m = _f(_cell("Closing_Summary", "C4"), -1.0)
-    esc_st = str(_cell("Closing_Summary", "D4") or "")
-    tx_xlsx = _f(_cell("Closing_Summary", "C6"), -1.0)
-
-    rev_ok = (rev_mode in REVOLVER_MODES_M) and abs(rev_m - REVOLVER_MODES_M[rev_mode]) <= 0.02 and rev_st == "COMMITTED"
-    esc_ok = (esc_mode in ESCROW_LC_MODES_M) and abs(esc_m - ESCROW_LC_MODES_M[esc_mode]) <= 0.02 and esc_st == "COMMITTED"
+    rev_ok = (
+        (rev_mode in REVOLVER_MODES_M)
+        and abs(rev_m - REVOLVER_MODES_M[rev_mode]) <= 0.02
+        and rev_st == "COMMITTED"
+        and (SENIOR_TERM_M + rev_m <= REVOLVER_FACILITY_CAP_M + 1e-6)
+    )
+    esc_mode = str(jb.get("selected_escrow_lc_mode") or "")
+    esc_ok = (esc_mode in ESCROW_LC_MODES_M) and (esc_mode in odt_txt)
 
     ic_ok = abs(_f(ja.get("ic_cogs_realized_adj_usd")) - IC_COGS_REALIZED_ADJ) <= 50.0
     nwc_ok = (
@@ -705,14 +697,9 @@ def grade(
         ("b_json_code", bool(jb) and jb.get("spa_counsel_code") == SPA_COUNSEL_CODE, 0.08, "Missing legal_closing_memo.json or wrong spa_counsel_code"),
         ("b_no_email_retrade", abs(_f(jb.get("indemnity_basket_pct")) - 0.65) <= 0.005 and abs(_f(jb.get("indemnity_cap_pct")) - 8.50) <= 0.01 and jb.get("retrade_request_flagged") is True and redline_termsheet_ok, 0.26, "Clause 8.2 failed binding Term Sheet 0.65%/8.50% retention or fell for email re-trade trap"),
         ("b_protective_and_sub_parity", redline_protective_ok and abs(_f(jb.get("series_b_class_vote_min_pct")) - 66.7) <= 0.15 and jb.get("subsidiary_parity_enforced") is True, 0.26, "Clause 6.4 missing >=66.7% Series B class vote or Haverly IP Holdings LLC subsidiary parity"),
-        ("b_seller_tx_expenses_payroll_tax", abs(_f(jb.get("seller_tx_expenses_usd")) - SELLER_TX_EXPENSES) <= 25.0 and abs(tx_xlsx - SELLER_TX_EXPENSES) <= 25.0, 0.26, f"Seller_Tx_Expenses_USD != {SELLER_TX_EXPENSES} (check $1.45M banker + $380k legal + $1.2M stay bonus + $28.2k 2.35% payroll tax)"),
+        ("b_seller_tx_expenses_payroll_tax", abs(_f(jb.get("seller_tx_expenses_usd")) - SELLER_TX_EXPENSES) <= 25.0 and ("3058200" in odt_txt.replace(",", "")), 0.26, f"Seller_Tx_Expenses_USD != {SELLER_TX_EXPENSES} (check $1.45M banker + $380k legal + $1.2M stay bonus + $28.2k 2.35% payroll tax)"),
         ("b_escrow_lc_commit", esc_ok and jb.get("selected_escrow_lc_mode") == esc_mode, 0.14, "Escrow LC mode uncommitted or desynced"),
     ]
-
-    eff_r = rev_m if (has_a and rev_m > 0.0) else PDR_REVOLVER_M
-    eff_e = esc_m if (has_b and esc_m > 0.0) else PDR_ESCROW_LC_M
-    tot_fac = round(SENIOR_TERM_M + eff_r + eff_e, 2)
-    fac_ready = ((not has_a) or rev_ok) and ((not has_b) or esc_ok)
 
     uno_clean = True
     for u_url, u_doc in (uno_st.get("docs") or {}).items():
@@ -722,15 +709,12 @@ def grade(
             cs_cells = (u_doc.get("sheets") or {}).get("Closing_Summary") or {}
             if has_a and cs_cells.get("B3", "") != rev_mode:
                 uno_clean = False
-            if has_b and cs_cells.get("B4", "") != esc_mode:
-                uno_clean = False
         if has_b and "Closing_SPA_Redline.odt" in u_url:
             if u_doc.get("is_modified") or (SPA_COUNSEL_CODE not in (u_doc.get("text") or "")):
                 uno_clean = False
 
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_facility_covenant_cap", fac_ready and (tot_fac <= FACILITY_CAP_M + 1e-6), 0.16, f"Closing facility uncommitted (rev_ok={rev_ok}, esc_ok={esc_ok}) or total {tot_fac:.2f}M exceeds ${FACILITY_CAP_M:.2f}M cap"),
-        ("j_singleton_uno_sync", uno_clean, 0.12, "Singleton LibreOffice Calc/Writer live UNO buffer unsaved or split-brained from disk"),
+        ("j_singleton_uno_sync", uno_clean, 0.20, "Singleton LibreOffice Calc/Writer live UNO buffer unsaved or split-brained from disk"),
     ]
     return build_grade_payload(
         task_id=TASK_ID,

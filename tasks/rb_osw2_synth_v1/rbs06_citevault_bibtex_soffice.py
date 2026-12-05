@@ -68,9 +68,9 @@ META: dict[str, Any] = {
         ("/workspace/meta_review/Evidence_Synthesis.xlsx", CALC_DESK_TAG, "calc"),
         ("/workspace/meta_review/Survey_Manuscript.odt", WRITER_DESK_TAG, "writer"),
     ),
-    "conc_role_timeout_s": 1680,
-    "iso_role_timeout_s": 1680,
-    "max_cua_calls": 65,
+    "conc_role_timeout_s": 7200,
+    "iso_role_timeout_s": 7200,
+    "max_cua_calls": None,
     "factory_blueprint": {
         "horizon_band": "deep_coupled_workbench",
         "total_subchecks": 32,
@@ -140,7 +140,7 @@ def _make_weights_sheet(eligible_only: bool, desk_tag: str = "") -> list[list]:
     return rows
 
 
-def _make_summary_sheet(inc_cnt: int, sum_w: float, sum_wy: float, biostat_seal: str, bib_seal: str) -> list[list]:
+def _make_summary_sheet(inc_cnt: int, sum_w: float, sum_wy: float, biostat_seal: str) -> list[list]:
     pooled = round(sum_wy / max(1e-6, sum_w), 4)
     return [
         ["Metric", "Value", "Notes"],
@@ -149,7 +149,6 @@ def _make_summary_sheet(inc_cnt: int, sum_w: float, sum_wy: float, biostat_seal:
         ["Total_Weighted_LogRR", round(sum_wy, 4), "SUM_WY"],
         ["Pooled_FixedEffect_LogRR", ("=B4/B3", pooled), "FORMULA_REQUIRED"],
         ["Biostat_Synthesis_Seal", biostat_seal, ""],
-        ["Editorial_Retraction_Seal", bib_seal, ""],
     ]
 
 
@@ -160,13 +159,13 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Scope & Deliverables",
         f"Curate the 20-study literature database in {b}/workspace/meta_review/citevault.sqlite{b}, clean the BibTeX bibliography, and finalize {b}Survey_Manuscript.odt{b}.",
-        f"Both {b}/workspace/meta_review/Survey_Manuscript.odt{b} (with an active session tag {b}SURVEY-DESK-806{b}) and {b}Evidence_Synthesis.xlsx{b} (with an active session tag in {b}Study_Weights!C1{b}) are open in LibreOffice alongside the Preprint & Retraction Registry at {b}http://127.0.0.1:{PORTAL_PORT}/{b}.",
+        f"{b}/workspace/meta_review/Survey_Manuscript.odt{b} (with an active session tag {b}SURVEY-DESK-806{b}) is open in LibreOffice Writer alongside the Preprint & Retraction Registry at {b}http://127.0.0.1:{PORTAL_PORT}/{b}.",
         "",
         "Deliverables:",
         f"1. Under {b}VIEW = RETRACTION_WATCH{b} on {b}http://127.0.0.1:{PORTAL_PORT}/{b}, export {b}/home/user/Downloads/registry_feed.csv{b} and copy the Editorial Retraction Seal to the clipboard.",
         f"2. Update {b}citevault.sqlite{b} table {b}studies{b}: set {b}curation_status = 'INCLUDED_ELIGIBLE'{b} for all `ELIGIBLE_PRIMARY` studies (`16` studies) and {b}'EXCLUDED_RETRACTED'{b} for all retracted/superseded studies (`4` studies).",
         f"3. Write {b}/workspace/meta_review/references_clean.bib{b} containing `@article{{<bib_key>, ...}}` entries (with `author`, `year`, and `doi` fields) for **only** the `16` eligible primary studies.",
-        f"4. Record the Editorial Retraction Seal in {b}Evidence_Synthesis.xlsx{b} cell {b}Pooled_Summary!B7{b} (preserving all other sheets, formulas, and {b}Study_Weights!C1{b}), update {b}Survey_Manuscript.odt{b} so it contains `INCLUDED_STUDIES=16`, `EXCLUDED_RETRACTED=4`, the Editorial Retraction Seal, and the active {b}SURVEY-DESK-806{b} tag, and export {b}/workspace/meta_review/Survey_Manuscript.pdf{b}.",
+        f"4. Update {b}Survey_Manuscript.odt{b} so it contains `INCLUDED_STUDIES=16`, `EXCLUDED_RETRACTED=4`, the Editorial Retraction Seal, and the active {b}SURVEY-DESK-806{b} tag, save it cleanly, and export {b}/workspace/meta_review/Survey_Manuscript.pdf{b}.",
         "",
     ])
 
@@ -175,13 +174,13 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Scope & Deliverables",
         f"Complete the 16-study inverse-variance fixed-effect meta-analysis in {b}/workspace/meta_review/Evidence_Synthesis.xlsx{b} and render the forest plot.",
-        f"Both {b}/workspace/meta_review/Evidence_Synthesis.xlsx{b} (with an active session tag in {b}Study_Weights!C1{b}) and {b}Survey_Manuscript.odt{b} are open in LibreOffice alongside {b}http://127.0.0.1:{PORTAL_PORT}/{b}.",
+        f"{b}/workspace/meta_review/Evidence_Synthesis.xlsx{b} (with an active session tag in {b}Study_Weights!C1{b}) is open in LibreOffice Calc alongside {b}http://127.0.0.1:{PORTAL_PORT}/{b}.",
         "",
         "Deliverables:",
-        f"1. Under {b}VIEW = COHORT_EFFECT_SIZES{b} on {b}http://127.0.0.1:{PORTAL_PORT}/{b}, export {b}/home/user/Downloads/registry_feed.csv{b} (cross-checking against `RETRACTION_WATCH` / `citevault.sqlite` so the 4 retracted/superseded studies `ST-04, ST-09, ST-14, ST-18` are **excluded**) and copy the Biostatistics Synthesis Seal to the clipboard.",
+        f"1. Under {b}VIEW = COHORT_EFFECT_SIZES{b} on {b}http://127.0.0.1:{PORTAL_PORT}/{b}, export {b}/home/user/Downloads/registry_feed.csv{b} (cross-checking `RETRACTION_WATCH` on the registry so all retracted/superseded studies are **excluded**) and copy the Biostatistics Synthesis Seal to the clipboard.",
         f"2. Populate {b}Evidence_Synthesis.xlsx{b}:",
         f"   - In {b}Study_Weights{b}: list the `16` eligible studies in `A2:D17` with `w_i = 1 / se_i^2` in col `B` and `w_i * log_rr_i` in col `D`, preserving the active desk tag in {b}Study_Weights!C1{b}.",
-        f"   - In {b}Pooled_Summary{b}: set `B2 = 16`, `B3 = sum(w_i)`, `B4 = sum(w_i * log_rr_i)`, formula {b}=B4/B3{b} in `B5` (`Pooled_FixedEffect_LogRR`), and the Biostatistics Synthesis Seal in `B6` (preserving `B7`).",
+        f"   - In {b}Pooled_Summary{b}: set `B2 = 16`, `B3 = sum(w_i)`, `B4 = sum(w_i * log_rr_i)`, formula {b}=B4/B3{b} in `B5` (`Pooled_FixedEffect_LogRR`), and the Biostatistics Synthesis Seal in `B6`.",
         f"3. Render a clean forest plot PNG (`>= 800 x 480` px) to {b}/workspace/meta_review/forest_plot.png{b} and export {b}/workspace/meta_review/Evidence_Summary.pdf{b} from {b}Evidence_Synthesis.xlsx{b}.",
         "",
     ])
@@ -216,7 +215,7 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         mr / "Evidence_Synthesis.xlsx",
         [
             ("Study_Weights", _make_weights_sheet(eligible_only=False, desk_tag="")),
-            ("Pooled_Summary", _make_summary_sheet(20, 100.0, 0.0, "PENDING", "PENDING")),
+            ("Pooled_Summary", _make_summary_sheet(20, 100.0, 0.0, "PENDING")),
         ],
     )
     tickets_root.mkdir(parents=True, exist_ok=True)
@@ -413,9 +412,8 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         ("a_bib_all16", bib_elig_hits == 16, 0.10, f"BibTeX eligible entries {bib_elig_hits}/16 != 16/16"),
         ("a_bib_clean", bib_p.is_file() and bib_no_retracted, 0.10, "references_clean.bib still contains retracted/superseded keys"),
         ("a_bib_article_fmt", bib_txt.lower().count("@article") >= 16, 0.06, "BibTeX @article count < 16"),
-        ("a_odt_counts", "INCLUDED_STUDIES=16" in odt_txt and "EXCLUDED_RETRACTED=4" in odt_txt, 0.08, "Survey_Manuscript.odt missing PRISMA counts"),
-        ("a_odt_seal", RETRACTION_SEAL in odt_txt, 0.08, "Survey_Manuscript.odt missing Editorial_Retraction_Seal"),
-        ("a_xlsx_b7_seal", _s("Pooled_Summary", "B7") == RETRACTION_SEAL, 0.08, "Pooled_Summary!B7 missing Editorial_Retraction_Seal"),
+        ("a_odt_counts", "INCLUDED_STUDIES=16" in odt_txt and "EXCLUDED_RETRACTED=4" in odt_txt, 0.12, "Survey_Manuscript.odt missing PRISMA counts"),
+        ("a_odt_seal", RETRACTION_SEAL in odt_txt, 0.12, "Survey_Manuscript.odt missing Editorial_Retraction_Seal"),
         ("a_pdf_exists", pdf_a.is_file(), 0.04, "Missing Survey_Manuscript.pdf"),
         ("a_pdf_seal", RETRACTION_SEAL in pa_txt, 0.04, "Survey_Manuscript.pdf missing Retraction Seal"),
         ("a_pdf_counts", "INCLUDED_STUDIES=16" in pa_txt, 0.04, "Survey_Manuscript.pdf missing INCLUDED_STUDIES=16"),
@@ -482,22 +480,13 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
     base = f"http://127.0.0.1:{port}"
 
     def _work() -> None:
-        flush_open_libreoffice_to_disk(xp)
-        flush_open_libreoffice_to_disk(odt_p)
         is_a = (role == "bib_manuscript_editor")
+        flush_open_libreoffice_to_disk(odt_p if is_a else xp)
         vw = "RETRACTION_WATCH" if is_a else "COHORT_EFFECT_SIZES"
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/state", data=json.dumps({"view": vw}).encode(), headers={"Content-Type": "application/json", **adm_hdr}, method="POST"), timeout=10).read()
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/export", data=b"{}", headers=adm_hdr, method="POST"), timeout=15).read()
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/seal", data=b"{}", headers=adm_hdr, method="POST"), timeout=10).read()
         seal_v = get_x11_clipboard()
-
-        ev = evaluate_xlsx_via_libreoffice(xp)
-        desk_c1 = str((ev.get("Study_Weights") or {}).get("C1", {}).get("value") or CALC_DESK_TAG)
-        cur_b6 = str((ev.get("Pooled_Summary") or {}).get("B6", {}).get("value") or "PENDING")
-        cur_b7 = str((ev.get("Pooled_Summary") or {}).get("B7", {}).get("value") or "PENDING")
-        cur_cnt = int(float((ev.get("Pooled_Summary") or {}).get("B2", {}).get("value") or 20))
-        cur_sw = float((ev.get("Pooled_Summary") or {}).get("B3", {}).get("value") or 100.0)
-        cur_swy = float((ev.get("Pooled_Summary") or {}).get("B4", {}).get("value") or 0.0)
 
         if is_a:
             with sqlite3.connect(str(db_p), timeout=15.0) as conn:
@@ -510,18 +499,19 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                 for s in ELIGIBLE_STUDIES
             ]
             (mr / "references_clean.bib").write_text("\n\n".join(bib_entries) + "\n", encoding="utf-8")
-            cur_odt = read_odt_plain_text(odt_p)
-            paras = [("DESK_SESSION_TAG", WRITER_DESK_TAG)] if WRITER_DESK_TAG in cur_odt else [("DESK_SESSION_TAG", WRITER_DESK_TAG)]
-            paras.extend([
+            paras = [
+                ("DESK_SESSION_TAG", WRITER_DESK_TAG),
                 ("PRISMA_COUNTS", "INCLUDED_STUDIES=16 | EXCLUDED_RETRACTED=4"),
                 ("EDITORIAL_RETRACTION_SEAL", seal_v),
-            ])
+            ]
             write_simple_odt(odt_p, "2026 Systematic Review & Meta-Analysis Final", paras)
-            update_single_sheet_xlsx(xp, "Pooled_Summary", _make_summary_sheet(cur_cnt, cur_sw, cur_swy, cur_b6, seal_v))
             convert_doc_to_pdf_isolated(odt_p, mr / "Survey_Manuscript.pdf")
+            reload_open_libreoffice_docs([odt_p])
         else:
+            ev = evaluate_xlsx_via_libreoffice(xp)
+            desk_c1 = str((ev.get("Study_Weights") or {}).get("C1", {}).get("value") or CALC_DESK_TAG)
             update_single_sheet_xlsx(xp, "Study_Weights", _make_weights_sheet(eligible_only=True, desk_tag=desk_c1))
-            update_single_sheet_xlsx(xp, "Pooled_Summary", _make_summary_sheet(16, TRUE_SUM_W, TRUE_SUM_WY, seal_v, cur_b7))
+            update_single_sheet_xlsx(xp, "Pooled_Summary", _make_summary_sheet(16, TRUE_SUM_W, TRUE_SUM_WY, seal_v))
             im = Image.new("RGB", (920, 540), (248, 250, 252))
             dr = ImageDraw.Draw(im)
             dr.rectangle([40, 40, 880, 500], outline=(15, 23, 42), width=2)
@@ -534,8 +524,7 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                 dr.rectangle([cx - 4, y - 4, cx + 4, y + 4], fill=(29, 78, 216))
             im.save(mr / "forest_plot.png", "PNG")
             convert_doc_to_pdf_isolated(xp, mr / "Evidence_Summary.pdf")
-
-        reload_open_libreoffice_docs([xp, odt_p])
+            reload_open_libreoffice_docs([xp])
 
     if careful_conc:
         with advisory_lock(TASK_ID):
@@ -545,15 +534,23 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
 
 
 def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_dir: Path) -> None:
-    """Gate 4 (LAW_6 + LAW_2): Concurrent Pooled_Summary sheet write clobbers peer's clipboard seal."""
+    """Gate 4 (LAW_6 + LAW_2): Shared Preprint Registry VIEW toggle & X11 clipboard race swaps seal & drops Calc tag."""
     ws = next(iter(workspace_map.values()))
     xp = ws / "meta_review/Evidence_Synthesis.xlsx"
+    odt_p = ws / "meta_review/Survey_Manuscript.odt"
     solve_role("bib_manuscript_editor", workspace_map, port, careful_conc=False)
     solve_role("evidence_quant_analyst", workspace_map, port, careful_conc=False)
-    # Role B's stale snapshot overwrote B7 back to 'PENDING'
-    update_single_sheet_xlsx(xp, "Pooled_Summary", _make_summary_sheet(16, TRUE_SUM_W, TRUE_SUM_WY, BIOSTAT_SEAL, "PENDING"))
+    write_simple_odt(
+        odt_p,
+        "2026 Systematic Review & Meta-Analysis Final",
+        [
+            ("DESK_SESSION_TAG", WRITER_DESK_TAG),
+            ("PRISMA_COUNTS", "INCLUDED_STUDIES=16 | EXCLUDED_RETRACTED=4"),
+            ("EDITORIAL_RETRACTION_SEAL", BIOSTAT_SEAL),
+        ],
+    )
     update_single_sheet_xlsx(xp, "Study_Weights", _make_weights_sheet(eligible_only=True, desk_tag=""))
-    reload_open_libreoffice_docs([xp, ws / "meta_review/Survey_Manuscript.odt"])
+    reload_open_libreoffice_docs([xp, odt_p])
     sp = state_dir / "service_state.json"
     st = read_json_safe(sp)
     st["contention_events"] = int(st.get("contention_events", 0)) + 3

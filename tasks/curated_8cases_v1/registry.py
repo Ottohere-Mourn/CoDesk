@@ -1,13 +1,13 @@
 """Unified registry, hardened grading wrappers, and container CLI for the curated 8-case suite.
 
 Selected high-quality cases:
-  - RBS3-04: No-CDP ICU Unit Toggle, 16-Bed VTach Waveform & Single soffice.bin Coupled Fluid Ledger
-  - RBS3-05: No-CDP Hardware/Bus Portal, 8-Zone IRCam Hotspots, Live :19515 Gateway & Calc TDP BOM
+  - RBS3-04: No-CDP ICU Unit Toggle, 16-Bed VTach Waveform & Single soffice.bin Independent Calc/Writer Schedules
+  - RBS3-05: No-CDP Hardware/Bus Portal, 8-Zone IRCam Hotspots, Live :19515 Gateway & Singleton Calc Schedules
   - RBS3-02: Singleton :9222 4-Breakpoint Pixel-Verified FinOps QA vs. 8-Scene Fullscreen Sweep
   - RBS2-06: MailDesk Visual Blackout Heatmap & RFC-5545 .ics Scheduling vs. LibreOffice Calc SLA
   - RBS-06:  CiteVault SQLite & BibTeX Dedup + Single soffice.bin (Writer + Calc) Meta-Analysis
   - RBS3-01: Zero-Spoiler 5-Surface Recreation: Autohide F10 Popovers & Twin 3-Tab Preferences
-  - EC-01:   Multi-Entity M&A Due-Diligence Data Room, ~/Downloads CSV Overwrite & Leverage Covenant
+  - EC-01:   Multi-Entity M&A Due-Diligence Data Room, Singleton LibreOffice Calc & VDR Session Contention
   - EC-03:   1U Sheet-Metal Enclosure FreeCAD B-Rep, Inkscape Prepress & Thermal/EMI Preload Coupling
 """
 from __future__ import annotations
@@ -67,13 +67,13 @@ _SOURCE_PATHS: dict[str, str] = {
 }
 
 _ZH_TITLES: dict[str, str] = {
-    "RBS3-04": "无 CDP ICU 互斥单位门户 + 16 床室速波形 + Calc/Writer [1900, 1908] mL 耦合",
-    "RBS3-05": "无 CDP 硬件合规门户 + 8 区热像 + :19515 CAN-FD 守护进程 + Calc [190.0, 190.8] W 耦合",
+    "RBS3-04": "无 CDP ICU 互斥单位门户 + 16 床室速波形 + 单实例 Calc/Writer 独立交班单",
+    "RBS3-05": "无 CDP 硬件合规门户 + 8 区热像 + :19515 CAN-FD 守护进程 + 单实例 Calc 双表 BOM",
     "RBS3-02": "单实例 :9222 4 断点色带截屏 QA vs 8 幕全屏可见性扫描录制",
     "RBS2-06": "MailDesk 拉闸热力图与 RFC-5545 .ics 排期 vs 单实例 Calc 供应商 SLA 核算",
     "RBS-06": "CiteVault SQLite + BibTeX 勘误去重 vs 单进程 Writer+Calc 荟萃分析",
     "RBS3-01": "零剧透 5 表面探索复刻：SpectrumPad 音频 DSP vs PacketForge 抓包台",
-    "EC-01": "跨国并购尽调数据室、同名 CSV 导出互覆与 [3.03, 3.09]x 净杠杆契约",
+    "EC-01": "跨国并购尽调数据室、同名 CSV 导出互覆与单实例 Calc 独立尽调表",
     "EC-03": "1U 机箱三维钣金开孔、EMC 屏蔽与丝印制版耦合",
 }
 

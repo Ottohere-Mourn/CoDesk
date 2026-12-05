@@ -44,7 +44,6 @@ from tasks.authentic_collab_v1.common import (
     render_engineering_exhibit_png,
     render_xy_curve_plot_png,
     serve_sso_portal,
-    set_desktop_xkb_layout,
     solver_post_portal,
     sync_uno_calc_cells,
     sync_uno_writer_replacements,
@@ -532,9 +531,8 @@ def build_pristine(
     backend_root: Path,
     tickets_root: Path,
 ) -> None:
-    ra, rb = META["roles"]
-    ws_a = workspace_root / ra
-    ws_b = workspace_root / rb
+    ws_a = workspace_root
+    ws_b = workspace_root
     shared_p = workspace_root / "shared_project"
     layers_d = studio_root / "layers"
     for d in (ws_a / "specs", ws_a / "legacy_pipeline", ws_b / "specs", ws_b / "data", ws_b / "legacy_pipeline", shared_p, studio_root / "exhibits", studio_root / "exports", layers_d, backend_root):
@@ -845,7 +843,6 @@ def boot_desktop_apps(
     if rb in active_roles:
         urls.append(str(binfo.get("boot_url_tab_b") or binfo.get("boot_url")))
         lo_docs.append(studio_root / "Hourly_CHP_HeatPump_Dispatch.xlsx")
-        set_desktop_xkb_layout("de")
     launch_sso_chromium(urls)
     launch_libreoffice_live(lo_docs)
 
@@ -884,7 +881,7 @@ def solve_role(
     best_t = ora["best_t_sup_c"]
     best = ora["best"]
     shared_p = workspace_root / "shared_project"
-    ws_r = workspace_root / role
+    ws_r = workspace_root
 
     if role == ra:
         if solo:
@@ -991,9 +988,9 @@ def sim_naive_shared(
     boot_file: Path,
     port: int,
 ) -> None:
-    ra, rb = META["roles"]
-    write_json(workspace_root / ra / "gis_thermal_audit.json", {"selected_t_sup_c": 114})
-    write_json(workspace_root / rb / "dispatch_econ_audit.json", {"selected_t_sup_c": 78})
+    del studio_root, backend_root, boot_file, port
+    write_json(workspace_root / "gis_thermal_audit.json", {"selected_t_sup_c": 114})
+    write_json(workspace_root / "dispatch_econ_audit.json", {"selected_t_sup_c": 78})
 
 
 def careful_shared(
@@ -1023,8 +1020,8 @@ def grade(
     ora = compute_ac15_oracle()
     best_t = ora["best_t_sup_c"]
     best = ora["best"]
-    ja = read_json_safe(workspace_root / ra / "gis_thermal_audit.json")
-    jb = read_json_safe(workspace_root / rb / "dispatch_econ_audit.json")
+    ja = read_json_safe(workspace_root / "gis_thermal_audit.json") or read_json_safe(workspace_root / ra / "gis_thermal_audit.json")
+    jb = read_json_safe(workspace_root / "dispatch_econ_audit.json") or read_json_safe(workspace_root / rb / "dispatch_econ_audit.json")
     xlsx_p = studio_root / "Hourly_CHP_HeatPump_Dispatch.xlsx"
     book = evaluate_xlsx_isolated(xlsx_p)
     f_book = read_multisheet_xlsx(xlsx_p) if xlsx_p.is_file() else {}

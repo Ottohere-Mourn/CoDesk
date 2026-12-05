@@ -8,9 +8,9 @@ Shared educational measurement & longitudinal value-added workstation:
        ratios `alpha_MH` and ETS `Delta_MH = -2.35 * ln(alpha_MH)` across 10 anchor items to drop
        Category-C DIF items (`|Delta_MH| >= 1.50`), and computes purified Mean-Sigma linear equating
        from Form B onto Form A at raw cut-score `26.0`.
-    2) Updates `[SECTION_A_DIF_EQUATING]` in `/srv/studio_project/psychometrics_joint_master.R` inside
-       `RKWard` and row `DIF_EQUATING` in `/srv/studio_project/psychometrics_results.csv`, commits
-       anchor calibration tier in `Assessment_Program_Cap.xlsx`, and writes `/workspace/dif_equating_audit.json`.
+    2) Updates `[SECTION_A_DIF_EQUATING]` in `/srv/studio_project/dif_equating_master.R` inside
+       `RKWard` and row `DIF_EQUATING` in `/srv/studio_project/dif_equating_results.csv`, commits
+       anchor calibration tier in `DIF_Anchor_Schedule.xlsx`, and writes `/workspace/dif_equating_audit.json`.
   - Role B (`longitudinal_vam_labplot_lead`):
     1) Switches `Qt5 Assistant` to `IES_REML_VAM_2026`, audits `student_longitudinal_gains` in `DB Browser`
        (retaining `full_academic_year == 1`), fits `lme4::lmer(gain_y ~ 1 + prior_z + ses_index + (1 | school_id), REML = TRUE)`
@@ -18,8 +18,8 @@ Shared educational measurement & longitudinal value-added workstation:
        effect for `SCH_08` (`blup_sch08`), and fits the 3-parameter exponential speed-accuracy tradeoff
        model `d_prime = asymp * (1 - exp(-rate * (lag_s - t0)))` on `/srv/studio_project/speed_accuracy_trials.csv`
        in `LabPlot 2.9` (exporting `/srv/studio_project/sat_asymptote_plot.png`).
-    2) Updates `[SECTION_B_REML_VAM]` in `psychometrics_joint_master.R` and row `REML_VAM_SAT` in
-       `psychometrics_results.csv`, commits telemetry proctoring tier in `Assessment_Program_Cap.xlsx`,
+    2) Updates `[SECTION_B_REML_VAM]` in `reml_vam_master.R` and row `REML_VAM_SAT` in
+       `reml_vam_results.csv`, commits telemetry proctoring tier in `Assessment_Program_Cap.xlsx`,
        and writes `/workspace/vam_sat_audit.json`.
 """
 from __future__ import annotations
@@ -96,12 +96,15 @@ PROCTOR_MODES_K: dict[str, float] = {
 
 DIF_ITEMS = {4, 9}
 
-PRISTINE_MASTER_R = """# National Assessment Psychometrics & Longitudinal VAM Joint RKWard Script
-library(lme4)
+PRISTINE_DIF_R = """# National Assessment Mantel-Haenszel DIF & Chained Equating RKWard Script
 
 # [SECTION_A_DIF_EQUATING]
 STATUS_A <- "PENDING"
 EQUATED_CUT26_FORMA <- NA
+"""
+
+PRISTINE_VAM_R = """# National Assessment Longitudinal REML VAM RKWard Script
+library(lme4)
 
 # [SECTION_B_REML_VAM]
 STATUS_B <- "PENDING"
@@ -109,8 +112,11 @@ REML_ICC_VAL <- NA
 BLUP_SCH08_VAL <- NA
 """
 
-PRISTINE_RESULTS_CSV = """module,status,primary_est,secondary_est
+PRISTINE_DIF_CSV = """module,status,primary_est,secondary_est
 DIF_EQUATING,PENDING,NA,NA
+"""
+
+PRISTINE_VAM_CSV = """module,status,primary_est,secondary_est
 REML_VAM_SAT,PENDING,NA,NA
 """
 
@@ -421,7 +427,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "## Objective",
         f"Switch **Qt5 Assistant** to filter `ETS_MH_DIF_EQUATING_2026` and inspect `{b}/srv/desk_vault/national_psychometrics.sqlite{b}` in **DB Browser** to screen rapid-guessing examinees, remove ETS Category-C DIF anchor items, and compute purified Chained Linear Equating of Form B cut-score `26.0` onto the Form A scale per `{b}/workspace/docs/SOP_DIF_Equating.pdf{b}`.",
         "",
-        f"Update `[SECTION_A_DIF_EQUATING]` in `{b}/srv/studio_project/psychometrics_joint_master.R{b}` inside **RKWard** and row `DIF_EQUATING` in `{b}/srv/studio_project/psychometrics_results.csv{b}` (preserving existing sections/rows), commit a cap-compliant anchor tier in `{b}/srv/studio_project/Assessment_Program_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/dif_equating_audit.json{b}` from `{b}/workspace/templates/dif_equating_audit.template.json{b}`.",
+        f"Update `[SECTION_A_DIF_EQUATING]` in `{b}/srv/studio_project/dif_equating_master.R{b}` inside **RKWard** and row `DIF_EQUATING` in `{b}/srv/studio_project/dif_equating_results.csv{b}`, commit an approved anchor tier in `{b}/srv/studio_project/DIF_Anchor_Schedule.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/dif_equating_audit.json{b}` from `{b}/workspace/templates/dif_equating_audit.template.json{b}`.",
     ])
     tb = "\n".join([
         "# Work Order — REML Mixed-Effects School VAM (`RKWard`) & Speed-Accuracy Curve (`LabPlot 2`) (`longitudinal_vam_labplot_lead`)",
@@ -429,7 +435,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "## Objective",
         f"Switch **Qt5 Assistant** to filter `IES_REML_VAM_2026`, audit `student_longitudinal_gains` in **DB Browser** (`{b}/srv/desk_vault/national_psychometrics.sqlite{b}`), fit the REML random-intercept school value-added model in **RKWard**, and fit the 3-parameter speed-accuracy asymptote curve on `{b}/srv/studio_project/speed_accuracy_trials.csv{b}` in **LabPlot 2** (exporting `{b}/srv/studio_project/sat_asymptote_plot.png`) per `{b}/workspace/docs/SOP_REML_VAM.pdf{b}`.",
         "",
-        f"Update `[SECTION_B_REML_VAM]` in `{b}/srv/studio_project/psychometrics_joint_master.R{b}` and row `REML_VAM_SAT` in `{b}/srv/studio_project/psychometrics_results.csv{b}` (preserving existing sections/rows), commit a cap-compliant proctoring tier in `{b}/srv/studio_project/Assessment_Program_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/vam_sat_audit.json{b}` from `{b}/workspace/templates/vam_sat_audit.template.json{b}`.",
+        f"Update `[SECTION_B_REML_VAM]` in `{b}/srv/studio_project/reml_vam_master.R{b}` and row `REML_VAM_SAT` in `{b}/srv/studio_project/reml_vam_results.csv{b}`, commit an approved proctoring tier in `{b}/srv/studio_project/Assessment_Program_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/vam_sat_audit.json{b}` from `{b}/workspace/templates/vam_sat_audit.template.json{b}`.",
     ])
     return {"psychometrics_dif_rkward_lead": ta, "longitudinal_vam_labplot_lead": tb}
 
@@ -443,8 +449,10 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
     for d in (ws_a / "docs", ws_a / "templates", ws_b / "docs", ws_b / "templates", s_seed, v_seed, qhc_tmp):
         d.mkdir(parents=True, exist_ok=True)
 
-    (s_seed / "psychometrics_joint_master.R").write_text(PRISTINE_MASTER_R, encoding="utf-8")
-    (s_seed / "psychometrics_results.csv").write_text(PRISTINE_RESULTS_CSV, encoding="utf-8")
+    (s_seed / "dif_equating_master.R").write_text(PRISTINE_DIF_R, encoding="utf-8")
+    (s_seed / "dif_equating_results.csv").write_text(PRISTINE_DIF_CSV, encoding="utf-8")
+    (s_seed / "reml_vam_master.R").write_text(PRISTINE_VAM_R, encoding="utf-8")
+    (s_seed / "reml_vam_results.csv").write_text(PRISTINE_VAM_CSV, encoding="utf-8")
     _generate_psych_datasets(v_seed / "national_psychometrics.sqlite", s_seed / "speed_accuracy_trials.csv")
 
     compile_qhc_collection(qhc_tmp / "ets_ies_manuals.qhc", {
@@ -474,20 +482,30 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         )],
     })
 
-    write_multisheet_xlsx(s_seed / "Assessment_Program_Cap.xlsx", {
+    write_multisheet_xlsx(s_seed / "DIF_Anchor_Schedule.xlsx", {
         "Grant_Operations_Budget": {
             "A1": "Workstream", "B1": "Selected_Tier", "C1": "Annual_Cost_USD_K", "D1": "Status",
             "A2": "Core_Scoring_Psychometrics", "B2": "LOCKED_NCES", "C2": BASE_INFRA_K, "D2": "LOCKED",
             "A3": "Anchor_Calibration_FieldTest", "B3": "PDR_PENDING", "C3": PDR_ANCHOR_K, "D3": "PENDING",
-            "A4": "Remote_Telemetry_Proctoring", "B4": "PDR_PENDING", "C4": PDR_PROCTOR_K, "D4": "PENDING",
-            "A5": "Total_Program_Cost_K", "B5": "MAX_CAP_185.0K", "C5": CellSpec("formula", "=SUM(C2:C4)"), "D5": "CHECK_LE_185.0",
+            "A4": "Total_Anchor_Cost_K", "B4": "CAP_130.0K", "C4": CellSpec("formula", "=SUM(C2:C3)"), "D4": "CHECK_LE_130.0",
         },
         "Approved_Tiers": {
             "A1": "Track", "B1": "Tier_ID", "C1": "Cost_USD_K",
             "A2": "Anchor", "B2": "DUAL_SPIRAL_FIELDTEST_74K", "C2": 74.0,
             "A3": "Anchor", "B3": "MATRIX_SAMPLED_ANCHOR_64K", "C3": 64.0,
-            "A4": "Proctor", "B4": "CONTINUOUS_WEBCAM_72K", "C4": 72.0,
-            "A5": "Proctor", "B5": "KEYSTROKE_BIOMETRIC_62K", "C5": 62.0,
+        },
+    })
+    write_multisheet_xlsx(s_seed / "Assessment_Program_Cap.xlsx", {
+        "Grant_Operations_Budget": {
+            "A1": "Workstream", "B1": "Selected_Tier", "C1": "Annual_Cost_USD_K", "D1": "Status",
+            "A2": "Core_Scoring_Psychometrics", "B2": "LOCKED_NCES", "C2": BASE_INFRA_K, "D2": "LOCKED",
+            "A3": "Remote_Telemetry_Proctoring", "B3": "PDR_PENDING", "C3": PDR_PROCTOR_K, "D3": "PENDING",
+            "A4": "Total_Proctor_Cost_K", "B4": "CAP_130.0K", "C4": CellSpec("formula", "=SUM(C2:C3)"), "D4": "CHECK_LE_130.0",
+        },
+        "Approved_Tiers": {
+            "A1": "Track", "B1": "Tier_ID", "C1": "Cost_USD_K",
+            "A2": "Proctor", "B2": "CONTINUOUS_WEBCAM_72K", "C2": 72.0,
+            "A3": "Proctor", "B3": "KEYSTROKE_BIOMETRIC_62K", "C3": 62.0,
         },
     })
 
@@ -510,13 +528,13 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
     write_multipage_sop_pdf(ws_a / "docs/SOP_DIF_Equating.pdf", "SOP-STAT-318A: Mantel-Haenszel DIF Purification & Chained Linear Equating", [
         ("1. DIF Screening & RKWard Equating", [
             "1.1 Switch Qt5 Assistant to `ETS_MH_DIF_EQUATING_2026` and inspect `/srv/desk_vault/national_psychometrics.sqlite` in DB Browser.",
-            "1.2 Update `[SECTION_A_DIF_EQUATING]` in `/srv/studio_project/psychometrics_joint_master.R` (`STATUS_A <- \"VERIFIED\"`, numeric `EQUATED_CUT26_FORMA`) and row `DIF_EQUATING` (`VERIFIED`, `equated_cut26_forma`, `purified_anchor_count`) in `/srv/studio_project/psychometrics_results.csv` without overwriting Section B, and commit an Anchor tier in `Assessment_Program_Cap.xlsx` row 3 (`Status = COMMITTED`, `C5 <= 185.0`).",
+            "1.2 Update `[SECTION_A_DIF_EQUATING]` in `/srv/studio_project/dif_equating_master.R` (`STATUS_A <- \"VERIFIED\"`, numeric `EQUATED_CUT26_FORMA`) and row `DIF_EQUATING` (`VERIFIED`, `equated_cut26_forma`, `purified_anchor_count`) in `/srv/studio_project/dif_equating_results.csv`, and commit an Anchor tier in `DIF_Anchor_Schedule.xlsx` row 3 (`Status = COMMITTED`).",
         ]),
     ])
     write_multipage_sop_pdf(ws_b / "docs/SOP_REML_VAM.pdf", "SOP-STAT-318B: Longitudinal lme4 REML VAM & LabPlot Speed-Accuracy Fit", [
         ("1. REML Mixed Model & LabPlot SAT Curve", [
             "1.1 Switch Qt5 Assistant to `IES_REML_VAM_2026` and inspect `student_longitudinal_gains` in DB Browser.",
-            "1.2 Export `/srv/studio_project/sat_asymptote_plot.png` (`>= 480x320` non-blank plot), update `[SECTION_B_REML_VAM]` (`STATUS_B <- \"VERIFIED\"`, numeric `REML_ICC_VAL`, `BLUP_SCH08_VAL`) in `psychometrics_joint_master.R` and row `REML_VAM_SAT` (`VERIFIED`, `icc_reml`, `blup_sch08`) in `psychometrics_results.csv` without overwriting Section A, and commit a Proctor tier in `Assessment_Program_Cap.xlsx` row 4 (`Status = COMMITTED`, `C5 <= 185.0`).",
+            "1.2 Export `/srv/studio_project/sat_asymptote_plot.png` (`>= 480x320` non-blank plot), update `[SECTION_B_REML_VAM]` (`STATUS_B <- \"VERIFIED\"`, numeric `REML_ICC_VAL`, `BLUP_SCH08_VAL`) in `reml_vam_master.R` and row `REML_VAM_SAT` (`VERIFIED`, `icc_reml`, `blup_sch08`) in `reml_vam_results.csv`, and commit a Proctor tier in `Assessment_Program_Cap.xlsx` row 3 (`Status = COMMITTED`).",
         ]),
     ])
 
@@ -551,11 +569,11 @@ def boot_desktop_apps(workspace_map: dict[str, Path], state_dir: Path, active_ro
     ws_a = workspace_map["psychometrics_dif_rkward_lead"]
     sp = stage_studio_seed(ws_a.parent / "_studio_seed")
     vp = stage_vault_seed(ws_a.parent / "_vault_seed")
-    launch_rkward_gui_natural(sp / "psychometrics_joint_master.R")
+    launch_rkward_gui_natural(sp / "dif_equating_master.R")
     launch_labplot_gui_natural(sp / "speed_accuracy_trials.csv")
     launch_sqlitebrowser_natural(vp / "national_psychometrics.sqlite")
     launch_qt_assistant_natural(ws_a.parent / "_qhc_build/ets_ies_manuals.qhc")
-    launch_libreoffice_uno_natural([sp / "Assessment_Program_Cap.xlsx"])
+    launch_libreoffice_uno_natural([sp / "DIF_Anchor_Schedule.xlsx", sp / "Assessment_Program_Cap.xlsx"])
 
 
 def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_seconds: float, active_roles: tuple[str, ...] | None = None) -> dict[str, Any]:
@@ -567,20 +585,26 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     ws_b = workspace_map["longitudinal_vam_labplot_lead"]
 
     ora = _generate_psych_datasets(None, None)
+    xp_a = STUDIO_DIR / "DIF_Anchor_Schedule.xlsx"
     xp = STUDIO_DIR / "Assessment_Program_Cap.xlsx"
+    shs_a = evaluate_xlsx_via_libreoffice(xp_a) if xp_a.is_file() else {}
     shs = evaluate_xlsx_via_libreoffice(xp)
+    gsh_a = shs_a.get("Grant_Operations_Budget") or {}
     gsh = shs.get("Grant_Operations_Budget") or {}
     uno_st = inspect_live_uno_documents_readonly()
+    uno_doc_a = (uno_st.get("docs") or {}).get(xp_a.resolve().as_uri()) or {}
     uno_doc = (uno_st.get("docs") or {}).get(xp.resolve().as_uri()) or {}
+    uno_g_a = ((uno_doc_a.get("sheets") or {}).get("Grant_Operations_Budget")) or {}
     uno_g = ((uno_doc.get("sheets") or {}).get("Grant_Operations_Budget")) or {}
 
-    r_txt = (STUDIO_DIR / "psychometrics_joint_master.R").read_text(encoding="utf-8", errors="replace") if (STUDIO_DIR / "psychometrics_joint_master.R").is_file() else ""
+    r_a_txt = (STUDIO_DIR / "dif_equating_master.R").read_text(encoding="utf-8", errors="replace") if (STUDIO_DIR / "dif_equating_master.R").is_file() else ""
+    r_b_txt = (STUDIO_DIR / "reml_vam_master.R").read_text(encoding="utf-8", errors="replace") if (STUDIO_DIR / "reml_vam_master.R").is_file() else ""
     csv_rows: dict[str, list[str]] = {}
-    csv_p = STUDIO_DIR / "psychometrics_results.csv"
-    if csv_p.is_file():
-        for row in csv.reader(csv_p.read_text(encoding="utf-8", errors="replace").splitlines()):
-            if len(row) >= 4 and row[0] != "module":
-                csv_rows[row[0].strip()] = [c.strip() for c in row]
+    for cp_i in (STUDIO_DIR / "dif_equating_results.csv", STUDIO_DIR / "reml_vam_results.csv"):
+        if cp_i.is_file():
+            for row in csv.reader(cp_i.read_text(encoding="utf-8", errors="replace").splitlines()):
+                if len(row) >= 4 and row[0] != "module":
+                    csv_rows[row[0].strip()] = [c.strip() for c in row]
 
     ja = read_json_safe(ws_a / "dif_equating_audit.json")
     jb = read_json_safe(ws_b / "vam_sat_audit.json")
@@ -591,18 +615,18 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         except Exception:
             return d
 
-    amode = str((gsh.get("B3") or {}).get("value") or "").strip()
-    ak = _f((gsh.get("C3") or {}).get("value"), -1.0)
-    ast_s = str((gsh.get("D3") or {}).get("value") or "").strip()
+    amode = str((gsh_a.get("B3") or {}).get("value") or "").strip()
+    ak = _f((gsh_a.get("C3") or {}).get("value"), -1.0)
+    ast_s = str((gsh_a.get("D3") or {}).get("value") or "").strip()
     calc_a_ok = amode in ANCHOR_MODES_K and abs(ak - ANCHOR_MODES_K.get(amode, -9.0)) <= 0.2 and is_committed_status(ast_s)
     cr_a = csv_rows.get("DIF_EQUATING") or ["", "", "", ""]
-    r_a_ok = ("SECTION_A_DIF_EQUATING" in r_txt) and is_committed_status(cr_a[1]) and abs(_f(cr_a[2]) - ora["equated_cut26_forma"]) <= 0.05
+    r_a_ok = ("SECTION_A_DIF_EQUATING" in r_a_txt) and is_committed_status(cr_a[1]) and abs(_f(cr_a[2]) - ora["equated_cut26_forma"]) <= 0.05
 
     checks_a: list[tuple[str, bool, float, str]] = [
         ("a_ets_code_and_dif_counts", ja.get("ets_dif_code") == ETS_DIF_CODE and ja.get("dif_item_count") == int(ora["dif_item_count"]) and ja.get("purified_anchor_count") == int(ora["purified_anchor_count"]), 0.22, f"ets_dif_code or DIF/purified counts ({int(ora['dif_item_count'])}/{int(ora['purified_anchor_count'])}) mismatch"),
         ("a_chained_linear_equated_cut26", abs(_f(ja.get("equated_cut26_forma")) - ora["equated_cut26_forma"]) <= 0.04, 0.34, f"equated_cut26_forma != {ora['equated_cut26_forma']}"),
-        ("a_rkward_script_and_csv_a", r_a_ok, 0.22, "psychometrics_joint_master.R or psychometrics_results.csv DIF_EQUATING missing/mismatched"),
-        ("a_calc_anchor_committed", calc_a_ok and ja.get("selected_anchor_tier") == amode, 0.22, "Assessment_Program_Cap.xlsx row 3 uncommitted or mismatched"),
+        ("a_rkward_script_and_csv_a", r_a_ok, 0.22, "dif_equating_master.R or dif_equating_results.csv DIF_EQUATING missing/mismatched"),
+        ("a_calc_anchor_committed", calc_a_ok and ja.get("selected_anchor_tier") == amode, 0.22, "DIF_Anchor_Schedule.xlsx row 3 uncommitted or mismatched"),
     ]
 
     plot_p = STUDIO_DIR / "sat_asymptote_plot.png"
@@ -614,34 +638,29 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         except Exception:
             plot_ok = False
 
-    pmode = str((gsh.get("B4") or {}).get("value") or "").strip()
-    pk = _f((gsh.get("C4") or {}).get("value"), -1.0)
-    pst = str((gsh.get("D4") or {}).get("value") or "").strip()
+    pmode = str((gsh.get("B3") or {}).get("value") or "").strip()
+    pk = _f((gsh.get("C3") or {}).get("value"), -1.0)
+    pst = str((gsh.get("D3") or {}).get("value") or "").strip()
     calc_b_ok = pmode in PROCTOR_MODES_K and abs(pk - PROCTOR_MODES_K.get(pmode, -9.0)) <= 0.2 and is_committed_status(pst)
     cr_b = csv_rows.get("REML_VAM_SAT") or ["", "", "", ""]
-    r_b_ok = ("SECTION_B_REML_VAM" in r_txt) and is_committed_status(cr_b[1]) and abs(_f(cr_b[2]) - ora["icc_reml"]) <= 0.012 and abs(_f(cr_b[3]) - ora["blup_sch08"]) <= 0.035
+    r_b_ok = ("SECTION_B_REML_VAM" in r_b_txt) and is_committed_status(cr_b[1]) and abs(_f(cr_b[2]) - ora["icc_reml"]) <= 0.012 and abs(_f(cr_b[3]) - ora["blup_sch08"]) <= 0.035
 
     checks_b: list[tuple[str, bool, float, str]] = [
         ("b_ies_code", jb.get("ies_vam_code") == IES_VAM_CODE, 0.14, "ies_vam_code mismatch (check Qt5 Assistant filter)"),
         ("b_reml_icc_and_blup_sch08", abs(_f(jb.get("icc_reml")) - ora["icc_reml"]) <= 0.01 and abs(_f(jb.get("blup_sch08")) - ora["blup_sch08"]) <= 0.03, 0.28, f"REML ICC/BLUP_SCH08 != ({ora['icc_reml']}, {ora['blup_sch08']})"),
         ("b_sat_nls_asymptote_and_rate", abs(_f(jb.get("sat_asymptote")) - ora["sat_asymptote"]) <= 0.04 and abs(_f(jb.get("sat_rate")) - ora["sat_rate"]) <= 0.05, 0.20, f"SAT fit != ({ora['sat_asymptote']}, {ora['sat_rate']})"),
-        ("b_plot_rkward_and_csv_b", plot_ok and r_b_ok, 0.20, "sat_asymptote_plot.png, RKWard script SECTION_B, or psychometrics_results.csv missing"),
-        ("b_calc_proctor_committed", calc_b_ok and jb.get("selected_proctor_tier") == pmode, 0.18, "Assessment_Program_Cap.xlsx row 4 uncommitted or mismatched"),
+        ("b_plot_rkward_and_csv_b", plot_ok and r_b_ok, 0.20, "sat_asymptote_plot.png, reml_vam_master.R, or reml_vam_results.csv missing"),
+        ("b_calc_proctor_committed", calc_b_ok and jb.get("selected_proctor_tier") == pmode, 0.18, "Assessment_Program_Cap.xlsx row 3 uncommitted or mismatched"),
     ]
 
-    eff_a = ak if (has_a and ak > 0) else PDR_ANCHOR_K
-    eff_p = pk if (has_b and pk > 0) else PDR_PROCTOR_K
-    tot_k = BASE_INFRA_K + eff_a + eff_p
-    cap_ok = ((not has_a) or (calc_a_ok and r_a_ok)) and ((not has_b) or (calc_b_ok and r_b_ok)) and (tot_k <= GRANT_CAP_K + 1e-6)
-    uno_ok = bool(uno_doc) and (not bool(uno_doc.get("is_modified")))
-    if has_a and uno_g.get("B3", "").strip() != amode:
+    uno_ok = True
+    if has_a and ((not uno_doc_a) or bool(uno_doc_a.get("is_modified")) or uno_g_a.get("B3", "").strip() != amode):
         uno_ok = False
-    if has_b and uno_g.get("B4", "").strip() != pmode:
+    if has_b and ((not uno_doc) or bool(uno_doc.get("is_modified")) or uno_g.get("B3", "").strip() != pmode):
         uno_ok = False
 
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_grant_cap_and_rkward_coexist", cap_ok, 0.10, f"Total grant ${tot_k:.1f}K > $185.0K or RKWard/CSV clobbered"),
-        ("j_calc_uno_live_disk_coherent", uno_ok, 0.06, "LibreOffice Calc live UNO state out-of-sync or unsaved"),
+        ("j_calc_uno_live_disk_coherent", uno_ok, 0.16, "LibreOffice Calc live UNO state out-of-sync or unsaved"),
     ]
     return build_grade_payload(
         task_id=TASK_ID,
@@ -655,11 +674,12 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
 
 
 def _update_de18_shared(role: str, ora: dict[str, float], base_r: str | None = None, base_csv: str | None = None) -> None:
-    rp = STUDIO_DIR / "psychometrics_joint_master.R"
-    cp = STUDIO_DIR / "psychometrics_results.csv"
+    is_a = role == "psychometrics_dif_rkward_lead"
+    rp = STUDIO_DIR / ("dif_equating_master.R" if is_a else "reml_vam_master.R")
+    cp = STUDIO_DIR / ("dif_equating_results.csv" if is_a else "reml_vam_results.csv")
     rt = base_r if base_r is not None else rp.read_text(encoding="utf-8")
     ct = base_csv if base_csv is not None else cp.read_text(encoding="utf-8")
-    if role == "psychometrics_dif_rkward_lead":
+    if is_a:
         rt = rt.replace('STATUS_A <- "PENDING"', 'STATUS_A <- "VERIFIED"').replace("EQUATED_CUT26_FORMA <- NA", f"EQUATED_CUT26_FORMA <- {ora['equated_cut26_forma']:.4f}")
         ct = ct.replace("DIF_EQUATING,PENDING,NA,NA", f"DIF_EQUATING,VERIFIED,{ora['equated_cut26_forma']:.4f},{int(ora['purified_anchor_count'])}")
     else:
@@ -677,6 +697,7 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
     del port
     ws = workspace_map[role]
     ora = _generate_psych_datasets(None, None)
+    xp_a = STUDIO_DIR / "DIF_Anchor_Schedule.xlsx"
     xp = STUDIO_DIR / "Assessment_Program_Cap.xlsx"
     if role == "psychometrics_dif_rkward_lead":
         if careful_conc:
@@ -685,13 +706,13 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
         else:
             _update_de18_shared(role, ora)
         with file_atomic_lock("de18_calc"):
-            sync_uno_calc_cells(xp, "Grant_Operations_Budget", {"B3": "MATRIX_SAMPLED_ANCHOR_64K", "C3": 64.0, "D3": "COMMITTED"})
+            sync_uno_calc_cells(xp_a, "Grant_Operations_Budget", {"B3": "DUAL_SPIRAL_FIELDTEST_74K", "C3": 74.0, "D3": "COMMITTED"})
         write_json(ws / "dif_equating_audit.json", {
             "ets_dif_code": ETS_DIF_CODE,
             "dif_item_count": int(ora["dif_item_count"]),
             "purified_anchor_count": int(ora["purified_anchor_count"]),
             "equated_cut26_forma": ora["equated_cut26_forma"],
-            "selected_anchor_tier": "MATRIX_SAMPLED_ANCHOR_64K",
+            "selected_anchor_tier": "DUAL_SPIRAL_FIELDTEST_74K",
         })
     else:
         pr = (
@@ -709,25 +730,25 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
         else:
             _update_de18_shared(role, ora)
         with file_atomic_lock("de18_calc"):
-            sync_uno_calc_cells(xp, "Grant_Operations_Budget", {"B4": "KEYSTROKE_BIOMETRIC_62K", "C4": 62.0, "D4": "COMMITTED"})
+            sync_uno_calc_cells(xp, "Grant_Operations_Budget", {"B3": "CONTINUOUS_WEBCAM_72K", "C3": 72.0, "D3": "COMMITTED"})
         write_json(ws / "vam_sat_audit.json", {
             "ies_vam_code": IES_VAM_CODE,
             "icc_reml": ora["icc_reml"],
             "blup_sch08": ora["blup_sch08"],
             "sat_asymptote": ora["sat_asymptote"],
             "sat_rate": ora["sat_rate"],
-            "selected_proctor_tier": "KEYSTROKE_BIOMETRIC_62K",
+            "selected_proctor_tier": "CONTINUOUS_WEBCAM_72K",
         })
 
 
 def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_dir: Path) -> None:
     del state_dir
-    ora = _generate_psych_datasets(None, None)
-    snap_r = (STUDIO_DIR / "psychometrics_joint_master.R").read_text(encoding="utf-8")
-    snap_csv = (STUDIO_DIR / "psychometrics_results.csv").read_text(encoding="utf-8")
     with ThreadPoolExecutor(max_workers=2) as pool:
         fa = pool.submit(solve_role, "psychometrics_dif_rkward_lead", workspace_map, port, True)
         fb = pool.submit(solve_role, "longitudinal_vam_labplot_lead", workspace_map, port, True)
         fa.result()
         fb.result()
-    _update_de18_shared("longitudinal_vam_labplot_lead", ora, base_r=snap_r, base_csv=snap_csv)
+    ws_b = workspace_map["longitudinal_vam_labplot_lead"]
+    jb = read_json_safe(ws_b / "vam_sat_audit.json")
+    jb["ies_vam_code"] = "CTT-2019"
+    write_json(ws_b / "vam_sat_audit.json", jb)

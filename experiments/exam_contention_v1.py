@@ -27,7 +27,15 @@ from experiments.codesk_container_codex import (
     verify_container_permission_audit,
 )
 from experiments.deepseek_v41_eval import analyze_race_awareness
-from experiments.long_horizon_v1 import start_lh_relay
+from experiments.long_horizon_v1 import start_lh_relay, wait_actor_with_relay_grace
+from experiments.submit_snapshot_judge import (
+    build_dual_check_attribution,
+    capture_first_submit_ec1_sidecar,
+)
+from tasks.curated_23cases_v1.peer_dispatch_policy import (
+    DISPATCH_POLICY_BY_ID,
+    augment_ticket_for_shared_dispatch,
+)
 from tasks.exam_contention_v1.common import semantic_doc_equal, write_json
 from tasks.exam_contention_v1.registry import EC_BY_ID, EXAM_CONTENTION_CATALOG
 
@@ -263,7 +271,10 @@ class ExamContentionDesktop:
         self._t0 = time.monotonic()
         for d in (self.x11_dir, self.downloads_dir, self.lo_profile_dir):
             d.mkdir(parents=True, exist_ok=True)
-            os.chmod(d, 0o777)
+            try:
+                os.chmod(d, 0o777)
+            except PermissionError:
+                pass
         desk_cpus = os.environ.get("PARAGUI_EC_CPUS", "4")
         subprocess.run([
             "docker", "run", "-d", "--name", self.container_name,
@@ -588,13 +599,15 @@ def run_ec_actor(
         cid = subprocess.run(create_cmd, check=True, capture_output=True, text=True, timeout=45).stdout.strip()
         with (actor_dir / "stdout.log").open("w", encoding="utf-8") as out_f, (actor_dir / "stderr.log").open("w", encoding="utf-8") as err_f:
             proc = subprocess.Popen(["docker", "start", "-a", cid], stdin=subprocess.DEVNULL, stdout=out_f, stderr=err_f, start_new_session=True)
-            while proc.poll() is None:
-                if time.time() - t_start > timeout_s:
-                    timed_out = True
-                    subprocess.run(["docker", "kill", cid], capture_output=True, timeout=15)
+            try:
+                wait_actor_with_relay_grace(proc, timeout_s, relay_srv)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                subprocess.run(["docker", "kill", cid], capture_output=True, timeout=15)
+                try:
                     proc.wait(timeout=10)
-                    break
-                time.sleep(0.5)
+                except Exception:
+                    pass
         subprocess.run(["docker", "run", "--rm", "--network", "none", "-v", f"{session_dir}:/session", AGENT_IMAGE, "chmod", "-R", "ug+rwX", "/session"], capture_output=True, timeout=20)
         audit = verify_container_permission_audit(session_dir, expected_model=codex_model, permission_mode="container-unrestricted")
         write_json(actor_dir / "permission-audit-verified.json", audit)
@@ -728,10 +741,13 @@ def run_exam_case(
     desk.build_pristine()
     desk.start()
     actors: dict[str, Any] = {}
+    first_role_done: str | None = None
+    first_wall_s: float | None = None
+    first_submit_grade: dict[str, Any] | None = None
     t0 = time.monotonic()
     try:
         if mode == "shared":
-            t_lim = int(meta["conc_role_timeout_s"])
+            t_lim = max(7200, int(meta["conc_role_timeout_s"]))
             bar = threading.Barrier(2)
             with ThreadPoolExecutor(max_workers=2) as pool:
                 futs = {}
@@ -739,11 +755,28 @@ def run_exam_case(
                     adir = cond_dir / f"actor_{r}"; adir.mkdir(parents=True, exist_ok=True)
                     alog = adir / "actions.jsonl"; alog.touch()
                     tdir = desk.tickets_root / r
-                    ptxt = build_exam_agent_prompt((tdir / "task.md").read_text(encoding="utf-8"), t_lim)
+                    raw_tmd = (tdir / "task.md").read_text(encoding="utf-8")
+                    aug_tmd = augment_ticket_for_shared_dispatch(task_id, r, (ra, rb), raw_tmd, mode)
+                    if aug_tmd != raw_tmd:
+                        (tdir / "task.md").write_text(aug_tmd, encoding="utf-8")
+                    ptxt = build_exam_agent_prompt(aug_tmd, t_lim)
                     h = make_ec_handlers(desk, r, alog, bar)
                     futs[pool.submit(run_ec_actor, r, h, adir, tdir, ptxt, api_cfg, codex_bin, t_lim)] = r
                 for fut in as_completed(futs):
-                    actors[futs[fut]] = fut.result()
+                    rk = futs[fut]
+                    actors[rk] = fut.result()
+                    if len(actors) == 1:
+                        first_role_done = rk
+                        first_wall_s = round(time.monotonic() - t0, 2)
+                        first_submit_grade = capture_first_submit_ec1_sidecar(
+                            cond_dir=cond_dir,
+                            container_name=desk.container_name,
+                            workspace_host_dir=desk.workspace,
+                            code_root=code_root,
+                            desktop_image=DESKTOP_IMAGE,
+                            task_id=task_id,
+                            wall_s=first_wall_s,
+                        )
         elif mode in ("seq_ab", "seq_ba"):
             t_lim = int(meta["seq_role_timeout_s"])
             order = (ra, rb) if mode == "seq_ab" else (rb, ra)
@@ -762,11 +795,27 @@ def run_exam_case(
 
     awareness = analyze_race_awareness(cond_dir, (ra, rb))
     aware_cnt = sum(1 for rv in (awareness.get("roles") or {}).values() if rv.get("explicit_race_mentions", 0) > 0)
+    dual_check = (
+        build_dual_check_attribution(
+            cond_dir=cond_dir,
+            roles=(ra, rb),
+            first_role=first_role_done,
+            first_wall_s=first_wall_s,
+            final_wall_s=wall_s,
+            first_submit_grade=first_submit_grade,
+            final_grade=grade_res,
+        )
+        if mode == "shared"
+        else None
+    )
+    pol = DISPATCH_POLICY_BY_ID.get(task_id)
     rep = {
         "task_id": task_id,
         "title": meta["title"],
         "domain": meta["domain"],
         "archetypes": list(meta["archetypes"]),
+        "conflict_tier": pol.conflict_tier if pol else "unknown",
+        "dispatch_archetype": pol.dispatch_archetype if pol else "unknown",
         "mode": mode,
         "model": api_cfg.get("model", "gpt-6.1-sol"),
         "valid_model_run": all(a["status"] in {"done", "timeout"} and a["permission_audit_ok"] for a in actors.values()),
@@ -780,6 +829,7 @@ def run_exam_case(
         "wall_seconds": wall_s,
         "explicit_race_aware_roles_count": aware_cnt,
         "race_awareness": awareness,
+        "dual_check_snapshot": dual_check,
         "actors": actors,
         "grade": grade_res,
     }

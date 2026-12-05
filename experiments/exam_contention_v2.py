@@ -26,7 +26,7 @@ from experiments.codesk_container_codex import (
     verify_container_permission_audit,
 )
 from experiments.deepseek_v41_eval import analyze_race_awareness
-from experiments.long_horizon_v1 import start_lh_relay
+from experiments.long_horizon_v1 import start_lh_relay, wait_actor_with_relay_grace
 from tasks.exam_contention_v2.common import read_json_safe, semantic_doc_equal, write_json
 from tasks.exam_contention_v2.registry import (
     CANDIDATE_POOL_CATALOG,
@@ -985,7 +985,7 @@ def run_ec2_actor(
                 stdin=subprocess.DEVNULL, stdout=out_f, stderr=err_f, text=True,
             )
             try:
-                rc = proc.wait(timeout=timeout_s)
+                rc = wait_actor_with_relay_grace(proc, timeout_s, relay_srv)
                 if rc != 0:
                     status = f"nonzero_exit_{rc}"
             except subprocess.TimeoutExpired:

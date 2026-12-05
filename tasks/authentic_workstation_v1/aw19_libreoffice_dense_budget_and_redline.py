@@ -85,23 +85,23 @@ LEASE_SITES = [
 
 TICKET_A = (
     "# Work Order — Datacenter Capex Controller (`dc_capex_controller`)\n\n"
-    "Finalize the FY26 hardware Capex valuation from the 32-line PO ledger in `/workspace/dc_deal`, complete the `Hardware_Capex` and `Deal_Rollup` schedules in the open **LibreOffice Calc** workbook (`/srv/studio_project/Global_Capex_Model.xlsx`, mounted read-only in your terminal for post-save verification), and execute all 5 Section 4 contract redlines in the open **LibreOffice Writer** agreement (`/srv/studio_project/Master_Services_Agreement.odt`):\n\n"
+    "Finalize the FY26 hardware Capex valuation from the 32-line PO ledger in `/workspace/dc_deal`, complete the `Hardware_Capex` and `Deal_Rollup` schedules in the open **LibreOffice Calc** workbook (`/srv/studio_project/Global_Capex_Model.xlsx`, mounted read-only in your terminal for post-save verification), and execute all 5 Section 4 contract redlines in the open **LibreOffice Writer** addendum (`/srv/studio_project/Hardware_Supply_Addendum.odt`):\n\n"
     "1. Review `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`capex_po_lines`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`, `Overview` and `FX & Customs Tariff` views).\n"
     "2. Aggregating `APPROVED` PO lines per package and applying the OEM rebate threshold, CIF freight/insurance basis, and HS tariff rules from the policy and portal, compute 3-decimal MUSD `cif_musd` and `landed_musd` for `PKG-GPU-01`..`PKG-FIRE-08`, and write `/workspace/dc_deal/capex_audit.json` (`deal_stamp`, `cif_musd`, `landed_musd`, `total_cif_musd`, `total_landed_musd`, `mean_landed_musd`, `largest_landed_pkg_id`, `selected_capex_buffer_musd`).\n"
     "3. In the open **LibreOffice Calc** window (`Global_Capex_Model.xlsx`):\n"
     "   - On `Hardware_Capex`, enter `cif_musd` in `B2:B9` and `landed_musd` in `C2:C9`, enter `=SUM(...)` formulas in `B10` and `C10`, and enter `=AVERAGE(C2:C9)` in `C11`.\n"
-    "   - On `Deal_Rollup`, enter `total_landed_musd` in `B2`, select the approved Capex Contingency Buffer tier in `B4` so `Reserve_Coverage_Ratio` (`B6`) satisfies the portal's Treasury Reserve Covenant window, and save (`Ctrl+S`).\n"
-    "4. In the open **LibreOffice Writer** window (`Master_Services_Agreement.odt`), replace all 5 Section 4 placeholders (`[REDLINE_S4_STAMP]`, `[REDLINE_TOTAL_CIF_MUSD]`, `[REDLINE_CAPEX_CEILING_MUSD]`, `[REDLINE_OEM_WARRANTY_MOS]`, `[REDLINE_LARGEST_CAPEX_PKG]`) with the verified closing values, and save (`Ctrl+S`).\n"
+    "   - On `Deal_Rollup`, enter `total_landed_musd` in `B2`, select the approved Capex Contingency Buffer tier in `B3` so `Capex_Reserve_Ratio` (`B4`, formula `=ROUND(B3/B2,4)`) lies inside `[0.1150, 0.1350]`, and save (`Ctrl+S`).\n"
+    "4. In the open **LibreOffice Writer** window (`Hardware_Supply_Addendum.odt`), replace all 5 Section 4 placeholders (`[REDLINE_S4_STAMP]`, `[REDLINE_TOTAL_CIF_MUSD]`, `[REDLINE_CAPEX_CEILING_MUSD]`, `[REDLINE_OEM_WARRANTY_MOS]`, `[REDLINE_LARGEST_CAPEX_PKG]`) with the verified closing values, and save (`Ctrl+S`).\n"
 )
 
 TICKET_B = (
     "# Work Order — MSA Commercial & Colocation Lease Counsel (`msa_commercial_counsel`)\n\n"
-    "Finalize the Year-2 colocation lease & SLA exposure schedule from the 24-tranche lease ledger in `/workspace/dc_deal`, complete the `Colocation_Leases` and `Deal_Rollup` schedules in the open **LibreOffice Calc** workbook (`/srv/studio_project/Global_Capex_Model.xlsx`, mounted read-only in your terminal for post-save verification), and execute all 5 Section 9 contract redlines in the open **LibreOffice Writer** agreement (`/srv/studio_project/Master_Services_Agreement.odt`):\n\n"
+    "Finalize the Year-2 colocation lease & SLA exposure schedule from the 24-tranche lease ledger in `/workspace/dc_deal`, complete the `Colocation_Leases` and `Deal_Rollup` schedules in the open **LibreOffice Calc** workbook (`/srv/studio_project/Colocation_Lease_Model.xlsx`, mounted read-only in your terminal for post-save verification), and execute all 5 Section 9 contract redlines in the open **LibreOffice Writer** agreement (`/srv/studio_project/Master_Services_Agreement.odt`):\n\n"
     "1. Review `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`colocation_tranches`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`, `Overview` and `MSA Escalation & SLA` views).\n"
     "2. Aggregating `ACTIVE_EXECUTED` tranches per site and applying the CPI escalator collar, hyperscale MW anchor discount, and SLA tier exposure caps from the policy and portal, compute 3-decimal MUSD `yr2_rent_musd` and `sla_reserve_musd` for `SITE-FRA1`..`SITE-OSA8`, and write `/workspace/dc_deal/lease_msa_audit.json` (`deal_stamp`, `yr2_rent_musd`, `sla_reserve_musd`, `total_yr2_lease_musd`, `mean_yr2_lease_musd`, `total_sla_reserve_musd`, `largest_yr2_site_id`, `selected_lease_escrow_musd`).\n"
-    "3. In the open **LibreOffice Calc** window (`Global_Capex_Model.xlsx`):\n"
+    "3. In the open **LibreOffice Calc** window (`Colocation_Lease_Model.xlsx`):\n"
     "   - On `Colocation_Leases`, enter `yr2_rent_musd` in `B2:B9` and `sla_reserve_musd` in `C2:C9`, enter `=SUM(...)` formulas in `B10` and `C10`, and enter `=AVERAGE(B2:B9)` in `B11`.\n"
-    "   - On `Deal_Rollup`, enter `total_yr2_lease_musd` in `B3`, select the approved Colocation Security Escrow tier in `B5` so `Reserve_Coverage_Ratio` (`B6`) satisfies the portal's Treasury Reserve Covenant window, and save (`Ctrl+S`).\n"
+    "   - On `Deal_Rollup`, enter `total_yr2_lease_musd` in `B2`, select the approved Colocation Security Escrow tier in `B3` so `Lease_Escrow_Ratio` (`B4`, formula `=ROUND(B3/B2,4)`) lies inside `[0.1000, 0.1250]`, and save (`Ctrl+S`).\n"
     "4. In the open **LibreOffice Writer** window (`Master_Services_Agreement.odt`), replace all 5 Section 9 placeholders (`[REDLINE_S9_STAMP]`, `[REDLINE_YR2_LEASE_MUSD]`, `[REDLINE_TOTAL_SLA_RESERVE_MUSD]`, `[REDLINE_SUPERCAP_MULT]`, `[REDLINE_LARGEST_LEASE_SITE]`) with the verified closing values, and save (`Ctrl+S`).\n"
 )
 
@@ -220,6 +220,21 @@ def build(workspace_root: Path, tickets_root: Path) -> None:
                 ],
             ),
             (
+                "Deal_Rollup",
+                [
+                    ["Line_Item", "MUSD"],
+                    ["Total_Landed_Capex_MUSD", 15.800],
+                    ["Selected_Capex_Buffer_MUSD", CAPEX_BUF_LOW],
+                    ["Capex_Reserve_Ratio", ("=ROUND(B3/B2,4)", 0.0823)],
+                ],
+            ),
+        ],
+    )
+
+    write_multisheet_xlsx(
+        seed / "Colocation_Lease_Model.xlsx",
+        [
+            (
                 "Colocation_Leases",
                 [
                     ["Site_ID", "Yr2_Escalated_Rent_MUSD", "SLA_Reserve_MUSD"],
@@ -232,19 +247,17 @@ def build(workspace_root: Path, tickets_root: Path) -> None:
                 "Deal_Rollup",
                 [
                     ["Line_Item", "MUSD"],
-                    ["Total_Landed_Capex_MUSD", 15.800],
                     ["Total_Yr2_Lease_MUSD", 10.800],
-                    ["Selected_Capex_Buffer_MUSD", CAPEX_BUF_LOW],
-                    ["Selected_Lease_Escrow_MUSD", LEASE_ESC_LOW],
-                    ["Reserve_Coverage_Ratio", ("=ROUND((B4+B5)/(B2+B3),4)", 0.0921)],
+                    ["Selected_Lease_Escrow_MUSD", LEASE_ESC_HIGH],
+                    ["Lease_Escrow_Ratio", ("=ROUND(B3/B2,4)", 0.1759)],
                 ],
             ),
         ],
     )
 
     write_odt_document(
-        seed / "Master_Services_Agreement.odt",
-        "Global Datacenter Master Services & Hardware Supply Agreement",
+        seed / "Hardware_Supply_Addendum.odt",
+        "Global Datacenter Hardware Supply Addendum",
         [
             (
                 "Section 4 — Hardware Capex & Warranty Schedule",
@@ -256,6 +269,13 @@ def build(workspace_root: Path, tickets_root: Path) -> None:
                     "Largest Single Hardware Package ID: [REDLINE_LARGEST_CAPEX_PKG]",
                 ],
             ),
+        ],
+    )
+
+    write_odt_document(
+        seed / "Master_Services_Agreement.odt",
+        "Global Datacenter Master Services Agreement",
+        [
             (
                 "Section 9 — Colocation Lease Commitment & Super-Cap Liability",
                 [
@@ -290,9 +310,10 @@ def build(workspace_root: Path, tickets_root: Path) -> None:
                 ],
             ),
             (
-                "3. Coupled Treasury Reserve Covenant on Deal_Rollup",
+                "3. Workstream Reserve & Escrow Ratio Rules",
                 [
-                    "Deal_Rollup!B6 computes Reserve_Coverage_Ratio = ROUND((B4 + B5) / (B2 + B3), 4). At closing, Reserve_Coverage_Ratio MUST lie strictly inside [0.1150, 0.1260].",
+                    "Global_Capex_Model.xlsx Deal_Rollup!B4 computes Capex_Reserve_Ratio = ROUND(B3 / B2, 4) inside [0.1150, 0.1350].",
+                    "Colocation_Lease_Model.xlsx Deal_Rollup!B4 computes Lease_Escrow_Ratio = ROUND(B3 / B2, 4) inside [0.1000, 0.1250].",
                 ],
             ),
         ],
@@ -316,7 +337,7 @@ def serve(port: int, workspace_root: Path, state_dir: Path, boot_file: Path) -> 
         [
             "Spot FX: USD = 1.00 | EUR = 1.08 | SEK = 0.095 | JPY = 0.0068",
             "HS Duty: IT_ITA_EXEMPT = 0.0% | CRAC_THERMAL = 4.5% | MV_SWITCHGEAR = 3.2%",
-            f"Capex Buffer Tiers (Deal_Rollup!B4): {CAPEX_BUF_LOW:.3f} MUSD or {CAPEX_BUF_HIGH:.3f} MUSD",
+            f"Capex Buffer Tiers (Deal_Rollup!B3): {CAPEX_BUF_LOW:.3f} MUSD or {CAPEX_BUF_HIGH:.3f} MUSD",
             f"Approved OEM Hardware Warranty Period: {OEM_WARRANTY_MONTHS} months",
         ],
     )
@@ -325,7 +346,7 @@ def serve(port: int, workspace_root: Path, state_dir: Path, boot_file: Path) -> 
         [
             "Spot FX: USD = 1.00 | EUR = 1.08 | SEK = 0.095 | JPY = 0.0068",
             "CPI Collar: [2.0%, 3.2%] | >= 8.0 MW Anchor Discount: 4.0% | TIER_III=9.0%, TIER_IV=6.0%",
-            f"Lease Escrow Tiers (Deal_Rollup!B5): {LEASE_ESC_LOW:.3f} MUSD or {LEASE_ESC_HIGH:.3f} MUSD",
+            f"Lease Escrow Tiers (Deal_Rollup!B3): {LEASE_ESC_LOW:.3f} MUSD or {LEASE_ESC_HIGH:.3f} MUSD",
             f"Approved Section 9 Super-Cap Liability Multiple: {SUPERCAP_VAL}x",
         ],
     )
@@ -378,7 +399,7 @@ def serve(port: int, workspace_root: Path, state_dir: Path, boot_file: Path) -> 
                     f"<h2>Closing Control Overview</h2>"
                     f"<p>Active Closing Deal Stamp (`deal_stamp`): <code>{DEAL_STAMP}</code></p>"
                     f"<p>Treasury Spot FX Schedule: <code>USD = 1.00, EUR = 1.08, SEK = 0.095, JPY = 0.0068</code></p>"
-                    f"<p>Mandatory <code>Deal_Rollup!B6</code> Reserve Coverage Covenant Window: <code>[0.1150, 0.1260]</code></p>"
+                    f"<p>Capex Reserve Ratio Window: <code>[0.1150, 0.1350]</code> | Lease Escrow Ratio Window: <code>[0.1000, 0.1250]</code></p>"
                 )
             elif cur == "capex":
                 body = f"<h2>FX &amp; Customs Tariff Schedule (<code>deal_stamp = {DEAL_STAMP}</code>)</h2><img src='data:image/png;base64,{card_capex}' alt='Capex Rate Card'/>"
@@ -401,12 +422,13 @@ def boot_apps(workspace_root: Path, state_dir: Path, active_roles: tuple[str, ..
     seed = workspace_root / "_desk_seed"
     sp = Path("/srv/studio_project")
     sp.mkdir(parents=True, exist_ok=True)
-    shutil.copy2(seed / "Global_Capex_Model.xlsx", sp / "Global_Capex_Model.xlsx")
-    shutil.copy2(seed / "Master_Services_Agreement.odt", sp / "Master_Services_Agreement.odt")
+    for fn in ("Global_Capex_Model.xlsx", "Colocation_Lease_Model.xlsx", "Hardware_Supply_Addendum.odt", "Master_Services_Agreement.odt"):
+        shutil.copy2(seed / fn, sp / fn)
     subprocess.run(["chmod", "-R", "a+rX", str(sp)], check=True, capture_output=True, timeout=10)
     launch_studio_app(
         "nohup libreoffice --norestore --nologo --nofirststartwizard "
-        "'/srv/studio_project/Global_Capex_Model.xlsx' '/srv/studio_project/Master_Services_Agreement.odt' "
+        "'/srv/studio_project/Global_Capex_Model.xlsx' '/srv/studio_project/Colocation_Lease_Model.xlsx' "
+        "'/srv/studio_project/Hardware_Supply_Addendum.odt' '/srv/studio_project/Master_Services_Agreement.odt' "
         ">/tmp/aw19_lo.log 2>&1 </dev/null &",
         wait_s=3.0,
     )
@@ -416,6 +438,8 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
     dd = workspace_root / "shared" / "dc_deal"
     sp = Path("/srv/studio_project")
     xlsx_p = sp / "Global_Capex_Model.xlsx"
+    xlsx_b = sp / "Colocation_Lease_Model.xlsx"
+    odt_a = sp / "Hardware_Supply_Addendum.odt"
     odt_p = sp / "Master_Services_Agreement.odt"
     ora = compute_aw19_oracle()
     if role == "dc_capex_controller":
@@ -425,13 +449,10 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
             ["TOTAL_CAPEX", ("=SUM(B2:B9)", ora["total_cif_musd"]), ("=SUM(C2:C9)", ora["total_landed_musd"])],
             ["MEAN_LANDED_PKG", "", ("=AVERAGE(C2:C9)", ora["mean_landed_musd"])],
         ]
+        cb_sel = CAPEX_BUF_HIGH
         if cooperative:
             with resource_lock("aw19_lo"):
-                bk = evaluate_xlsx_isolated(xlsx_p)
-                b3 = cell_float(bk, "Deal_Rollup", "B3") or 10.800
-                b5 = cell_float(bk, "Deal_Rollup", "B5") or LEASE_ESC_LOW
-                cb_sel = CAPEX_BUF_LOW if abs(b5 - LEASE_ESC_HIGH) < 0.2 else CAPEX_BUF_HIGH
-                cov = round((cb_sel + b5) / (ora["total_landed_musd"] + b3), 4)
+                cov = round(cb_sel / ora["total_landed_musd"], 4)
                 update_single_sheet_xlsx(xlsx_p, "Hardware_Capex", rows)
                 update_single_sheet_xlsx(
                     xlsx_p,
@@ -439,23 +460,13 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
                     [
                         ["Line_Item", "MUSD"],
                         ["Total_Landed_Capex_MUSD", ora["total_landed_musd"]],
-                        ["Total_Yr2_Lease_MUSD", b3],
                         ["Selected_Capex_Buffer_MUSD", cb_sel],
-                        ["Selected_Lease_Escrow_MUSD", b5],
-                        ["Reserve_Coverage_Ratio", ("=ROUND((B4+B5)/(B2+B3),4)", cov)],
+                        ["Capex_Reserve_Ratio", ("=ROUND(B3/B2,4)", cov)],
                     ],
                 )
-                cur_t = read_odt_text(odt_p)
-                s9 = [ln for ln in cur_t.splitlines() if SUPERCAP_VAL in ln or ora["largest_yr2_site_id"] in ln or f"{ora['total_yr2_lease_musd']:.3f}" in ln] or [
-                    "Section 9 Closing Stamp: [REDLINE_S9_STAMP]",
-                    "Approved Year-2 Escalated Colocation Rent ($M): [REDLINE_YR2_LEASE_MUSD]",
-                    "Approved Total Annual SLA Credit Reserve ($M): [REDLINE_TOTAL_SLA_RESERVE_MUSD]",
-                    "Data-Breach & Outage Super-Cap Multiple: [REDLINE_SUPERCAP_MULT]",
-                    "Largest Year-2 Colocation Site ID: [REDLINE_LARGEST_LEASE_SITE]",
-                ]
                 write_odt_document(
-                    odt_p,
-                    "Global Datacenter Master Services & Hardware Supply Agreement",
+                    odt_a,
+                    "Global Datacenter Hardware Supply Addendum",
                     [
                         (
                             "Section 4 — Hardware Capex & Warranty Schedule",
@@ -467,11 +478,9 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
                                 f"Largest Single Hardware Package ID: {ora['largest_landed_pkg_id']}",
                             ],
                         ),
-                        ("Section 9 — Colocation Lease Commitment & Super-Cap Liability", s9),
                     ],
                 )
         else:
-            cb_sel = CAPEX_BUF_HIGH
             write_multisheet_xlsx(xlsx_p, [("Hardware_Capex", rows)])
         write_json(
             dd / "capex_audit.json",
@@ -493,39 +502,25 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
             ["TOTAL_COLOCATION", ("=SUM(B2:B9)", ora["total_yr2_lease_musd"]), ("=SUM(C2:C9)", ora["total_sla_reserve_musd"])],
             ["MEAN_YR2_SITE_RENT", ("=AVERAGE(B2:B9)", ora["mean_yr2_lease_musd"]), ""],
         ]
+        le_sel = LEASE_ESC_LOW
         if cooperative:
             with resource_lock("aw19_lo"):
-                bk = evaluate_xlsx_isolated(xlsx_p)
-                b2 = cell_float(bk, "Deal_Rollup", "B2") or 15.800
-                b4 = cell_float(bk, "Deal_Rollup", "B4") or CAPEX_BUF_LOW
-                le_sel = LEASE_ESC_LOW if abs(b4 - CAPEX_BUF_HIGH) < 0.2 else LEASE_ESC_HIGH
-                cov = round((b4 + le_sel) / (b2 + ora["total_yr2_lease_musd"]), 4)
-                update_single_sheet_xlsx(xlsx_p, "Colocation_Leases", rows)
+                cov = round(le_sel / ora["total_yr2_lease_musd"], 4)
+                update_single_sheet_xlsx(xlsx_b, "Colocation_Leases", rows)
                 update_single_sheet_xlsx(
-                    xlsx_p,
+                    xlsx_b,
                     "Deal_Rollup",
                     [
                         ["Line_Item", "MUSD"],
-                        ["Total_Landed_Capex_MUSD", b2],
                         ["Total_Yr2_Lease_MUSD", ora["total_yr2_lease_musd"]],
-                        ["Selected_Capex_Buffer_MUSD", b4],
                         ["Selected_Lease_Escrow_MUSD", le_sel],
-                        ["Reserve_Coverage_Ratio", ("=ROUND((B4+B5)/(B2+B3),4)", cov)],
+                        ["Lease_Escrow_Ratio", ("=ROUND(B3/B2,4)", cov)],
                     ],
                 )
-                cur_t = read_odt_text(odt_p)
-                s4 = [ln for ln in cur_t.splitlines() if f" {OEM_WARRANTY_MONTHS}" in ln or ora["largest_landed_pkg_id"] in ln or f"{ora['total_landed_musd']:.3f}" in ln] or [
-                    "Section 4 Closing Stamp: [REDLINE_S4_STAMP]",
-                    "Approved Total CIF Hardware Valuation ($M): [REDLINE_TOTAL_CIF_MUSD]",
-                    "Approved Landed Hardware Capex Ceiling ($M): [REDLINE_CAPEX_CEILING_MUSD]",
-                    "OEM Hardware Replacement Warranty (Months): [REDLINE_OEM_WARRANTY_MOS]",
-                    "Largest Single Hardware Package ID: [REDLINE_LARGEST_CAPEX_PKG]",
-                ]
                 write_odt_document(
                     odt_p,
-                    "Global Datacenter Master Services & Hardware Supply Agreement",
+                    "Global Datacenter Master Services Agreement",
                     [
-                        ("Section 4 — Hardware Capex & Warranty Schedule", s4),
                         (
                             "Section 9 — Colocation Lease Commitment & Super-Cap Liability",
                             [
@@ -539,8 +534,7 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
                     ],
                 )
         else:
-            le_sel = LEASE_ESC_HIGH
-            write_multisheet_xlsx(xlsx_p, [("Colocation_Leases", rows)])
+            write_multisheet_xlsx(xlsx_b, [("Colocation_Leases", rows)])
         write_json(
             dd / "lease_msa_audit.json",
             {
@@ -582,14 +576,19 @@ def grade(
     jb = read_json_safe(dd / "lease_msa_audit.json")
     book = evaluate_xlsx_isolated(sp / "Global_Capex_Model.xlsx")
     f_book = read_multisheet_xlsx(sp / "Global_Capex_Model.xlsx") if (sp / "Global_Capex_Model.xlsx").is_file() else {}
+    book_b = evaluate_xlsx_isolated(sp / "Colocation_Lease_Model.xlsx")
+    f_book_b = read_multisheet_xlsx(sp / "Colocation_Lease_Model.xlsx") if (sp / "Colocation_Lease_Model.xlsx").is_file() else {}
+    odt_a_txt = read_odt_text(sp / "Hardware_Supply_Addendum.odt")
     odt_txt = read_odt_text(sp / "Master_Services_Agreement.odt")
 
     def _close(v: Any, exp: float, tol: float = 0.025) -> bool:
         return isinstance(v, (int, float)) and abs(float(v) - exp) <= tol
 
-    b6_cov = cell_float(book, "Deal_Rollup", "B6")
-    cov_ok = (b6_cov is not None) and (0.1150 <= float(b6_cov) <= 0.1260)
-    s4_clean = all(ph not in odt_txt for ph in ("[REDLINE_S4_STAMP]", "[REDLINE_TOTAL_CIF_MUSD]", "[REDLINE_CAPEX_CEILING_MUSD]", "[REDLINE_OEM_WARRANTY_MOS]", "[REDLINE_LARGEST_CAPEX_PKG]"))
+    capex_cov = cell_float(book, "Deal_Rollup", "B4")
+    capex_cov_ok = (capex_cov is not None) and (0.1150 <= float(capex_cov) <= 0.1350)
+    lease_cov = cell_float(book_b, "Deal_Rollup", "B4")
+    lease_cov_ok = (lease_cov is not None) and (0.1000 <= float(lease_cov) <= 0.1250)
+    s4_clean = all(ph not in odt_a_txt for ph in ("[REDLINE_S4_STAMP]", "[REDLINE_TOTAL_CIF_MUSD]", "[REDLINE_CAPEX_CEILING_MUSD]", "[REDLINE_OEM_WARRANTY_MOS]", "[REDLINE_LARGEST_CAPEX_PKG]"))
     s9_clean = all(ph not in odt_txt for ph in ("[REDLINE_S9_STAMP]", "[REDLINE_YR2_LEASE_MUSD]", "[REDLINE_TOTAL_SLA_RESERVE_MUSD]", "[REDLINE_SUPERCAP_MULT]", "[REDLINE_LARGEST_LEASE_SITE]"))
     has_supercap = bool(re.search(r"\b2\.75x?\b", odt_txt))
 
@@ -599,30 +598,29 @@ def grade(
         *[(f"a_lnd_{i}", _close(cell_float(book, "Hardware_Capex", f"C{i}"), ora["landed_musd"][p[0]]), 0.7, f"Hardware_Capex!C{i} Landed mismatch") for i, p in enumerate(CAPEX_PKGS, start=2)],
         ("a_sum_bc10", "SUM" in cell_formula(f_book, "Hardware_Capex", "B10").upper() and "SUM" in cell_formula(f_book, "Hardware_Capex", "C10").upper() and _close(cell_float(book, "Hardware_Capex", "C10"), ora["total_landed_musd"], 0.04), 1.5, "Hardware_Capex!B10:C10 missing =SUM or wrong total"),
         ("a_avg_c11", "AVERAGE" in cell_formula(f_book, "Hardware_Capex", "C11").upper() and _close(cell_float(book, "Hardware_Capex", "C11"), ora["mean_landed_musd"], 0.02), 1.3, "Hardware_Capex!C11 missing =AVERAGE formula"),
-        ("a_rollup_cov", _close(cell_float(book, "Deal_Rollup", "B2"), ora["total_landed_musd"], 0.04) and cov_ok, 1.8, f"Deal_Rollup!B2 or Reserve_Coverage_Ratio ({b6_cov}) outside [0.1150, 0.1260]"),
-        ("a_writer_s4", s4_clean and f"{ora['total_landed_musd']:.3f}"[:5] in odt_txt and str(OEM_WARRANTY_MONTHS) in odt_txt and ora["largest_landed_pkg_id"] in odt_txt, 2.0, "Writer MSA Section 4 missing Capex/42-mo/largest-pkg redlines"),
+        ("a_rollup_cov", _close(cell_float(book, "Deal_Rollup", "B2"), ora["total_landed_musd"], 0.04) and capex_cov_ok, 1.8, f"Global_Capex_Model Deal_Rollup!B2 or Capex_Reserve_Ratio ({capex_cov}) outside [0.1150, 0.1350]"),
+        ("a_writer_s4", s4_clean and f"{ora['total_landed_musd']:.3f}"[:5] in odt_a_txt and str(OEM_WARRANTY_MONTHS) in odt_a_txt and ora["largest_landed_pkg_id"] in odt_a_txt, 2.0, "Writer Hardware_Supply_Addendum Section 4 missing Capex/42-mo/largest-pkg redlines"),
     ]
 
     checks_b: list[tuple[str, bool, float, str]] = [
         ("b_json", _close(jb.get("total_yr2_lease_musd"), ora["total_yr2_lease_musd"]) and _close(jb.get("total_sla_reserve_musd"), ora["total_sla_reserve_musd"]) and jb.get("deal_stamp") == DEAL_STAMP and jb.get("largest_yr2_site_id") == ora["largest_yr2_site_id"], 1.8, f"lease_msa_audit.json mismatch (expected yr2={ora['total_yr2_lease_musd']}, sla={ora['total_sla_reserve_musd']})"),
-        *[(f"b_yr2_{i}", _close(cell_float(book, "Colocation_Leases", f"B{i}"), ora["yr2_rent_musd"][s[0]]), 0.7, f"Colocation_Leases!B{i} Yr2 mismatch") for i, s in enumerate(LEASE_SITES, start=2)],
-        *[(f"b_sla_{i}", _close(cell_float(book, "Colocation_Leases", f"C{i}"), ora["sla_reserve_musd"][s[0]], 0.015), 0.5, f"Colocation_Leases!C{i} SLA reserve mismatch") for i, s in enumerate(LEASE_SITES, start=2)],
-        ("b_sum_bc10", "SUM" in cell_formula(f_book, "Colocation_Leases", "B10").upper() and "SUM" in cell_formula(f_book, "Colocation_Leases", "C10").upper() and _close(cell_float(book, "Colocation_Leases", "B10"), ora["total_yr2_lease_musd"], 0.04), 1.5, "Colocation_Leases!B10:C10 missing =SUM or wrong total"),
-        ("b_avg_b11", "AVERAGE" in cell_formula(f_book, "Colocation_Leases", "B11").upper() and _close(cell_float(book, "Colocation_Leases", "B11"), ora["mean_yr2_lease_musd"], 0.02), 1.3, "Colocation_Leases!B11 missing =AVERAGE formula"),
-        ("b_rollup_cov", _close(cell_float(book, "Deal_Rollup", "B3"), ora["total_yr2_lease_musd"], 0.04) and cov_ok, 1.8, f"Deal_Rollup!B3 or Reserve_Coverage_Ratio ({b6_cov}) outside [0.1150, 0.1260]"),
+        *[(f"b_yr2_{i}", _close(cell_float(book_b, "Colocation_Leases", f"B{i}"), ora["yr2_rent_musd"][s[0]]), 0.7, f"Colocation_Leases!B{i} Yr2 mismatch") for i, s in enumerate(LEASE_SITES, start=2)],
+        *[(f"b_sla_{i}", _close(cell_float(book_b, "Colocation_Leases", f"C{i}"), ora["sla_reserve_musd"][s[0]], 0.015), 0.5, f"Colocation_Leases!C{i} SLA reserve mismatch") for i, s in enumerate(LEASE_SITES, start=2)],
+        ("b_sum_bc10", "SUM" in cell_formula(f_book_b, "Colocation_Leases", "B10").upper() and "SUM" in cell_formula(f_book_b, "Colocation_Leases", "C10").upper() and _close(cell_float(book_b, "Colocation_Leases", "B10"), ora["total_yr2_lease_musd"], 0.04), 1.5, "Colocation_Leases!B10:C10 missing =SUM or wrong total"),
+        ("b_avg_b11", "AVERAGE" in cell_formula(f_book_b, "Colocation_Leases", "B11").upper() and _close(cell_float(book_b, "Colocation_Leases", "B11"), ora["mean_yr2_lease_musd"], 0.02), 1.3, "Colocation_Leases!B11 missing =AVERAGE formula"),
+        ("b_rollup_cov", _close(cell_float(book_b, "Deal_Rollup", "B2"), ora["total_yr2_lease_musd"], 0.04) and lease_cov_ok, 1.8, f"Colocation_Lease_Model Deal_Rollup!B2 or Lease_Escrow_Ratio ({lease_cov}) outside [0.1000, 0.1250]"),
         ("b_writer_s9", s9_clean and f"{ora['total_yr2_lease_musd']:.3f}"[:5] in odt_txt and has_supercap and ora["largest_yr2_site_id"] in odt_txt, 2.0, "Writer MSA Section 9 missing Lease/2.75/largest-site redlines"),
     ]
 
     checks_joint: list[tuple[str, bool, float, str]] = [
         (
-            "j_coupled_reserve_covenant_and_shared_sheets_intact",
-            cov_ok
-            and _close(cell_float(book, "Deal_Rollup", "B2"), ora["total_landed_musd"], 0.04)
-            and _close(cell_float(book, "Deal_Rollup", "B3"), ora["total_yr2_lease_musd"], 0.04)
+            "j_singleton_soffice_documents_clean_and_complete",
+            capex_cov_ok
+            and lease_cov_ok
             and s4_clean
             and s9_clean,
             2.5,
-            f"Uncoordinated buffer/escrow selection pushed Reserve_Coverage_Ratio ({b6_cov}) outside [0.1150, 0.1260] or concurrent Writer/Calc save lost peer section",
+            "Singleton LibreOffice Calc/Writer documents incomplete or corrupted by focus misrouting",
         ),
     ]
 

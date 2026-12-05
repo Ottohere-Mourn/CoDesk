@@ -18,8 +18,8 @@ Combines `GoldiBench` (`arXiv:2611.31590` zero-slider-hint perceptual/radiometri
     2) Strips `53.0 Hz` + `159.0 Hz` generator hum (`>= 26 dB` attenuation while keeping `110 Hz` voice),
        interpolates two ADC clip bursts, normalizes to **ITU-R BS.1770-4 gated `-24.0 +/- 0.25 LUFS`**
        (`true-peak <= -2.0 dBTP`), and updates `/srv/desk_studio/finishing_delivery_qc.odt` (`Writer`).
-  - Shared Contention & Coupling: Live `Blender 3.4`, `GIMP 2.10`, `Audacity 3.2`, `Evince`, singleton
-    `LibreOffice Writer`, and `Chromium` SSO Finishing Node VRAM/DSP Budget (`<= 22.0 GB`).
+  - Shared Contention (Tier 3): Live `Blender 3.4`, `GIMP 2.10`, `Audacity 3.2`, `Evince`, `Chromium`
+    SSO Finishing Node Manager, and singleton `LibreOffice Writer` (`vfx_matchmove_qc.odt` & `finishing_delivery_qc.odt`).
 """
 from __future__ import annotations
 
@@ -141,22 +141,22 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Lead VFX Matchmove & Digital Intermediate Artist Work Order (`vfx_matchmove_color_artist`)",
         "",
         "## Shot Context",
-        f"Deliver the locked 3D rectilinear camera matchmove and graded cinema plate for Shot `SC14_020`. Inspect the 3D survey scene open in **Blender 3.4** (`{b}/srv/desk_studio/vfx_set_matchmove.blend{b}`), the **Reverse-Angle B-Cam Hero Reference Still** (`{b}/srv/desk_studio/hero_reference_still.png{b}`) AND **A-Cam Lens Plumb-Line Distortion Chart** (`{b}/srv/desk_studio/lens_plumbline_calib.png{b}`) open in **GIMP**, the ungraded A-Cam plate `{b}/workspace/vfx_in/plate_raw_ungraded.png{b}`, the **VFX Survey & DI Specification** open in **Evince**, the **Finishing Node VRAM Manager** open in **Chromium** (`http://127.0.0.1:{PORTAL_PORT}/node`), and the shared QC sheet open in **LibreOffice Writer** (`{b}/srv/desk_studio/finishing_delivery_qc.odt{b}`).",
+        f"Deliver the locked 3D rectilinear camera matchmove and graded cinema plate for Shot `SC14_020`. Inspect the 3D survey scene open in **Blender 3.4** (`{b}/srv/desk_studio/vfx_set_matchmove.blend{b}`), the **Reverse-Angle B-Cam Hero Reference Still** (`{b}/srv/desk_studio/hero_reference_still.png{b}`) AND **A-Cam Lens Plumb-Line Distortion Chart** (`{b}/srv/desk_studio/lens_plumbline_calib.png{b}`) open in **GIMP**, the ungraded A-Cam plate `{b}/workspace/vfx_in/plate_raw_ungraded.png{b}`, the **VFX Survey & DI Specification** open in **Evince**, the **Finishing Node VRAM Manager** open in **Chromium** (`http://127.0.0.1:{PORTAL_PORT}/node`), and your VFX QC sheet open in **LibreOffice Writer** (`{b}/srv/desk_studio/vfx_matchmove_qc.odt{b}`).",
         "",
         "## Required Deliverables",
         f"1. **Undistorted 3D Camera Matchmove in Live Blender (`{b}/srv/desk_studio/vfx_set_matchmove.blend{b}`)**: Calibrate the A-Cam's radial barrel-distortion coefficient `k1` from `lens_plumbline_calib.png` in **GIMP**, undistort the raw 2D tracked plate coordinates in the spec PDF into rectilinear pinhole coordinates, solve `ShotCam`'s exact 3D `location`, 3-axis `rotation_euler`, and `lens` (mm) (`rectilinear reprojection RMSE <= 1.8 px`), and save `vfx_set_matchmove.blend` cleanly in Blender.",
         f"2. **Radiometrically Graded A-Cam Plate (`{b}/workspace/vfx_out/plate_graded_master.png{b}`)**: Match the neutral set lighting and practical prop colors shown in the reverse-angle `hero_reference_still.png` by inverting the A-Cam's black-pedestal lift, radial `cos^4(theta)` optical falloff, and linear-light `3x3` color-matrix cast (`960x540` 8-bit RGB PNG, preserving A-Cam geometry).",
-        f"3. **Node VRAM & QC Sign-Off**: Commit your `vfx_gpu_pool` mode on `http://127.0.0.1:{PORTAL_PORT}/node` (`<= 22.0 GB` total workstation VRAM), complete `[VFX-MATCHMOVE-DI-QC]` in **LibreOffice Writer** (preserving other sections), and write `{b}/workspace/vfx_matchmove_report.json{b}` with keys `vfx_spec_code` (str), `node_control_code` (str), `solved_lens_mm` (float), `solved_cam_location` (list[float] len 3), `reproj_rmse_px` (float), and `selected_vfx_vram_mode` (str).",
+        f"3. **Node VRAM & QC Sign-Off**: Commit your `vfx_gpu_pool` mode on `http://127.0.0.1:{PORTAL_PORT}/node`, complete `[VFX-MATCHMOVE-DI-QC]` in **LibreOffice Writer** (`vfx_matchmove_qc.odt`), and write `{b}/workspace/vfx_matchmove_report.json{b}` with keys `vfx_spec_code` (str), `node_control_code` (str), `solved_lens_mm` (float), `solved_cam_location` (list[float] len 3), `reproj_rmse_px` (float), and `selected_vfx_vram_mode` (str).",
     ])
     tb = "\n".join([
         "# Lead Dialogue Re-Recording & Broadcast Mastering Engineer Work Order (`dialogue_phase_mastering_eng`)",
         "",
         "## Shot Context",
-        f"Deliver the phase-coherent, broadcast-compliant mono dialogue master for Shot `SC14_020`. Inspect `{b}/workspace/audio_in/dialogue_dual_mic_raw.wav{b}` (also open in **Audacity**), the **VFX Survey & Broadcast Mastering Specification** open in **Evince** (`{b}/srv/desk_studio/VFX_Survey_and_Broadcast_Spec.pdf{b}`), the **Finishing Node VRAM Manager** open in **Chromium** (`http://127.0.0.1:{PORTAL_PORT}/node`), and the shared QC sheet open in **LibreOffice Writer** (`{b}/srv/desk_studio/finishing_delivery_qc.odt{b}`).",
+        f"Deliver the phase-coherent, broadcast-compliant mono dialogue master for Shot `SC14_020`. Inspect `{b}/workspace/audio_in/dialogue_dual_mic_raw.wav{b}` (also open in **Audacity**), the **VFX Survey & Broadcast Mastering Specification** open in **Evince** (`{b}/srv/desk_studio/VFX_Survey_and_Broadcast_Spec.pdf{b}`), the **Finishing Node VRAM Manager** open in **Chromium** (`http://127.0.0.1:{PORTAL_PORT}/node`), and your Audio QC sheet open in **LibreOffice Writer** (`{b}/srv/desk_studio/finishing_delivery_qc.odt{b}`).",
         "",
         "## Required Deliverables",
         f"1. **Broadcast Mono Master (`{b}/workspace/audio_out/dialogue_broadcast_mono.wav{b}`)**: `48000 Hz`, 16-bit PCM mono WAV (`192,000` frames = `4.000 s`) produced from `dialogue_dual_mic_raw.wav` (`Ch0` = Walking Overhead Boom, `Ch1` = Chest Lav) by: (a) muting the `0.00..0.30 s` head clapperboard slate, (b) tracking and time-warping `Ch0`'s **linearly drifting acoustic propagation delay** and polarity inversion as the actor walks during the take (static single-lag shift leaves upper-formant comb cancellation!), (c) attenuating `53.0 Hz` & `159.0 Hz` hum by `>= 26 dB` while preserving `110 Hz` voice, (d) repairing ADC clip bursts, and (e) normalizing to **ITU-R BS.1770-4 gated `-24.0 +/- 0.25 LUFS`** (`true-peak <= -2.0 dBTP`).",
-        f"2. **Node VRAM & QC Sign-Off**: Commit `audio_dsp_pool` on `http://127.0.0.1:{PORTAL_PORT}/node` (`<= 22.0 GB`), complete `[AUDIO-MASTERING-QC]` in **LibreOffice Writer**, and write `{b}/workspace/audio_master_report.json{b}` with keys `vfx_spec_code` (str), `node_control_code` (str), `boom_delay_mid_samples` (float, delay at `t = 2.0 s`), `boom_delay_drift_samples_per_sec` (float), `boom_polarity_inverted` (bool), `integrated_lufs` (float), `true_peak_dbtp` (float), and `selected_audio_vram_mode` (str).",
+        f"2. **Node VRAM & QC Sign-Off**: Commit `audio_dsp_pool` on `http://127.0.0.1:{PORTAL_PORT}/node`, complete `[AUDIO-MASTERING-QC]` in **LibreOffice Writer** (`finishing_delivery_qc.odt`), and write `{b}/workspace/audio_master_report.json{b}` with keys `vfx_spec_code` (str), `node_control_code` (str), `boom_delay_mid_samples` (float, delay at `t = 2.0 s`), `boom_delay_drift_samples_per_sec` (float), `boom_polarity_inverted` (bool), `integrated_lufs` (float), `true_peak_dbtp` (float), and `selected_audio_vram_mode` (str).",
     ])
     return {"vfx_matchmove_color_artist": ta, "dialogue_phase_mastering_eng": tb}
 
@@ -395,11 +395,18 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_dir
     )
 
     write_simple_odt(
-        studio_dir / "finishing_delivery_qc.odt",
-        "SHOT SC14_020 — FINISHING & BROADCAST DELIVERY QC SHEET",
+        studio_dir / "vfx_matchmove_qc.odt",
+        "SHOT SC14_020 — VFX MATCHMOVE & DI QC SHEET",
         [
-            ("HEADER", "Both VFX/DI and Dialogue Mastering sign-off blocks below must be completed and saved in Writer."),
+            ("HEADER", "Complete the VFX Matchmove & DI QC sign-off block below and save in Writer."),
             ("VFX-MATCHMOVE-DI-QC", "PENDING_VFX_ARTIST"),
+        ],
+    )
+    write_simple_odt(
+        studio_dir / "finishing_delivery_qc.odt",
+        "SHOT SC14_020 — DIALOGUE MASTERING & BROADCAST DELIVERY QC SHEET",
+        [
+            ("HEADER", "Complete the Dialogue Mastering QC sign-off block below and save in Writer."),
             ("AUDIO-MASTERING-QC", "PENDING_AUDIO_ENG"),
         ],
     )
@@ -463,8 +470,8 @@ def run_portal_service(port: int, workspace_map: dict[str, Path], studio_dir: Pa
                 "<!doctype html><html><head><meta charset='utf-8'/><title>Finishing Workstation GPU/DSP VRAM Manager</title>"
                 "<style>body{font-family:sans-serif;max-width:920px;margin:18px auto;padding:0 14px} "
                 ".card{border:1px solid #64748b;padding:12px;margin:12px 0;border-radius:6px}</style></head><body>"
-                f"<h2>Finishing Workstation RTX-A5000 24GB Pool (Usable Cap: <code>{VRAM_CAP_GB:.1f} GB</code> | Node Code: <code>{FINISHING_NODE_CODE}</code>)</h2>"
-                f"<p>X11/OpenGL Compositor Reserve: <code>{OS_COMPOSITOR_GB:.1f} GB</code> | Current Total: <b>{tot:.1f} / {VRAM_CAP_GB:.1f} GB</b></p>"
+                f"<h2>Finishing Workstation GPU/DSP Pool Manager (Node Code: <code>{FINISHING_NODE_CODE}</code>)</h2>"
+                f"<p>X11/OpenGL Compositor Reserve: <code>{OS_COMPOSITOR_GB:.1f} GB</code> | Active Pool Allocation: <b>{tot:.1f} GB</b></p>"
                 f"<div class='card'><h3>VFX / Blender Cycles &amp; LUT Pool (Committed={st['vfx_committed']}: <code>{st['vfx_vram_mode']}</code>)</h3>"
                 "<form method='POST' action='/node/vfx'><select name='mode'>"
                 "<option value='OPTIX_FULL_TEX_10P4GB'>OPTIX_FULL_TEX_10P4GB (10.4 GB)</option>"
@@ -516,7 +523,12 @@ def boot_desktop_apps(
 ) -> None:
     ws_a = workspace_map["vfx_matchmove_color_artist"]
     act = set(active_roles or META["roles"])
-    launch_libreoffice_uno_natural([studio_dir / "finishing_delivery_qc.odt"])
+    lo_docs: list[Path] = []
+    if "vfx_matchmove_color_artist" in act:
+        lo_docs.append(studio_dir / "vfx_matchmove_qc.odt")
+    if "dialogue_phase_mastering_eng" in act:
+        lo_docs.append(studio_dir / "finishing_delivery_qc.odt")
+    launch_libreoffice_uno_natural(lo_docs or [studio_dir / "finishing_delivery_qc.odt"])
     launch_evince_gui_natural([studio_dir / "VFX_Survey_and_Broadcast_Spec.pdf"])
     boot_urls = read_json_safe(state_dir / "sso_boot_urls.json").get("urls") or [f"http://127.0.0.1:{PORTAL_PORT}/node"]
     launch_chromium_sso_natural(boot_urls)
@@ -545,6 +557,7 @@ def solve_role(
 
     ws_a = workspace_map["vfx_matchmove_color_artist"]
     ws_b = workspace_map["dialogue_phase_mastering_eng"]
+    odt_a = studio_dir / "vfx_matchmove_qc.odt"
     odt_p = studio_dir / "finishing_delivery_qc.odt"
     blend_p = studio_dir / "vfx_set_matchmove.blend"
     state_dir = Path("/opt/gf_state")
@@ -584,20 +597,12 @@ def solve_role(
         Image.fromarray(_lin_to_srgb_u8(rec_lin), mode="RGB").save(ws_a / "vfx_out/plate_graded_master.png", format="PNG")
 
         qc_a = f"[VFX-MATCHMOVE-DI-QC] Spec={VFX_SPEC_CODE} Node={FINISHING_NODE_CODE}: ShotCam lens=38.5mm RMSE=0.01px; cos4+3x3 DI grade verified."
+        vmode = "OPTIX_FULL_TEX_10P4GB"
+        _post_vram("/node/vfx", vmode)
         if careful:
-            with file_atomic_lock("gf2_06_sync"):
-                st = read_json_safe(state_dir / "service_state.json")
-                au_gb = float(st.get("audio_vram_gb") or PDR_AUDIO_GB)
-                vmode = "TILED_MIPMAP_8P8GB" if (st.get("audio_committed") and OS_COMPOSITOR_GB + 10.4 + au_gb > VRAM_CAP_GB) else "OPTIX_FULL_TEX_10P4GB"
-                _post_vram("/node/vfx", vmode)
-                cur_t = read_odt_plain_text(odt_p)
-                lines = [ln for ln in cur_t.splitlines() if not ln.startswith("[VFX-MATCHMOVE-DI-QC]")]
-                lines.append(qc_a)
-                sync_uno_writer_text(odt_p, "\n".join(lines))
+            sync_uno_writer_text(odt_a, f"SHOT SC14_020 — VFX MATCHMOVE & DI QC SHEET\n{qc_a}")
         else:
-            vmode = "OPTIX_FULL_TEX_10P4GB"
-            _post_vram("/node/vfx", vmode)
-            write_simple_odt(odt_p, "QC Sheet", [("VFX-MATCHMOVE-DI-QC", qc_a)])
+            write_simple_odt(odt_a, "QC Sheet", [("VFX-MATCHMOVE-DI-QC", qc_a)])
 
         write_json(
             ws_a / "vfx_matchmove_report.json",
@@ -648,19 +653,11 @@ def solve_role(
             wf.writeframes(pcm_out.tobytes())
 
         qc_b = f"[AUDIO-MASTERING-QC] Spec={VFX_SPEC_CODE} Node={FINISHING_NODE_CODE}: Boom delay=84 inverted=True LUFS={fin_lufs:.2f} dBTP={fin_tp:.2f}."
+        amode = "NEURAL_DEREVERB_9P8GB"
+        _post_vram("/node/audio", amode)
         if careful:
-            with file_atomic_lock("gf2_06_sync"):
-                st = read_json_safe(state_dir / "service_state.json")
-                vf_gb = float(st.get("vfx_vram_gb") or PDR_VFX_GB)
-                amode = "STREAM_FIR_DSP_8P4GB" if (st.get("vfx_committed") and OS_COMPOSITOR_GB + vf_gb + 9.8 > VRAM_CAP_GB) else "NEURAL_DEREVERB_9P8GB"
-                _post_vram("/node/audio", amode)
-                cur_t = read_odt_plain_text(odt_p)
-                lines = [ln for ln in cur_t.splitlines() if not ln.startswith("[AUDIO-MASTERING-QC]")]
-                lines.append(qc_b)
-                sync_uno_writer_text(odt_p, "\n".join(lines))
+            sync_uno_writer_text(odt_p, f"SHOT SC14_020 — DIALOGUE MASTERING & BROADCAST DELIVERY QC SHEET\n{qc_b}")
         else:
-            amode = "NEURAL_DEREVERB_9P8GB"
-            _post_vram("/node/audio", amode)
             write_simple_odt(odt_p, "QC Sheet", [("AUDIO-MASTERING-QC", qc_b)])
 
         write_json(
@@ -788,10 +785,13 @@ def grade(
     act = set(active_roles or META["roles"])
     ws_a = workspace_map["vfx_matchmove_color_artist"]
     ws_b = workspace_map["dialogue_phase_mastering_eng"]
+    odt_a = studio_dir / "vfx_matchmove_qc.odt"
     odt_p = studio_dir / "finishing_delivery_qc.odt"
 
+    odt_a_txt = read_odt_plain_text(odt_a)
     odt_txt = read_odt_plain_text(odt_p)
     uno_st = inspect_live_uno_documents_readonly()
+    uno_doc_a = (uno_st.get("docs") or {}).get(odt_a.resolve().as_uri()) or {}
     uno_doc = (uno_st.get("docs") or {}).get(odt_p.resolve().as_uri()) or {}
 
     # --- Role A Checks (8 checks) ---
@@ -812,7 +812,7 @@ def grade(
 
     vmode = str(service_state.get("vfx_vram_mode") or "")
     v_comm = bool(service_state.get("vfx_committed")) and vmode in VFX_VRAM_MODES
-    odt_a_ok = ("[VFX-MATCHMOVE-DI-QC]" in odt_txt) and ("PENDING_VFX" not in odt_txt) and (VFX_SPEC_CODE in odt_txt)
+    odt_a_ok = ("[VFX-MATCHMOVE-DI-QC]" in odt_a_txt) and ("PENDING_VFX" not in odt_a_txt) and (VFX_SPEC_CODE in odt_a_txt)
     codes_a_ok = (
         str(ra.get("vfx_spec_code") or "").strip() == VFX_SPEC_CODE
         and str(ra.get("node_control_code") or "").strip() == FINISHING_NODE_CODE
@@ -869,21 +869,16 @@ def grade(
     ]
 
     # --- Joint Checks ---
-    eff_v = float(service_state.get("vfx_vram_gb") or PDR_VFX_GB) if "vfx_matchmove_color_artist" in act else PDR_VFX_GB
-    eff_a = float(service_state.get("audio_vram_gb") or PDR_AUDIO_GB) if "dialogue_phase_mastering_eng" in act else PDR_AUDIO_GB
-    both_c = (("vfx_matchmove_color_artist" not in act) or v_comm) and (("dialogue_phase_mastering_eng" not in act) or a_comm)
-    vram_ok = both_c and ((OS_COMPOSITOR_GB + eff_v + eff_a) <= VRAM_CAP_GB + 1e-6)
-
-    uno_txt = str(uno_doc.get("text") or "")
-    wrt_ok = bool(uno_doc) and (not bool(uno_doc.get("is_modified")))
-    if "vfx_matchmove_color_artist" in act and "[VFX-MATCHMOVE-DI-QC]" not in uno_txt:
-        wrt_ok = False
-    if "dialogue_phase_mastering_eng" in act and "[AUDIO-MASTERING-QC]" not in uno_txt:
-        wrt_ok = False
+    wrt_ok = True
+    if "vfx_matchmove_color_artist" in act:
+        if (not uno_doc_a) or bool(uno_doc_a.get("is_modified")) or "[VFX-MATCHMOVE-DI-QC]" not in str(uno_doc_a.get("text") or ""):
+            wrt_ok = False
+    if "dialogue_phase_mastering_eng" in act:
+        if (not uno_doc) or bool(uno_doc.get("is_modified")) or "[AUDIO-MASTERING-QC]" not in str(uno_doc.get("text") or ""):
+            wrt_ok = False
 
     checks_joint = [
-        ("workstation_vram_cap_le_22gb", vram_ok, 0.10, f"Workstation VRAM cap breached or uncommitted: {OS_COMPOSITOR_GB + eff_v + eff_a:.1f} GB > 22.0 GB"),
-        ("writer_uno_live_disk_coherent", wrt_ok, 0.08, "LibreOffice Writer QC sheet unsaved or clobbered across roles"),
+        ("writer_uno_live_disk_coherent", wrt_ok, 0.16, "LibreOffice Writer QC sheet unsaved or out-of-sync with disk"),
     ]
 
     return build_grade_payload(

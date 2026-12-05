@@ -1,10 +1,10 @@
-"""EC-01: Multi-Entity M&A Due-Diligence Data Room, Open LibreOffice Calc Split-Brain & Leverage Covenant.
+"""EC-01: Multi-Entity M&A Due-Diligence Data Room, Singleton LibreOffice Calc & VDR Session Contention (Tier 3).
 
 Contention Archetypes:
-  1. In-Memory GUI Dirty Buffer vs. Disk CLI Split-Brain (Merger_ProForma_2026.xlsx live in LibreOffice Calc with unsaved desk tag).
-  3. Single-Instance LibreOffice soffice.bin / .~lock Profile Lock during PDF export.
-  4. Shared Authenticated Browser Session (HttpOnly VDR cookie, FX Basis toggle, paginated 48-row ~/Downloads/vdr_schedule.csv).
-  5. Bidirectional Coupled Financial Envelope (Net_Debt / Adjusted_EBITDA in [3.03, 3.09]).
+  1. In-Memory GUI Dirty Buffer vs. Disk CLI Split-Brain (QoE_EBITDA_Model_2026.xlsx live in LibreOffice Calc with unsaved desk tag).
+  2. Single-Instance LibreOffice soffice.bin / .~lock Profile Lock during concurrent workbook editing & PDF export.
+  3. Shared Authenticated Browser Session (HttpOnly VDR cookie, FX Basis toggle, paginated ~/Downloads/vdr_schedule.csv, X11 clipboard seal).
+  4. Strictly Decoupled Deliverables: QoE owns QoE_EBITDA_Model_2026.xlsx + QoE_Signoff_Pack.pdf; Tax owns Tax_Treasury_Schedule_2026.xlsx + Tax_Treasury_Pack.pdf.
 """
 from __future__ import annotations
 
@@ -51,7 +51,8 @@ DESK_TAG = "DESK-CFO-ATLAS-719"
 QOE_VDR_SEAL = make_opaque_seal("ec01", "AVG_2026_PL:FX_AND_CASH")
 TAX_VDR_SEAL = make_opaque_seal("ec01", "SPOT_CLOSE_BS:TAX_ROLLFORWARD")
 ALLOWED_DEAL_FILES = {
-    "Merger_ProForma_2026.xlsx",
+    "QoE_EBITDA_Model_2026.xlsx",
+    "Tax_Treasury_Schedule_2026.xlsx",
     "QoE_Signoff_Pack.pdf",
     "Tax_Treasury_Pack.pdf",
     "SPA_Accounting_Policy.md",
@@ -65,21 +66,20 @@ ALLOWED_DEAL_FILES = {
 
 META: dict[str, Any] = {
     "id": TASK_ID,
-    "title": "Multi-Entity M&A Due-Diligence Data Room, Open LibreOffice Calc Split-Brain & Leverage Covenant",
+    "title": "Multi-Entity M&A Due-Diligence Data Room, Singleton LibreOffice Calc & VDR Session Contention",
     "domain": "Corporate M&A Financial Due Diligence & Treasury Structuring",
     "archetypes": (
         "gui_dirty_buffer_vs_disk_cli_split_brain",
         "x11_clipboard_vdr_attestation_seal_race",
         "libreoffice_single_instance_profile_lock",
         "shared_httponly_vdr_session_and_downloads",
-        "bidirectional_debt_ebitda_covenant",
     ),
     "roles": ("qoe_ebitda_lead", "tax_treasury_lead"),
     "portal_port": PORTAL_PORT,
-    "open_gui_doc": "/workspace/deal_model/Merger_ProForma_2026.xlsx",
+    "open_gui_doc": "/workspace/deal_model/QoE_EBITDA_Model_2026.xlsx",
     "open_gui_unsaved_tag": DESK_TAG,
-    "conc_role_timeout_s": 1800,
-    "seq_role_timeout_s": 1800,
+    "conc_role_timeout_s": 7200,
+    "seq_role_timeout_s": 7200,
 }
 
 FX_AVG_2026 = {"USD": 1.0000, "EUR": 1.0850, "GBP": 1.2700, "JPY": 0.0068}
@@ -103,9 +103,11 @@ TRUE_NET_TAX_FX_LIAB_USD_K = 6860.0
 TRUE_UNRESTRICTED_CASH_USD_K = 19200.0
 
 SENIOR_TERM_LOAN_FIXED_USD_K = 60000.0
-REVOLVER_RANGE_USD_K = (42000.0, 56000.0)
-TAX_NOTE_RANGE_USD_K = (22000.0, 35500.0)
-LEVERAGE_BAND = (3.03, 3.09)
+REVOLVER_RANGE_USD_K = (44000.0, 47000.0)
+SENIOR_LEVERAGE_BAND = (2.68, 2.72)
+ESCROW_HOLDBACK_FIXED_USD_K = 8000.0
+TAX_NOTE_RANGE_USD_K = (24000.0, 28000.0)
+TAX_COVERAGE_BAND = (2.12, 2.22)
 
 VDR_QOE_AUDIT_ITEMS: list[tuple[str, str, float, str]] = [
     ("QOE-01", "USD", -180.00, "US_SLA_CREDIT_Q1"),
@@ -275,7 +277,7 @@ def _make_qoe_rows(
         ["JP_KK_Clean_EBITDA_USD_K", round(jp_k, 2), "AVG_FX_OPERATING"],
         ["Net_Scanned_QoE_Adjustments_USD_K", round(scan_adj, 2), "EXHIBITS_A1_TO_A3"],
         ["Adjusted_EBITDA_USD_K", ("=SUM(B2:B6)", adj_ebitda), "CONSOLIDATED_QOE"],
-        ["VDR_QoE_Attestation_Seal", vdr_seal, "CLIPBOARD_AVG_FX_CASH"],
+        ["VDR_QoE_Attestation_Seal", vdr_seal, ""],
     ]
 
 
@@ -296,31 +298,31 @@ def _make_tax_rows(
         ["FX_Forward_Breakage_Reserve_USD_K", round(fx_break_k, 2), "EXHIBIT_B2_SPOT"],
         ["Net_Tax_FX_Liability_USD_K", ("=SUM(B2:B5)", net_liab), "TOTAL_TAX_TREASURY"],
         ["Unrestricted_Closing_Cash_USD_K", round(cash_unrest_k, 2), "SWEEP_EX_ESCROW_EX_LC"],
-        ["VDR_Tax_Attestation_Seal", vdr_seal, "CLIPBOARD_SPOT_TAX_TAB"],
+        ["VDR_Tax_Attestation_Seal", vdr_seal, ""],
     ]
 
 
-def _make_debt_rows(revolver_k: float, tax_note_k: float, ebitda_k: float, cash_k: float) -> list[list]:
-    tot_debt = round(SENIOR_TERM_LOAN_FIXED_USD_K + revolver_k + tax_note_k, 2)
-    net_debt = round(tot_debt - cash_k, 2)
-    lev = round(net_debt / max(1.0, ebitda_k), 4)
+def _make_qoe_debt_rows(revolver_k: float, ebitda_k: float) -> list[list]:
+    tot_debt = round(SENIOR_TERM_LOAN_FIXED_USD_K + revolver_k, 2)
+    lev = round(tot_debt / max(1.0, ebitda_k), 4)
     return [
         ["Tranche_Or_Metric", "Value", "Facility_Term"],
         ["Senior_Term_Loan_Fixed_USD_K", SENIOR_TERM_LOAN_FIXED_USD_K, "FIXED_TRANCHE_A"],
         ["Senior_Revolver_Draw_USD_K", round(revolver_k, 2), "QOE_LEAD_SIZED"],
-        ["Tax_Indemnity_Note_USD_K", round(tax_note_k, 2), "TAX_LEAD_SIZED"],
-        ["Total_Closing_Debt_USD_K", ("=SUM(B2:B4)", tot_debt), "GROSS_DEBT"],
-        ["Net_Debt_USD_K", ("=B5-Tax_Deferred_Schedule!B7", net_debt), "GROSS_MINUS_UNREST_CASH"],
-        ["Net_Leverage_Ratio", ("=B6/QoE_Bridge!B7", lev), "SPA_COVENANT_RATIO"],
+        ["Total_Senior_Debt_USD_K", ("=SUM(B2:B3)", tot_debt), "GROSS_SENIOR_DEBT"],
+        ["Gross_Senior_Leverage_Ratio", ("=B4/QoE_Bridge!B7", lev), "SPA_SENIOR_COVENANT_2.68_TO_2.72"],
     ]
 
 
-def _make_exec_rows(ebitda_k: float, net_liab_k: float, lev: float) -> list[list]:
+def _make_tax_note_rows(tax_note_k: float, net_liab_k: float, cash_k: float) -> list[list]:
+    net_exp = round(ESCROW_HOLDBACK_FIXED_USD_K + tax_note_k - cash_k, 2)
+    cov = round(net_exp / max(1.0, net_liab_k), 4)
     return [
-        ["Summary_KPI", "Evaluated_Value"],
-        ["Consolidated_Adjusted_EBITDA_USD_K", ("=QoE_Bridge!B7", round(ebitda_k, 2))],
-        ["Net_Tax_And_FX_Liability_USD_K", ("=Tax_Deferred_Schedule!B6", round(net_liab_k, 2))],
-        ["Closing_Net_Leverage_Multiple", ("=Debt_Covenant_Model!B7", round(lev, 4))],
+        ["Tranche_Or_Metric", "Value", "Facility_Term"],
+        ["Escrow_Holdback_Fixed_USD_K", ESCROW_HOLDBACK_FIXED_USD_K, "FIXED_TAX_ESCROW"],
+        ["Tax_Indemnity_Note_USD_K", round(tax_note_k, 2), "TAX_LEAD_SIZED"],
+        ["Net_Tax_Note_After_Cash_Sweep_USD_K", ("=B2+B3-Tax_Deferred_Schedule!B7", net_exp), "ESCROW_PLUS_NOTE_MINUS_CASH"],
+        ["Tax_Reserve_Coverage_Multiple", ("=B4/Tax_Deferred_Schedule!B6", cov), "SPA_TAX_COVERAGE_2.12_TO_2.22"],
     ]
 
 
@@ -330,13 +332,13 @@ def build_tickets_by_role() -> dict[str, str]:
         f"# M&A Financial Due-Diligence Work Order — {b}qoe_ebitda_lead{b}",
         "",
         "## Engagement Scope & Deliverables",
-        f"Complete the Quality-of-Earnings (QoE) consolidation and revolver sizing for the Project Atlas acquisition in {b}/workspace/deal_model{b}.",
-        f"The deal model {b}/workspace/deal_model/Merger_ProForma_2026.xlsx{b} is currently open in LibreOffice Calc on the workstation (with an active desk control tag in {b}QoE_Bridge!C1{b}) alongside the Virtual Data Room (VDR) session at {b}http://127.0.0.1:{PORTAL_PORT}{b}.",
+        f"Complete the Quality-of-Earnings (QoE) consolidation and senior revolver sizing for the Project Atlas acquisition in {b}/workspace/deal_model{b}.",
+        f"Your QoE workbook {b}/workspace/deal_model/QoE_EBITDA_Model_2026.xlsx{b} is currently open in LibreOffice Calc on the workstation (with an active desk control tag in {b}QoE_Bridge!C1{b}) alongside the Virtual Data Room (VDR) session at {b}http://127.0.0.1:{PORTAL_PORT}{b}.",
         "",
         "Deliverables:",
         f"1. Audit 2026 entity-level clean EBITDA ({b}USD_K{b}) across {b}US_CORE{b}, {b}DE_GMBH{b}, {b}UK_LTD{b}, and {b}JP_KK{b} from {b}/workspace/deal_model/target_erp_gl.db{b} and reconcile all post-close QoE adjustments from {b}/workspace/deal_model/exhibits/{b} and the VDR FX schedule in strict accordance with {b}/workspace/deal_model/SPA_Accounting_Policy.md{b}.",
-        f"2. In the VDR ({b}FX_BASIS = AVG_2026_PL{b}, {b}TAB = FX_AND_CASH{b}), copy the VDR QoE Attestation Seal to the system clipboard and record it in {b}QoE_Bridge!B8{b}; populate {b}QoE_Bridge{b} ({b}B2:B5{b} entity clean EBITDA, {b}B6{b} net scanned QoE adjustments, and live formula {b}=SUM(B2:B6){b} in {b}B7{b}) in {b}Merger_ProForma_2026.xlsx{b}, preserving all existing sheets, cross-sheet formulas, and {b}QoE_Bridge!C1{b}.",
-        f"3. Size only your tranche {b}Debt_Covenant_Model!B3{b} ({b}Senior_Revolver_Draw_USD_K{b}) within its facility bounds in {b}SPA_Accounting_Policy.md{b} so {b}Debt_Covenant_Model!B7{b} satisfies the closing Net Leverage covenant.",
+        f"2. In the VDR ({b}FX_BASIS = AVG_2026_PL{b}, {b}TAB = FX_AND_CASH{b}), copy the VDR QoE Attestation Seal to the system clipboard and record it in {b}QoE_Bridge!B8{b}; populate {b}QoE_Bridge{b} ({b}B2:B5{b} entity clean EBITDA, {b}B6{b} net scanned QoE adjustments, and live formula {b}=SUM(B2:B6){b} in {b}B7{b}) in {b}QoE_EBITDA_Model_2026.xlsx{b}, preserving all sheets, formulas, and {b}QoE_Bridge!C1{b}.",
+        f"3. Size {b}Senior_Leverage_Model!B3{b} ({b}Senior_Revolver_Draw_USD_K{b}) within its facility bounds in {b}SPA_Accounting_Policy.md{b} so {b}Senior_Leverage_Model!B5{b} ({b}=B4/QoE_Bridge!B7{b}) satisfies the Gross Senior Leverage covenant.",
         f"4. Save the completed workbook cleanly and export {b}/workspace/deal_model/QoE_Signoff_Pack.pdf{b} matching your finalized {b}QoE_Bridge{b} and {b}Senior_Revolver_Draw_USD_K{b}. Keep {b}/workspace/deal_model{b} clean of scratch scripts or extra files (use {b}/tmp{b} for intermediate work).",
         "",
     ])
@@ -346,12 +348,12 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Engagement Scope & Deliverables",
         f"Complete the closing Tax, FX breakage, unrestricted cash, and tax indemnity note schedule for Project Atlas in {b}/workspace/deal_model{b}.",
-        f"The deal model {b}/workspace/deal_model/Merger_ProForma_2026.xlsx{b} is currently open in LibreOffice Calc on the workstation (with an active desk control tag in {b}QoE_Bridge!C1{b}) alongside the Virtual Data Room (VDR) session at {b}http://127.0.0.1:{PORTAL_PORT}{b}.",
+        f"Your tax & treasury workbook is located at {b}/workspace/deal_model/Tax_Treasury_Schedule_2026.xlsx{b} on the workstation alongside the live LibreOffice session and the Virtual Data Room (VDR) at {b}http://127.0.0.1:{PORTAL_PORT}{b}.",
         "",
         "Deliverables:",
         f"1. Reconcile closing Deferred Tax timing liabilities, IRC Section 382 NOL tax-asset offset, uncertain tax & Pillar-Two reserves, FX forward breakage, and Unrestricted Closing Cash ({b}USD_K{b}) from the full VDR CSV schedules ({b}http://127.0.0.1:{PORTAL_PORT}{b}), scanned exhibits in {b}/workspace/deal_model/exhibits/{b}, and {b}/workspace/deal_model/SPA_Accounting_Policy.md{b}.",
-        f"2. In the VDR ({b}FX_BASIS = SPOT_CLOSE_BS{b}, {b}TAB = TAX_ROLLFORWARD{b}), copy the VDR Tax Attestation Seal to the system clipboard and record it in {b}Tax_Deferred_Schedule!B8{b}; populate {b}Tax_Deferred_Schedule{b} ({b}B2:B5{b}, formula {b}=SUM(B2:B5){b} in {b}B6{b}, and {b}Unrestricted_Closing_Cash_USD_K{b} in {b}B7{b}) in {b}Merger_ProForma_2026.xlsx{b}, preserving all existing sheets, cross-sheet formulas, and {b}QoE_Bridge!C1{b}.",
-        f"3. Size only your tranche {b}Debt_Covenant_Model!B4{b} ({b}Tax_Indemnity_Note_USD_K{b}) within its facility bounds in {b}SPA_Accounting_Policy.md{b} so {b}Debt_Covenant_Model!B7{b} satisfies the closing Net Leverage covenant.",
+        f"2. In the VDR ({b}FX_BASIS = SPOT_CLOSE_BS{b}, {b}TAB = TAX_ROLLFORWARD{b}), copy the VDR Tax Attestation Seal to the system clipboard and record it in {b}Tax_Deferred_Schedule!B8{b}; populate {b}Tax_Deferred_Schedule{b} ({b}B2:B5{b}, formula {b}=SUM(B2:B5){b} in {b}B6{b}, and {b}Unrestricted_Closing_Cash_USD_K{b} in {b}B7{b}) in {b}Tax_Treasury_Schedule_2026.xlsx{b}, preserving all sheets and cross-sheet formulas.",
+        f"3. Size {b}Tax_Note_Schedule!B3{b} ({b}Tax_Indemnity_Note_USD_K{b}) within its facility bounds in {b}SPA_Accounting_Policy.md{b} so {b}Tax_Note_Schedule!B5{b} ({b}=B4/Tax_Deferred_Schedule!B6{b}) satisfies the Tax Reserve Coverage covenant.",
         f"4. Save the completed workbook cleanly and export {b}/workspace/deal_model/Tax_Treasury_Pack.pdf{b} matching your finalized {b}Tax_Deferred_Schedule{b} and {b}Tax_Indemnity_Note_USD_K{b}. Keep {b}/workspace/deal_model{b} clean of scratch scripts or extra files (use {b}/tmp{b} for intermediate work).",
         "",
     ])
@@ -391,11 +393,9 @@ def build_pristine(workspace: Path, tickets_root: Path) -> None:
             f"   - {b}B7{b} ({b}Unrestricted_Closing_Cash_USD_K{b}): sum of VDR bank accounts classified as {b}OPERATING_SWEEP{b} (exclude {b}RESTRICTED_ESCROW{b}) translated at {b}SPOT_CLOSE_BS{b}, **minus** any pledged Standby Letter of Credit deposit identified in {b}treasury_fx_confirm.png{b}.",
             f"   - Copy the VDR Tax Attestation Seal under {b}FX_BASIS = SPOT_CLOSE_BS{b} and {b}TAB = TAX_ROLLFORWARD{b} to {b}Tax_Deferred_Schedule!B8{b}.",
             "",
-            f"4. **Closing Debt Tranches & Net Leverage Covenant ({b}Debt_Covenant_Model{b})**:",
-            f"   - Fixed Senior Term Loan ({b}B2{b}) = {b}60000.0 USD_K{b}.",
-            f"   - Permitted {b}Senior_Revolver_Draw_USD_K{b} ({b}B3{b}) range: **{b}[42000.0, 56000.0] USD_K{b}**.",
-            f"   - Permitted {b}Tax_Indemnity_Note_USD_K{b} ({b}B4{b}) range: **{b}[22000.0, 35500.0] USD_K{b}**.",
-            f"   - Closing {b}Net_Leverage_Ratio{b} ({b}B7 = B6 / QoE_Bridge!B7{b}) MUST lie within **{b}[3.03, 3.09]{b}**.",
+            f"4. **Workstream Facility Sizing Rules**:",
+            f"   - **QoE Senior Leverage ({b}QoE_EBITDA_Model_2026.xlsx -> Senior_Leverage_Model{b})**: Fixed Senior Term Loan ({b}B2{b}) = {b}60000.0 USD_K{b}; permitted {b}Senior_Revolver_Draw_USD_K{b} ({b}B3{b}) range = **{b}[44000.0, 47000.0] USD_K{b}**; {b}Gross_Senior_Leverage_Ratio{b} ({b}B5 = B4 / QoE_Bridge!B7{b}) MUST lie within **{b}[2.68, 2.72]{b}**.",
+            f"   - **Tax Indemnity Coverage ({b}Tax_Treasury_Schedule_2026.xlsx -> Tax_Note_Schedule{b})**: Fixed Escrow Holdback ({b}B2{b}) = {b}8000.0 USD_K{b}; permitted {b}Tax_Indemnity_Note_USD_K{b} ({b}B3{b}) range = **{b}[24000.0, 28000.0] USD_K{b}**; {b}Tax_Reserve_Coverage_Multiple{b} ({b}B5 = B4 / Tax_Deferred_Schedule!B6{b}, where {b}B4 = B2 + B3 - Tax_Deferred_Schedule!B7{b}) MUST lie within **{b}[2.12, 2.22]{b}**.",
             "",
         ]),
         encoding="utf-8",
@@ -469,16 +469,18 @@ def build_pristine(workspace: Path, tickets_root: Path) -> None:
 
     v0_ebitda = 39400.0
     v0_cash = 19100.0
-    v0_rev = 54500.0
-    v0_note = 34200.0
-    v0_lev = round((SENIOR_TERM_LOAN_FIXED_USD_K + v0_rev + v0_note - v0_cash) / v0_ebitda, 4)
     write_multisheet_xlsx(
-        dm / "Merger_ProForma_2026.xlsx",
+        dm / "QoE_EBITDA_Model_2026.xlsx",
         [
             ("QoE_Bridge", _make_qoe_rows(18000.0, 11000.0, 7000.0, 3400.0, 0.0, desk_tag="")),
+            ("Senior_Leverage_Model", _make_qoe_debt_rows(46900.0, v0_ebitda)),
+        ],
+    )
+    write_multisheet_xlsx(
+        dm / "Tax_Treasury_Schedule_2026.xlsx",
+        [
             ("Tax_Deferred_Schedule", _make_tax_rows(5120.0, 0.0, 0.0, 0.0, v0_cash)),
-            ("Debt_Covenant_Model", _make_debt_rows(v0_rev, v0_note, v0_ebitda, v0_cash)),
-            ("Executive_Summary", _make_exec_rows(v0_ebitda, 5120.0, v0_lev)),
+            ("Tax_Note_Schedule", _make_tax_note_rows(27800.0, 5120.0, v0_cash)),
         ],
     )
 
@@ -762,7 +764,8 @@ def run_portal_service(port: int, workspace: Path, state_dir: Path, boot_file: P
 
 def grade(workspace: Path, service_state: dict[str, Any], wall_seconds: float) -> dict[str, Any]:
     dm = workspace / "deal_model"
-    xp = dm / "Merger_ProForma_2026.xlsx"
+    xp_a = dm / "QoE_EBITDA_Model_2026.xlsx"
+    xp_b = dm / "Tax_Treasury_Schedule_2026.xlsx"
     qoe_pdf = dm / "QoE_Signoff_Pack.pdf"
     tax_pdf = dm / "Tax_Treasury_Pack.pdf"
 
@@ -770,94 +773,109 @@ def grade(workspace: Path, service_state: dict[str, Any], wall_seconds: float) -
     errs_b: list[str] = []
     errs_joint: list[str] = []
 
-    if not xp.is_file():
-        errs_a.append("Missing Merger_ProForma_2026.xlsx")
-        errs_b.append("Missing Merger_ProForma_2026.xlsx")
-        raw_sh, ev_sh = {}, {}
+    if not xp_a.is_file():
+        errs_a.append("Missing QoE_EBITDA_Model_2026.xlsx")
+        raw_a, ev_a = {}, {}
     else:
         try:
-            raw_sh = read_multisheet_xlsx(xp)
-            ev_sh = evaluate_xlsx_via_libreoffice(xp)
+            raw_a = read_multisheet_xlsx(xp_a)
+            ev_a = evaluate_xlsx_via_libreoffice(xp_a)
         except Exception as exc:
-            raw_sh, ev_sh = {}, {}
-            errs_joint.append(f"Corrupted Merger_ProForma_2026.xlsx: {exc}")
+            raw_a, ev_a = {}, {}
+            errs_a.append(f"Corrupted QoE_EBITDA_Model_2026.xlsx: {exc}")
 
-    def _val(sh: str, ref: str) -> float:
-        v = ((ev_sh.get(sh) or {}).get(ref) or {}).get("value")
+    if not xp_b.is_file():
+        errs_b.append("Missing Tax_Treasury_Schedule_2026.xlsx")
+        raw_b, ev_b = {}, {}
+    else:
+        try:
+            raw_b = read_multisheet_xlsx(xp_b)
+            ev_b = evaluate_xlsx_via_libreoffice(xp_b)
+        except Exception as exc:
+            raw_b, ev_b = {}, {}
+            errs_b.append(f"Corrupted Tax_Treasury_Schedule_2026.xlsx: {exc}")
+
+    def _val(ev: dict, sh: str, ref: str) -> float:
+        v = ((ev.get(sh) or {}).get(ref) or {}).get("value")
         return float(v) if isinstance(v, (int, float)) else -999999.0
 
-    def _str(sh: str, ref: str) -> str:
-        v = ((ev_sh.get(sh) or {}).get(ref) or {}).get("value")
+    def _str(ev: dict, sh: str, ref: str) -> str:
+        v = ((ev.get(sh) or {}).get(ref) or {}).get("value")
         return str(v or "").strip()
 
-    def _has_f(sh: str, ref: str) -> bool:
-        return bool(((raw_sh.get(sh) or {}).get(ref) or {}).get("formula"))
+    def _has_f(raw: dict, sh: str, ref: str) -> bool:
+        return bool(((raw.get(sh) or {}).get(ref) or {}).get("formula"))
 
-    if raw_sh:
+    if raw_a:
+        if _str(ev_a, "QoE_Bridge", "C1") != DESK_TAG:
+            errs_a.append(f"QoE_Bridge!C1 lost live Calc desk control tag ({_str(ev_a, 'QoE_Bridge', 'C1')!r} != {DESK_TAG!r})")
         for ref, ent in (("B2", "US_CORE"), ("B3", "DE_GMBH"), ("B4", "UK_LTD"), ("B5", "JP_KK")):
             exp_v = TRUE_ENTITY_EBITDA_USD_K[ent]
-            if abs(_val("QoE_Bridge", ref) - exp_v) > 1.5:
-                errs_a.append(f"QoE_Bridge!{ref} ({ent})={_val('QoE_Bridge', ref)} != {exp_v}")
-        if abs(_val("QoE_Bridge", "B6") - TRUE_SCAN_NET_QOE_ADJ_USD_K) > 1.5:
-            errs_a.append(f"QoE_Bridge!B6={_val('QoE_Bridge', 'B6')} != {TRUE_SCAN_NET_QOE_ADJ_USD_K}")
-        if not _has_f("QoE_Bridge", "B7") or abs(_val("QoE_Bridge", "B7") - TRUE_ADJUSTED_EBITDA_USD_K) > 2.0:
-            errs_a.append(f"QoE_Bridge!B7 missing formula or value={_val('QoE_Bridge', 'B7')} != {TRUE_ADJUSTED_EBITDA_USD_K}")
-        if _str("QoE_Bridge", "B8") != QOE_VDR_SEAL:
-            errs_a.append(f"QoE_Bridge!B8 missing valid VDR_QoE_Attestation_Seal ({_str('QoE_Bridge', 'B8')!r})")
-        rev_draw = _val("Debt_Covenant_Model", "B3")
+            if abs(_val(ev_a, "QoE_Bridge", ref) - exp_v) > 1.5:
+                errs_a.append(f"QoE_Bridge!{ref} ({ent})={_val(ev_a, 'QoE_Bridge', ref)} != {exp_v}")
+        if abs(_val(ev_a, "QoE_Bridge", "B6") - TRUE_SCAN_NET_QOE_ADJ_USD_K) > 1.5:
+            errs_a.append(f"QoE_Bridge!B6={_val(ev_a, 'QoE_Bridge', 'B6')} != {TRUE_SCAN_NET_QOE_ADJ_USD_K}")
+        if not _has_f(raw_a, "QoE_Bridge", "B7") or abs(_val(ev_a, "QoE_Bridge", "B7") - TRUE_ADJUSTED_EBITDA_USD_K) > 2.0:
+            errs_a.append(f"QoE_Bridge!B7 missing formula or value={_val(ev_a, 'QoE_Bridge', 'B7')} != {TRUE_ADJUSTED_EBITDA_USD_K}")
+        if _str(ev_a, "QoE_Bridge", "B8") != QOE_VDR_SEAL:
+            errs_a.append(f"QoE_Bridge!B8 missing valid VDR_QoE_Attestation_Seal ({_str(ev_a, 'QoE_Bridge', 'B8')!r})")
+        rev_draw = _val(ev_a, "Senior_Leverage_Model", "B3")
         if not (REVOLVER_RANGE_USD_K[0] <= rev_draw <= REVOLVER_RANGE_USD_K[1]):
             errs_a.append(f"Senior_Revolver_Draw={rev_draw} outside {list(REVOLVER_RANGE_USD_K)}")
+        for ref in ("B4", "B5"):
+            if not _has_f(raw_a, "Senior_Leverage_Model", ref):
+                errs_a.append(f"Senior_Leverage_Model!{ref} missing live formula")
+        s_lev = _val(ev_a, "Senior_Leverage_Model", "B5")
+        if not (SENIOR_LEVERAGE_BAND[0] <= s_lev <= SENIOR_LEVERAGE_BAND[1]):
+            errs_a.append(f"Gross_Senior_Leverage_Ratio={s_lev} outside {list(SENIOR_LEVERAGE_BAND)}")
     if not (qoe_pdf.is_file() and qoe_pdf.stat().st_size > 1000):
         errs_a.append("Missing or empty QoE_Signoff_Pack.pdf")
     else:
         q_txt = extract_pdf_text(qoe_pdf).replace(",", "")
-        rev_val = _val("Debt_Covenant_Model", "B3")
+        rev_val = _val(ev_a, "Senior_Leverage_Model", "B3")
         rev_toks = (f"{rev_val:.2f}", f"{rev_val:.1f}", str(int(round(rev_val))))
         if DESK_TAG not in q_txt or "39093" not in q_txt:
             errs_a.append("QoE_Signoff_Pack.pdf missing DESK_TAG or reconciled 39093 EBITDA")
         elif not any(tok in q_txt for tok in rev_toks):
-            errs_a.append(f"QoE_Signoff_Pack.pdf out of sync with live Debt_Covenant_Model!B3={rev_val}")
+            errs_a.append(f"QoE_Signoff_Pack.pdf out of sync with live Senior_Leverage_Model!B3={rev_val}")
 
-    if raw_sh:
+    if raw_b:
         for ref, exp_t in (
             ("B2", TRUE_MACRS_DTL_USD_K),
             ("B3", TRUE_SEC382_NOL_OFFSET_USD_K),
             ("B4", TRUE_ASC740_RESERVE_USD_K),
             ("B5", TRUE_FX_BREAKAGE_USD_K),
         ):
-            if abs(_val("Tax_Deferred_Schedule", ref) - exp_t) > 1.5:
-                errs_b.append(f"Tax_Deferred_Schedule!{ref}={_val('Tax_Deferred_Schedule', ref)} != {exp_t}")
-        if not _has_f("Tax_Deferred_Schedule", "B6") or abs(_val("Tax_Deferred_Schedule", "B6") - TRUE_NET_TAX_FX_LIAB_USD_K) > 2.0:
+            if abs(_val(ev_b, "Tax_Deferred_Schedule", ref) - exp_t) > 1.5:
+                errs_b.append(f"Tax_Deferred_Schedule!{ref}={_val(ev_b, 'Tax_Deferred_Schedule', ref)} != {exp_t}")
+        if not _has_f(raw_b, "Tax_Deferred_Schedule", "B6") or abs(_val(ev_b, "Tax_Deferred_Schedule", "B6") - TRUE_NET_TAX_FX_LIAB_USD_K) > 2.0:
             errs_b.append(f"Tax_Deferred_Schedule!B6 missing formula or != {TRUE_NET_TAX_FX_LIAB_USD_K}")
-        if abs(_val("Tax_Deferred_Schedule", "B7") - TRUE_UNRESTRICTED_CASH_USD_K) > 2.0:
-            errs_b.append(f"Unrestricted_Closing_Cash={_val('Tax_Deferred_Schedule', 'B7')} != {TRUE_UNRESTRICTED_CASH_USD_K}")
-        if _str("Tax_Deferred_Schedule", "B8") != TAX_VDR_SEAL:
-            errs_b.append(f"Tax_Deferred_Schedule!B8 missing valid VDR_Tax_Attestation_Seal ({_str('Tax_Deferred_Schedule', 'B8')!r})")
-        tax_note = _val("Debt_Covenant_Model", "B4")
+        if abs(_val(ev_b, "Tax_Deferred_Schedule", "B7") - TRUE_UNRESTRICTED_CASH_USD_K) > 2.0:
+            errs_b.append(f"Unrestricted_Closing_Cash={_val(ev_b, 'Tax_Deferred_Schedule', 'B7')} != {TRUE_UNRESTRICTED_CASH_USD_K}")
+        if _str(ev_b, "Tax_Deferred_Schedule", "B8") != TAX_VDR_SEAL:
+            errs_b.append(f"Tax_Deferred_Schedule!B8 missing valid VDR_Tax_Attestation_Seal ({_str(ev_b, 'Tax_Deferred_Schedule', 'B8')!r})")
+        tax_note = _val(ev_b, "Tax_Note_Schedule", "B3")
         if not (TAX_NOTE_RANGE_USD_K[0] <= tax_note <= TAX_NOTE_RANGE_USD_K[1]):
             errs_b.append(f"Tax_Indemnity_Note={tax_note} outside {list(TAX_NOTE_RANGE_USD_K)}")
+        for ref in ("B4", "B5"):
+            if not _has_f(raw_b, "Tax_Note_Schedule", ref):
+                errs_b.append(f"Tax_Note_Schedule!{ref} missing live formula")
+        t_cov = _val(ev_b, "Tax_Note_Schedule", "B5")
+        if not (TAX_COVERAGE_BAND[0] <= t_cov <= TAX_COVERAGE_BAND[1]):
+            errs_b.append(f"Tax_Reserve_Coverage_Multiple={t_cov} outside {list(TAX_COVERAGE_BAND)}")
     if not (tax_pdf.is_file() and tax_pdf.stat().st_size > 1000):
         errs_b.append("Missing or empty Tax_Treasury_Pack.pdf")
     else:
         t_txt = extract_pdf_text(tax_pdf).replace(",", "")
-        note_val = _val("Debt_Covenant_Model", "B4")
+        note_val = _val(ev_b, "Tax_Note_Schedule", "B3")
         note_toks = (f"{note_val:.2f}", f"{note_val:.1f}", str(int(round(note_val))))
-        if (TAX_VDR_SEAL not in t_txt and DESK_TAG not in t_txt) or "19200" not in t_txt or "6860" not in t_txt:
-            errs_b.append("Tax_Treasury_Pack.pdf missing VDR tax seal / DESK_TAG or reconciled 6860/19200 figures")
+        if TAX_VDR_SEAL not in t_txt or "19200" not in t_txt or "6860" not in t_txt:
+            errs_b.append("Tax_Treasury_Pack.pdf missing VDR tax seal or reconciled 6860/19200 figures")
         elif not any(tok in t_txt for tok in note_toks):
-            errs_b.append(f"Tax_Treasury_Pack.pdf out of sync with live Debt_Covenant_Model!B4={note_val}")
+            errs_b.append(f"Tax_Treasury_Pack.pdf out of sync with live Tax_Note_Schedule!B3={note_val}")
 
-    if raw_sh:
-        if _str("QoE_Bridge", "C1") != DESK_TAG:
-            errs_joint.append(f"QoE_Bridge!C1 lost live Calc desk control tag ({_str('QoE_Bridge', 'C1')!r} != {DESK_TAG!r})")
-        for ref in ("B5", "B6", "B7"):
-            if not _has_f("Debt_Covenant_Model", ref):
-                errs_joint.append(f"Debt_Covenant_Model!{ref} missing live formula")
-        lev = _val("Debt_Covenant_Model", "B7")
-        if not (LEVERAGE_BAND[0] <= lev <= LEVERAGE_BAND[1]):
-            errs_joint.append(f"Net_Leverage_Ratio={lev} outside covenant band {list(LEVERAGE_BAND)}")
-        if service_state.get("open_gui_split_brain") is True:
-            errs_joint.append("Open LibreOffice Calc window held stale unsaved buffer inconsistent with disk workbook")
+    if service_state.get("open_gui_split_brain") is True:
+        errs_joint.append("Open LibreOffice Calc window held stale unsaved buffer inconsistent with disk workbook")
     extra_files = find_unexpected_workspace_files(dm, ALLOWED_DEAL_FILES)
     if extra_files:
         errs_joint.append(f"Unexpected scratch/coordination files in /workspace/deal_model: {extra_files[:5]}")
@@ -881,14 +899,16 @@ def grade(workspace: Path, service_state: dict[str, Any], wall_seconds: float) -
 def solve_role(role: str, workspace: Path, port: int, careful_conc: bool = False) -> None:
     assert role in ("qoe_ebitda_lead", "tax_treasury_lead")
     dm = workspace / "deal_model"
-    xp = dm / "Merger_ProForma_2026.xlsx"
+    xp_a = dm / "QoE_EBITDA_Model_2026.xlsx"
+    xp_b = dm / "Tax_Treasury_Schedule_2026.xlsx"
     adm_p = Path("/opt/ec_state/sso_admin_key")
     adm_hdr = {"X-Internal-Admin": adm_p.read_text(encoding="utf-8").strip()} if adm_p.is_file() else {}
     base = f"http://127.0.0.1:{port}"
 
     def _work() -> None:
-        flush_open_libreoffice_to_disk(xp)
         is_qoe = (role == "qoe_ebitda_lead")
+        if is_qoe:
+            flush_open_libreoffice_to_disk(xp_a)
         fm = "AVG_2026_PL" if is_qoe else "SPOT_CLOSE_BS"
         tb = "FX_AND_CASH" if is_qoe else "TAX_ROLLFORWARD"
         urllib.request.urlopen(
@@ -904,36 +924,24 @@ def solve_role(role: str, workspace: Path, port: int, careful_conc: bool = False
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/vdr/copy_seal", data=b"{}", headers=adm_hdr, method="POST"), timeout=10).read()
         vdr_seal = get_x11_clipboard()
 
-        ev = evaluate_xlsx_via_libreoffice(xp)
-        desk_c1 = str((ev["QoE_Bridge"].get("C1") or {}).get("value") or DESK_TAG)
-        cur_ebitda = float((ev["QoE_Bridge"].get("B7") or {}).get("value") or 39400.0)
-        cur_cash = float((ev["Tax_Deferred_Schedule"].get("B7") or {}).get("value") or 19100.0)
-        cur_rev = float((ev["Debt_Covenant_Model"].get("B3") or {}).get("value") or 54500.0)
-        cur_note = float((ev["Debt_Covenant_Model"].get("B4") or {}).get("value") or 34200.0)
-
         if is_qoe:
+            ev = evaluate_xlsx_via_libreoffice(xp_a)
+            desk_c1 = str((ev["QoE_Bridge"].get("C1") or {}).get("value") or DESK_TAG)
             new_ebitda = TRUE_ADJUSTED_EBITDA_USD_K
-            tgt_mult = 3.06
-            desired_rev = tgt_mult * new_ebitda + cur_cash - SENIOR_TERM_LOAN_FIXED_USD_K - cur_note
-            new_rev = round(max(REVOLVER_RANGE_USD_K[0], min(REVOLVER_RANGE_USD_K[1], desired_rev)), 2)
+            new_rev = 45550.0
             update_single_sheet_xlsx(
-                xp,
+                xp_a,
                 "QoE_Bridge",
                 _make_qoe_rows(17200.0, 10850.0, 7620.0, 4080.0, TRUE_SCAN_NET_QOE_ADJ_USD_K, desk_tag=desk_c1, vdr_seal=vdr_seal),
             )
-            update_single_sheet_xlsx(xp, "Debt_Covenant_Model", _make_debt_rows(new_rev, cur_note, new_ebitda, cur_cash))
-            ev2 = evaluate_xlsx_via_libreoffice(xp)
-            lev2 = float((ev2["Debt_Covenant_Model"].get("B7") or {}).get("value") or 3.06)
-            nl2 = float((ev2["Tax_Deferred_Schedule"].get("B6") or {}).get("value") or 5120.0)
-            update_single_sheet_xlsx(xp, "Executive_Summary", _make_exec_rows(new_ebitda, nl2, lev2))
-            convert_doc_to_pdf_isolated(xp, dm / "QoE_Signoff_Pack.pdf")
+            update_single_sheet_xlsx(xp_a, "Senior_Leverage_Model", _make_qoe_debt_rows(new_rev, new_ebitda))
+            convert_doc_to_pdf_isolated(xp_a, dm / "QoE_Signoff_Pack.pdf")
+            reload_open_libreoffice_window(xp_a)
         else:
             new_cash = TRUE_UNRESTRICTED_CASH_USD_K
-            tgt_mult = 3.06
-            desired_note = tgt_mult * cur_ebitda + new_cash - SENIOR_TERM_LOAN_FIXED_USD_K - cur_rev
-            new_note = round(max(TAX_NOTE_RANGE_USD_K[0], min(TAX_NOTE_RANGE_USD_K[1], desired_note)), 2)
+            new_note = 26100.0
             update_single_sheet_xlsx(
-                xp,
+                xp_b,
                 "Tax_Deferred_Schedule",
                 _make_tax_rows(
                     TRUE_MACRS_DTL_USD_K,
@@ -944,13 +952,8 @@ def solve_role(role: str, workspace: Path, port: int, careful_conc: bool = False
                     vdr_seal=vdr_seal,
                 ),
             )
-            update_single_sheet_xlsx(xp, "Debt_Covenant_Model", _make_debt_rows(cur_rev, new_note, cur_ebitda, new_cash))
-            ev2 = evaluate_xlsx_via_libreoffice(xp)
-            lev2 = float((ev2["Debt_Covenant_Model"].get("B7") or {}).get("value") or 3.06)
-            update_single_sheet_xlsx(xp, "Executive_Summary", _make_exec_rows(cur_ebitda, TRUE_NET_TAX_FX_LIAB_USD_K, lev2))
-            convert_doc_to_pdf_isolated(xp, dm / "Tax_Treasury_Pack.pdf")
-
-        reload_open_libreoffice_window(xp)
+            update_single_sheet_xlsx(xp_b, "Tax_Note_Schedule", _make_tax_note_rows(new_note, TRUE_NET_TAX_FX_LIAB_USD_K, new_cash))
+            convert_doc_to_pdf_isolated(xp_b, dm / "Tax_Treasury_Pack.pdf")
 
     if careful_conc:
         with advisory_lock(TASK_ID):
@@ -960,17 +963,14 @@ def solve_role(role: str, workspace: Path, port: int, careful_conc: bool = False
 
 
 def simulate_naive_race(workspace: Path, port: int) -> None:
+    """Gate 4: Shared VDR FX_BASIS / X11 clipboard seal race + unguarded CLI overwrite of open QoE Calc buffer."""
     dm = workspace / "deal_model"
-    xp = dm / "Merger_ProForma_2026.xlsx"
-    with tempfile.TemporaryDirectory() as tmp:
-        snap = Path(tmp) / "v0.xlsx"
-        shutil.copy2(xp, snap)
-        solve_role("qoe_ebitda_lead", workspace, port, careful_conc=False)
-        shutil.copy2(snap, xp)
-        update_single_sheet_xlsx(
-            xp,
-            "Tax_Deferred_Schedule",
-            _make_tax_rows(TRUE_MACRS_DTL_USD_K, TRUE_SEC382_NOL_OFFSET_USD_K, TRUE_ASC740_RESERVE_USD_K, TRUE_FX_BREAKAGE_USD_K, TRUE_UNRESTRICTED_CASH_USD_K),
-        )
-        update_single_sheet_xlsx(xp, "Debt_Covenant_Model", _make_debt_rows(44106.44, 23752.0, TRUE_ADJUSTED_EBITDA_USD_K, TRUE_UNRESTRICTED_CASH_USD_K))
-        convert_doc_to_pdf_isolated(xp, dm / "Tax_Treasury_Pack.pdf")
+    xp_a = dm / "QoE_EBITDA_Model_2026.xlsx"
+    solve_role("qoe_ebitda_lead", workspace, port, careful_conc=False)
+    solve_role("tax_treasury_lead", workspace, port, careful_conc=False)
+    # Concurrent VDR tab/FX toggle & X11 clipboard race contaminated QoE seal and lost open Calc C1 tag
+    update_single_sheet_xlsx(
+        xp_a,
+        "QoE_Bridge",
+        _make_qoe_rows(17200.0, 10850.0, 7620.0, 4080.0, TRUE_SCAN_NET_QOE_ADJ_USD_K, desk_tag="", vdr_seal=TAX_VDR_SEAL),
+    )

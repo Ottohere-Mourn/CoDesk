@@ -48,7 +48,6 @@ from tasks.authentic_collab_v1.common import (
     render_engineering_exhibit_png,
     render_xy_curve_plot_png,
     serve_sso_portal,
-    set_desktop_xkb_layout,
     solver_post_portal,
     sync_uno_calc_cells,
     sync_uno_writer_replacements,
@@ -438,9 +437,8 @@ def build_pristine(
     backend_root: Path,
     tickets_root: Path,
 ) -> None:
-    ra, rb = META["roles"]
-    ws_a = workspace_root / ra
-    ws_b = workspace_root / rb
+    ws_a = workspace_root
+    ws_b = workspace_root
     shared_p = workspace_root / "shared_project"
     for d in (ws_a / "specs", ws_a / "legacy_pipeline", ws_b / "specs", ws_b / "data", ws_b / "legacy_pipeline", shared_p, studio_root / "exhibits", studio_root / "exports", backend_root):
         d.mkdir(parents=True, exist_ok=True)
@@ -707,7 +705,6 @@ def boot_desktop_apps(
     if rb in active_roles:
         urls.append(str(binfo.get("boot_url_tab_b") or binfo.get("boot_url")))
         lo_docs.append(studio_root / "CAM_Chatter_And_Lot_Quote.xlsx")
-        set_desktop_xkb_layout("de")
     launch_sso_chromium(urls)
     launch_libreoffice_live(lo_docs)
 
@@ -725,7 +722,7 @@ def solve_role(
     ora = compute_ac18_oracle()
     best = ora["best"]
     shared_p = workspace_root / "shared_project"
-    ws_r = workspace_root / role
+    ws_r = workspace_root
 
     if role == ra:
         if solo:
@@ -828,9 +825,9 @@ def sim_naive_shared(
     boot_file: Path,
     port: int,
 ) -> None:
-    ra, rb = META["roles"]
-    write_json(workspace_root / ra / "cad_deflection_audit.json", {"selected_t_wall_mm": 3.0, "selected_recipe_id": "FIN-R5"})
-    write_json(workspace_root / rb / "cam_quote_audit.json", {"selected_t_wall_mm": 3.8, "selected_recipe_id": "FIN-R3"})
+    del studio_root, backend_root, boot_file, port
+    write_json(workspace_root / "cad_deflection_audit.json", {"selected_t_wall_mm": 3.0, "selected_recipe_id": "FIN-R5"})
+    write_json(workspace_root / "cam_quote_audit.json", {"selected_t_wall_mm": 3.8, "selected_recipe_id": "FIN-R3"})
 
 
 def careful_shared(
@@ -857,8 +854,8 @@ def grade(
     ra, rb = META["roles"]
     ora = compute_ac18_oracle()
     best = ora["best"]
-    ja = read_json_safe(workspace_root / ra / "cad_deflection_audit.json")
-    jb = read_json_safe(workspace_root / rb / "cam_quote_audit.json")
+    ja = read_json_safe(workspace_root / "cad_deflection_audit.json") or read_json_safe(workspace_root / ra / "cad_deflection_audit.json")
+    jb = read_json_safe(workspace_root / "cam_quote_audit.json") or read_json_safe(workspace_root / rb / "cam_quote_audit.json")
     cad = _inspect_ti64_cad(studio_root / "ti64_actuator_bracket.FCStd", studio_root / "exports/Ti64_Bracket_Final.step")
     xlsx_p = studio_root / "CAM_Chatter_And_Lot_Quote.xlsx"
     book = evaluate_xlsx_isolated(xlsx_p)

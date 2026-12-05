@@ -13,6 +13,19 @@ from tasks.novel_frontier_v1.registry import CANDIDATE_MODULES as NF1_MODULES, N
 from tasks.novel_frontier_v2.registry import CANDIDATE_MODULES as NF2_MODULES, NF2_BY_ID, RETAINED_TOP5_IDS as NF2_IDS
 from tasks.novel_frontier_v3.registry import CANDIDATE_MODULES as NF3_MODULES, NF3_BY_ID, RETAINED_TOP5_IDS as NF3_IDS
 from tasks.omni_games_v1.registry import ALL_IDS as OMNI_IDS, CANDIDATE_MODULES as OMNI_MODULES, OMNI_GAMES_BY_ID
+from tasks.curated_23cases_v1.peer_dispatch_policy import (
+    BLIND_INDEPENDENT_IDS,
+    ConflictTier,
+    DISPATCH_POLICIES,
+    DISPATCH_POLICY_BY_ID,
+    EXPLICIT_COLLAB_IDS,
+    PEER_AWARE_SUBAGENT_IDS,
+    TIER1_COLLAB_IDS,
+    TIER2_UNRELATED_OS_IDS,
+    TIER3_PARTIAL_SHARED_SW_IDS,
+    CaseDispatchPolicy,
+    augment_ticket_for_shared_dispatch,
+)
 
 SELECTED_23_IDS: tuple[str, ...] = CURATED_8_IDS + AW_IDS + NF1_IDS + NF2_IDS
 
@@ -93,3 +106,4 @@ SELECTED_47_IDS: tuple[str, ...] = SELECTED_45_IDS + SELECTED_OMNI_IDS
 SELECTED_47_MODULES: dict[str, Any] = {**SELECTED_45_MODULES, **SELECTED_OMNI_MODULES}
 SELECTED_47_BY_ID: dict[str, dict[str, Any]] = {**SELECTED_45_BY_ID, **SELECTED_OMNI_BY_ID}
 SELECTED_47_CATALOG: list[dict[str, Any]] = [SELECTED_47_BY_ID[tid] for tid in SELECTED_47_IDS]
+assert set(DISPATCH_POLICY_BY_ID.keys()) == set(SELECTED_47_IDS), "Dispatch policy must cover all 47 selected cases"

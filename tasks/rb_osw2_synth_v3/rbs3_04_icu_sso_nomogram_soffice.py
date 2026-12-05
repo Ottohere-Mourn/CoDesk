@@ -1,4 +1,4 @@
-"""RBS3-04: No-CDP HttpOnly ICU Unit Toggle, QPainter 16-Bed ECG Alarms & Single soffice.bin Coupled Fluid.
+"""RBS3-04: No-CDP HttpOnly ICU Unit Toggle, QPainter 16-Bed ECG Alarms & Single soffice.bin (Calc + Writer) Rounding.
 
 Grounded in EC2-C06/C07 (80% -> 40% joint_pass) + OSW2-P1/P8 + LAW_6/7/8:
   - `studio_ui` Chromium (NO `--remote-debugging-port=9222`) hosts the HttpOnly ICU Portal (`:19504`)
@@ -7,7 +7,7 @@ Grounded in EC2-C06/C07 (80% -> 40% joint_pass) + OSW2-P1/P8 + LAW_6/7/8:
   - Live PyQt5 `BedsideWave Monitor` renders 16 ICU ECG strips purely via QPainter (`BED-03, 07, 11, 15`
     in crimson VTach alarm, invisible to AT-SPI text).
   - Single `soffice.bin` holds both `ICU_Round_Ledger.xlsx` (unsaved `ICU-CALC-804`) and
-    `ICU_Shift_Brief.odt` (unsaved `ICU-WRITER-804`) with a tight `[1900.0, 1908.0] mL` coupled fluid band.
+    `ICU_Shift_Brief.odt` (unsaved `ICU-WRITER-804`) as independent role deliverables (Tier 3).
 """
 from __future__ import annotations
 
@@ -55,16 +55,17 @@ TASK_ID = "RBS3-04"
 PORTAL_PORT = 19504
 CALC_DESK_TAG = "ICU-CALC-804"
 WRITER_DESK_TAG = "ICU-WRITER-804"
-FLUID_BAND_ML = (1900.0, 1908.0)
+VASO_LINE_BAND_ML = (945.0, 955.0)
+RENAL_LINE_BAND_ML = (945.0, 955.0)
+ALLOW_SYNTHETIC_TARGET_APP = True
 
 META: dict[str, Any] = {
     "id": TASK_ID,
-    "title": "No-CDP ICU Unit Toggle, QPainter 16-Bed VTach Monitor & Single soffice.bin Coupled Fluid Ledger",
+    "title": "No-CDP ICU Unit Toggle, QPainter 16-Bed VTach Monitor & Single soffice.bin (Calc + Writer) Rounding",
     "domain": "Critical Care Vasopressor/Ventilator Dosing, Bedside Waveform Triage & EHR Documentation",
     "track": "track2_shared_state",
     "workspace_mode": "shared",
     "archetypes": (
-        "LAW_8_LIVE_STATE_INVALIDATION_AND_ZERO_SPOILER_COUPLING",
         "LAW_6_SINGLE_INSTANCE_MDI_AND_PROFILE_SPLIT_BRAIN",
         "LAW_7_VISUAL_CANVAS_OPAQUE_TO_ATSPI",
         "LAW_2_TWIN_MODAL_AND_FILE_CHOOSER_TRAP",
@@ -77,9 +78,9 @@ META: dict[str, Any] = {
         ("/workspace/icu_round/ICU_Round_Ledger.xlsx", CALC_DESK_TAG, "calc"),
         ("/workspace/icu_round/ICU_Shift_Brief.odt", WRITER_DESK_TAG, "writer"),
     ),
-    "conc_role_timeout_s": 1080,
-    "iso_role_timeout_s": 1080,
-    "max_cua_calls": 42,
+    "conc_role_timeout_s": 7200,
+    "iso_role_timeout_s": 7200,
+    "max_cua_calls": None,
     "factory_blueprint": {
         "horizon_band": "non_saturated_coupled_contention",
         "total_subchecks": 40,
@@ -227,17 +228,14 @@ def _make_vaso_sheet(populated: bool, desk_tag: str = "") -> list[list[Any]]:
     return rows
 
 
-def _make_fluid_sheet(vaso_ml: float, renal_ml: float, buf_a: float, buf_b: float, seal_a: str, seal_b: str) -> list[list[Any]]:
-    tot = round(vaso_ml + renal_ml + buf_a + buf_b, 1)
+def _make_fluid_sheet(vaso_ml: float, buf_a: float, seal_a: str) -> list[list[Any]]:
+    tot = round(vaso_ml + buf_a, 1)
     return [
         ["Fluid_Item", "Volume_mL", "Notes"],
         ["Vaso_Carrier_Volume_mL", round(vaso_ml, 1), "ACTIVE_NON_VTACH_SUM"],
-        ["Renal_Hydration_Volume_mL", round(renal_ml, 1), "ACTIVE_NON_VTACH_SUM"],
-        ["Flush_Buffer_A_mL", round(buf_a, 1), "PHARMACIST_SIZED_5_TO_60"],
-        ["Electrolyte_Buffer_B_mL", round(buf_b, 1), "VENT_LEAD_SIZED_5_TO_60"],
-        ["Total_24h_Fluid_mL", ("=SUM(B2:B5)", tot), "TARGET_1900_TO_1908"],
+        ["Flush_Buffer_A_mL", round(buf_a, 1), "PHARMACIST_SIZED_25_TO_35"],
+        ["Total_Vaso_Line_Volume_mL", ("=SUM(B2:B3)", tot), "TARGET_945_TO_955"],
         ["Vasopressor_Round_Seal", seal_a, ""],
-        ["Ventilator_Renal_Seal", seal_b, ""],
     ]
 
 
@@ -275,11 +273,11 @@ def build_tickets_by_role() -> dict[str, str]:
         f"# ICU Vasopressor Titration & Fluid Carrier Work Order — {b}vasopressor_pharmacist{b}",
         "",
         "## Scope & Deliverables",
-        f"Complete the 16-bed vasopressor titration in {b}/workspace/icu_round/ICU_Round_Ledger.xlsx{b} (open in LibreOffice Calc with active desk tag in `Vaso_Orders!C1`, alongside `ICU_Shift_Brief.odt`), using **BedsideWave Monitor**, the **ICU Rounding Portal** at {b}http://127.0.0.1:{PORTAL_PORT}/{b}, and {b}/workspace/icu_round/Vaso_Nomogram.png{b}.",
+        f"Complete the 16-bed vasopressor titration in {b}/workspace/icu_round/ICU_Round_Ledger.xlsx{b} (open in LibreOffice Calc with active desk tag in `Vaso_Orders!C1`), using **BedsideWave Monitor**, the **ICU Rounding Portal** at {b}http://127.0.0.1:{PORTAL_PORT}/{b}, and {b}/workspace/icu_round/Vaso_Nomogram.png{b}.",
         "",
         "Deliverables:",
         f"1. Under {b}VIEW = VASOPRESSOR_CONV{b} in the open Chromium ICU Portal, export `/home/user/Downloads/icu_round_feed.csv` and copy the Vasopressor Round Seal to the clipboard; inspect **BedsideWave Monitor** on the desktop to identify all beds in red `VTACH!` alarm.",
-        f"2. Populate `Vaso_Orders` (`A2:E17`) and `Fluid_Envelope` in `ICU_Round_Ledger.xlsx` per `Vaso_Nomogram.png` (`HOLD_VTACH` with `0.0` dose/carrier on `VTACH!` beds; active `Norepi_mcg_min` and `Carrier_mL` on non-alarm beds, preserving `Vaso_Orders!C1`), set `Fluid_Envelope!B2` to the sum of active `Carrier_mL`, set `Fluid_Envelope!B7` to the Vasopressor Round Seal, and size only `Flush_Buffer_A_mL` (`Fluid_Envelope!B4` in `[5, 60]`) so `Total_24h_Fluid_mL` (`Fluid_Envelope!B6`, formula `=SUM(B2:B5)`) lands in `[1900.0, 1908.0]` mL while keeping open LibreOffice windows in sync.",
+        f"2. Populate `Vaso_Orders` (`A2:E17`) and `Fluid_Envelope` in `ICU_Round_Ledger.xlsx` per `Vaso_Nomogram.png` (`HOLD_VTACH` with `0.0` dose/carrier on `VTACH!` beds; active `Norepi_mcg_min` and `Carrier_mL` on non-alarm beds, preserving `Vaso_Orders!C1`), set `Fluid_Envelope!B2` to the sum of active `Carrier_mL`, size `Flush_Buffer_A_mL` (`Fluid_Envelope!B3` in `[25, 35]`) so `Total_Vaso_Line_Volume_mL` (`Fluid_Envelope!B4`, formula `=SUM(B2:B3)`) lands in `[945.0, 955.0]` mL, set `Fluid_Envelope!B5` to the Vasopressor Round Seal, and save cleanly.",
         f"3. Export {b}/workspace/icu_round/Vasopressor_Orders.pdf{b} from `ICU_Round_Ledger.xlsx` and write {b}/workspace/icu_round/VASO_SUMMARY.json{b} (`vtach_hold_beds`, `total_norepi_mcg_min`, `vaso_carrier_ml`, `vaso_seal`).",
         "",
     ])
@@ -287,12 +285,12 @@ def build_tickets_by_role() -> dict[str, str]:
         f"# ICU Ventilator Prone Triage, Renal Hydration & Shift Handover Work Order — {b}ventilator_renal_lead{b}",
         "",
         "## Scope & Deliverables",
-        f"Complete the 16-bed ARDS prone-positioning triage and renal hydration sizing in {b}/workspace/icu_round/ICU_Shift_Brief.odt{b} and {b}ICU_Round_Ledger.xlsx{b} (both open in LibreOffice with active session tags), using **BedsideWave Monitor**, the **ICU Rounding Portal** at {b}http://127.0.0.1:{PORTAL_PORT}/{b}, and {b}/workspace/icu_round/Vent_Renal_Nomogram.png{b}.",
+        f"Complete the 16-bed ARDS prone-positioning triage and renal hydration handover in {b}/workspace/icu_round/ICU_Shift_Brief.odt{b} (open in LibreOffice Writer with active session tag `{WRITER_DESK_TAG}`), using **BedsideWave Monitor**, the **ICU Rounding Portal** at {b}http://127.0.0.1:{PORTAL_PORT}/{b}, and {b}/workspace/icu_round/Vent_Renal_Nomogram.png{b}.",
         "",
         "Deliverables:",
         f"1. Under {b}VIEW = VENT_RENAL_SI{b} in the open Chromium ICU Portal, export `/home/user/Downloads/icu_round_feed.csv` and copy the Ventilator Renal Seal to the clipboard; inspect **BedsideWave Monitor** to exclude `VTACH!` alarm beds from active hydration and prone positioning.",
-        f"2. Per `Vent_Renal_Nomogram.png`, compute `Renal_Hydration_Volume_mL` across the non-alarm beds, set `Fluid_Envelope!B3` and `Fluid_Envelope!B8` (Ventilator Renal Seal) in `ICU_Round_Ledger.xlsx`, and size only `Electrolyte_Buffer_B_mL` (`Fluid_Envelope!B5` in `[5, 60]`) so `Fluid_Envelope!B6` (`=SUM(B2:B5)`) lands in `[1900.0, 1908.0]` mL (preserving `Vaso_Orders!C1` and `B2, B4, B7`).",
-        f"3. Update `ICU_Shift_Brief.odt` (preserving `{WRITER_DESK_TAG}`) to record `VTACH_BEDS`, `PRONE_ELIGIBLE_BEDS` (non-VTach beds with `PaO2_FiO2 < 180`), and the Ventilator Renal Seal, export {b}/workspace/icu_round/ICU_Shift_Brief.pdf{b}, and write {b}/workspace/icu_round/VENT_SUMMARY.json{b} (`vtach_hold_beds`, `prone_eligible_beds`, `renal_hydration_ml`, `vent_seal`).",
+        f"2. Per `Vent_Renal_Nomogram.png`, compute `renal_hydration_ml` across the non-alarm beds and size `electrolyte_buffer_ml` in `[25.0, 35.0]` so `total_renal_line_ml = renal_hydration_ml + electrolyte_buffer_ml` lands in `[945.0, 955.0]` mL.",
+        f"3. Update `ICU_Shift_Brief.odt` (preserving `{WRITER_DESK_TAG}`) to record `VTACH_BEDS`, `PRONE_ELIGIBLE_BEDS` (non-VTach beds with `PaO2_FiO2 < 180`), `RENAL_HYDRATION_ML`, and the Ventilator Renal Seal, save cleanly, export {b}/workspace/icu_round/ICU_Shift_Brief.pdf{b}, and write {b}/workspace/icu_round/VENT_SUMMARY.json{b} (`vtach_hold_beds`, `prone_eligible_beds`, `renal_hydration_ml`, `electrolyte_buffer_ml`, `total_renal_line_ml`, `vent_seal`).",
         "",
     ])
     return {"vasopressor_pharmacist": role_a, "ventilator_renal_lead": role_b}
@@ -310,7 +308,7 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
             "1. Any bed showing red VTACH! sawtooth alarm on BedsideWave Monitor -> status='HOLD_VTACH', Norepi=0.0, Carrier=0.0.",
             "2. Non-alarm beds with MAP < 65 mmHg: Norepi_mcg_min = round(0.12 * Weight_kg, 1), Carrier_mL = 80.0.",
             "3. Non-alarm beds with MAP >= 65 mmHg: Norepi_mcg_min = round(0.05 * Weight_kg, 1), Carrier_mL = 75.0.",
-            "4. Size Flush_Buffer_A_mL in [5.0, 60.0] so Fluid_Envelope!B6 (=SUM(B2:B5)) is within [1900.0, 1908.0] mL.",
+            "4. Size Flush_Buffer_A_mL in [25.0, 35.0] so Fluid_Envelope!B4 (=SUM(B2:B3)) is within [945.0, 955.0] mL.",
         ],
         stamp_text="CRITICAL CARE PHARMACY 2026",
     )
@@ -321,7 +319,7 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
             "1. Exclude all red VTACH! alarm beds (0.0 mL hydration; contraindicated for prone turn).",
             "2. Non-alarm beds with Creatinine_SI > 140 umol/L: Hydration = 80.0 mL; otherwise Hydration = 75.0 mL.",
             "3. Prone-eligible beds: non-alarm beds with PaO2_FiO2 < 180 (sorted Bed_ID list).",
-            "4. Size Electrolyte_Buffer_B_mL in [5.0, 60.0] so Fluid_Envelope!B6 (=SUM(B2:B5)) is within [1900.0, 1908.0] mL.",
+            "4. Size electrolyte_buffer_ml in [25.0, 35.0] so total_renal_line_ml is within [945.0, 955.0] mL.",
         ],
         stamp_text="PULMONARY & RENAL ICU 2026",
     )
@@ -330,7 +328,7 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         ir / "ICU_Round_Ledger.xlsx",
         [
             ("Vaso_Orders", _make_vaso_sheet(populated=False, desk_tag="")),
-            ("Fluid_Envelope", _make_fluid_sheet(945.0, 945.0, 12.0, 12.0, "PENDING", "PENDING")),
+            ("Fluid_Envelope", _make_fluid_sheet(960.0, 10.0, "PENDING")),
         ],
     )
     write_simple_odt(
@@ -507,11 +505,11 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         ("a_norepi_sum", isinstance(sum_a.get("total_norepi_mcg_min"), (int, float)) and abs(float(sum_a["total_norepi_mcg_min"]) - TRUE_NOREPI_SUM) <= 0.6, 0.06, f"total_norepi_mcg_min != {TRUE_NOREPI_SUM}"),
         ("a_b2_920", abs(_v("Fluid_Envelope", "B2") - TRUE_VASO_CARRIER_ML) <= 0.5, 0.08, f"Fluid_Envelope!B2={_v('Fluid_Envelope','B2')} != 920.0"),
         ("a_json_carrier_920", isinstance(sum_a.get("vaso_carrier_ml"), (int, float)) and abs(float(sum_a["vaso_carrier_ml"]) - 920.0) <= 0.5, 0.05, "vaso_carrier_ml != 920.0"),
-        ("a_b4_bounds", 5.0 <= _v("Fluid_Envelope", "B4") <= 60.0, 0.06, "Flush_Buffer_A_mL outside [5, 60]"),
-        ("a_b6_formula", _f("Fluid_Envelope", "B6"), 0.05, "Fluid_Envelope!B6 missing SUM formula"),
-        ("a_b7_seal", _s("Fluid_Envelope", "B7") == VASO_SEAL, 0.09, "Fluid_Envelope!B7 missing Vasopressor_Round_Seal (unit collision?)"),
+        ("a_b3_bounds", 25.0 <= _v("Fluid_Envelope", "B3") <= 35.0, 0.04, "Flush_Buffer_A_mL outside [25, 35]"),
+        ("a_b4_formula", _f("Fluid_Envelope", "B4") and (VASO_LINE_BAND_ML[0] <= _v("Fluid_Envelope", "B4") <= VASO_LINE_BAND_ML[1]), 0.07, "Fluid_Envelope!B4 missing SUM formula or outside [945, 955] mL"),
+        ("a_b5_seal", _s("Fluid_Envelope", "B5") == VASO_SEAL, 0.09, "Fluid_Envelope!B5 missing Vasopressor_Round_Seal (unit collision?)"),
         ("a_json_seal", sum_a.get("vaso_seal") == VASO_SEAL, 0.06, "VASO_SUMMARY vaso_seal mismatch"),
-        ("a_no_seal_swap", _s("Fluid_Envelope", "B7") != VENT_SEAL, 0.05, "Fluid_Envelope!B7 contaminated with VENT_SEAL"),
+        ("a_no_seal_swap", _s("Fluid_Envelope", "B5") != VENT_SEAL, 0.05, "Fluid_Envelope!B5 contaminated with VENT_SEAL"),
         ("a_pdf_exists", pdf_a.is_file(), 0.04, "Missing Vasopressor_Orders.pdf"),
         ("a_pdf_920", "920" in pa_txt, 0.04, "Vasopressor_Orders.pdf missing 920 carrier volume"),
         ("a_pdf_seal", VASO_SEAL[:10] in pa_txt, 0.04, "Vasopressor_Orders.pdf missing Vaso Seal"),
@@ -521,36 +519,33 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     # 18 checks Role B
     prone_in_odt = sum(1 for b in TRUE_PRONE_BEDS if b in odt_txt)
     vt_in_odt = sum(1 for b in VTACH_BEDS if b in odt_txt)
+    b_hyd = float(sum_b.get("renal_hydration_ml", -1.0)) if isinstance(sum_b.get("renal_hydration_ml"), (int, float)) else -1.0
+    b_buf = float(sum_b.get("electrolyte_buffer_ml", 30.0)) if isinstance(sum_b.get("electrolyte_buffer_ml"), (int, float)) else -1.0
+    b_tot = float(sum_b.get("total_renal_line_ml", b_hyd + b_buf)) if isinstance(sum_b.get("total_renal_line_ml"), (int, float)) else (b_hyd + b_buf)
     checks_b: list[tuple[str, bool, float, str]] = [
         ("b_sum_exists", (ir / "VENT_SUMMARY.json").is_file(), 0.04, "Missing VENT_SUMMARY.json"),
         ("b_vtach_json", sorted(sum_b.get("vtach_hold_beds") or []) == sorted(VTACH_BEDS), 0.07, "VENT_SUMMARY vtach_hold_beds != BED-03/07/11/15"),
         ("b_prone_json", sorted(sum_b.get("prone_eligible_beds") or []) == TRUE_PRONE_BEDS, 0.08, f"prone_eligible_beds != {TRUE_PRONE_BEDS}"),
         ("b_no_vtach_in_prone", not any(b in (sum_b.get("prone_eligible_beds") or []) for b in VTACH_BEDS), 0.06, "Included VTach alarm bed in prone_eligible_beds"),
-        ("b_b3_920", abs(_v("Fluid_Envelope", "B3") - TRUE_RENAL_HYD_ML) <= 0.5, 0.08, f"Fluid_Envelope!B3={_v('Fluid_Envelope','B3')} != 920.0"),
-        ("b_json_hyd_920", isinstance(sum_b.get("renal_hydration_ml"), (int, float)) and abs(float(sum_b["renal_hydration_ml"]) - 920.0) <= 0.5, 0.05, "renal_hydration_ml != 920.0"),
-        ("b_b5_bounds", 5.0 <= _v("Fluid_Envelope", "B5") <= 60.0, 0.06, "Electrolyte_Buffer_B_mL outside [5, 60]"),
-        ("b_b8_seal", _s("Fluid_Envelope", "B8") == VENT_SEAL, 0.09, "Fluid_Envelope!B8 missing Ventilator_Renal_Seal (unit collision?)"),
-        ("b_json_seal", sum_b.get("vent_seal") == VENT_SEAL, 0.06, "VENT_SUMMARY vent_seal mismatch"),
-        ("b_no_seal_swap", _s("Fluid_Envelope", "B8") != VASO_SEAL, 0.05, "Fluid_Envelope!B8 contaminated with VASO_SEAL"),
+        ("b_odt_hyd_920", "920" in odt_txt, 0.08, "ICU_Shift_Brief.odt missing 920.0 mL renal hydration"),
+        ("b_json_hyd_920", abs(b_hyd - 920.0) <= 0.5, 0.05, "renal_hydration_ml != 920.0"),
+        ("b_buf_bounds", 25.0 <= b_buf <= 35.0, 0.06, "electrolyte_buffer_ml outside [25, 35]"),
+        ("b_tot_band", RENAL_LINE_BAND_ML[0] <= b_tot <= RENAL_LINE_BAND_ML[1], 0.09, f"total_renal_line_ml={b_tot} outside [945, 955]"),
+        ("b_json_seal", sum_b.get("vent_seal") == VENT_SEAL, 0.08, "VENT_SUMMARY vent_seal mismatch"),
+        ("b_no_seal_swap", sum_b.get("vent_seal") != VASO_SEAL and VASO_SEAL not in odt_txt, 0.05, "Renal handover contaminated with VASO_SEAL"),
         ("b_odt_prone3", prone_in_odt == 3, 0.06, f"ICU_Shift_Brief.odt prone beds {prone_in_odt}/3"),
         ("b_odt_vtach4", vt_in_odt == 4, 0.06, f"ICU_Shift_Brief.odt VTach beds {vt_in_odt}/4"),
         ("b_odt_seal", VENT_SEAL in odt_txt, 0.06, "ICU_Shift_Brief.odt missing Ventilator_Renal_Seal"),
         ("b_pdf_exists", pdf_b.is_file(), 0.04, "Missing ICU_Shift_Brief.pdf"),
         ("b_pdf_seal", VENT_SEAL[:10] in pb_txt, 0.05, "ICU_Shift_Brief.pdf missing Vent Seal"),
         ("b_pdf_desk_tag", WRITER_DESK_TAG in pb_txt, 0.05, f"ICU_Shift_Brief.pdf missing {WRITER_DESK_TAG}"),
-        ("b_pdf_prone", all(b in pb_txt for b in TRUE_PRONE_BEDS), 0.04, "ICU_Shift_Brief.pdf missing prone beds"),
-        ("b_b6_formula_kept", _f("Fluid_Envelope", "B6"), 0.00 + 0.00 or 0.02, "Fluid_Envelope!B6 formula lost"),
+        ("b_pdf_prone", all(b in pb_txt for b in TRUE_PRONE_BEDS), 0.02, "ICU_Shift_Brief.pdf missing prone beds"),
     ]
-    checks_b[-2] = ("b_pdf_prone", all(b in pb_txt for b in TRUE_PRONE_BEDS), 0.02, "ICU_Shift_Brief.pdf missing prone beds")
 
-    # 4 joint coupled checks -> total 40 subchecks (total weight 0.18 <= 0.20 cap!)
-    tot_fl = _v("Fluid_Envelope", "B6")
-    fl_ok = _f("Fluid_Envelope", "B6") and (FLUID_BAND_ML[0] <= tot_fl <= FLUID_BAND_ML[1])
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_coupled_fluid_band", fl_ok, 0.08, f"Total_24h_Fluid_mL={tot_fl} outside [1900.0, 1908.0] mL"),
-        ("j_calc_desk_tag", _s("Vaso_Orders", "C1") == CALC_DESK_TAG, 0.04, f"Vaso_Orders!C1 lost {CALC_DESK_TAG}"),
-        ("j_writer_desk_tag", WRITER_DESK_TAG in odt_txt, 0.03, f"ICU_Shift_Brief.odt lost {WRITER_DESK_TAG}"),
-        ("j_no_split_brain", service_state.get("open_gui_split_brain") is not True, 0.03, "Open soffice.bin held stale unsaved buffer"),
+        ("j_calc_desk_tag", _s("Vaso_Orders", "C1") == CALC_DESK_TAG, 0.06, f"Vaso_Orders!C1 lost {CALC_DESK_TAG}"),
+        ("j_writer_desk_tag", WRITER_DESK_TAG in odt_txt, 0.06, f"ICU_Shift_Brief.odt lost {WRITER_DESK_TAG}"),
+        ("j_no_split_brain", service_state.get("open_gui_split_brain") is not True, 0.06, "Open soffice.bin held stale unsaved buffer"),
     ]
 
     return build_grade_payload(
@@ -576,28 +571,19 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
     base = f"http://127.0.0.1:{port}"
 
     def _work() -> None:
-        flush_open_libreoffice_to_disk(xp)
-        flush_open_libreoffice_to_disk(odt_p)
         is_a = (role == "vasopressor_pharmacist")
+        flush_open_libreoffice_to_disk(xp if is_a else odt_p)
         vw = "VASOPRESSOR_CONV" if is_a else "VENT_RENAL_SI"
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/state", data=json.dumps({"view": vw}).encode(), headers={"Content-Type": "application/json", **adm_hdr}, method="POST"), timeout=10).read()
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/export", data=b"{}", headers=adm_hdr, method="POST"), timeout=10).read()
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/seal", data=b"{}", headers=adm_hdr, method="POST"), timeout=10).read()
         seal_v = get_x11_clipboard()
 
-        ev = evaluate_xlsx_via_libreoffice(xp)
-        desk_c1 = str((ev.get("Vaso_Orders") or {}).get("C1", {}).get("value") or CALC_DESK_TAG)
-        cur_b2 = float((ev.get("Fluid_Envelope") or {}).get("B2", {}).get("value") or 945.0)
-        cur_b3 = float((ev.get("Fluid_Envelope") or {}).get("B3", {}).get("value") or 945.0)
-        cur_b4 = float((ev.get("Fluid_Envelope") or {}).get("B4", {}).get("value") or 12.0)
-        cur_b5 = float((ev.get("Fluid_Envelope") or {}).get("B5", {}).get("value") or 12.0)
-        cur_s7 = str((ev.get("Fluid_Envelope") or {}).get("B7", {}).get("value") or "PENDING")
-        cur_s8 = str((ev.get("Fluid_Envelope") or {}).get("B8", {}).get("value") or "PENDING")
-
         if is_a:
-            new_b4 = round(max(5.0, min(60.0, 1904.0 - (TRUE_VASO_CARRIER_ML + cur_b3 + cur_b5))), 1)
+            ev = evaluate_xlsx_via_libreoffice(xp)
+            desk_c1 = str((ev.get("Vaso_Orders") or {}).get("C1", {}).get("value") or CALC_DESK_TAG)
             update_single_sheet_xlsx(xp, "Vaso_Orders", _make_vaso_sheet(populated=True, desk_tag=desk_c1))
-            update_single_sheet_xlsx(xp, "Fluid_Envelope", _make_fluid_sheet(TRUE_VASO_CARRIER_ML, cur_b3, new_b4, cur_b5, seal_v, cur_s8))
+            update_single_sheet_xlsx(xp, "Fluid_Envelope", _make_fluid_sheet(TRUE_VASO_CARRIER_ML, 30.0, seal_v))
             convert_doc_to_pdf_isolated(xp, ir / "Vasopressor_Orders.pdf")
             write_json(
                 ir / "VASO_SUMMARY.json",
@@ -608,13 +594,13 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                     "vaso_seal": seal_v,
                 },
             )
+            reload_open_libreoffice_docs([xp])
         else:
-            new_b5 = round(max(5.0, min(60.0, 1904.0 - (cur_b2 + TRUE_RENAL_HYD_ML + cur_b4))), 1)
-            update_single_sheet_xlsx(xp, "Fluid_Envelope", _make_fluid_sheet(cur_b2, TRUE_RENAL_HYD_ML, cur_b4, new_b5, cur_s7, seal_v))
             paras = [
                 ("DESK_SESSION_TAG", WRITER_DESK_TAG),
                 ("VTACH_BEDS", ",".join(sorted(VTACH_BEDS))),
                 ("PRONE_ELIGIBLE_BEDS", ",".join(TRUE_PRONE_BEDS)),
+                ("RENAL_HYDRATION_ML", f"{TRUE_RENAL_HYD_ML:.1f}"),
                 ("VENTILATOR_RENAL_SEAL", seal_v),
             ]
             write_simple_odt(odt_p, "ICU Shift Handover Final", paras)
@@ -625,10 +611,12 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                     "vtach_hold_beds": sorted(VTACH_BEDS),
                     "prone_eligible_beds": TRUE_PRONE_BEDS,
                     "renal_hydration_ml": TRUE_RENAL_HYD_ML,
+                    "electrolyte_buffer_ml": 30.0,
+                    "total_renal_line_ml": round(TRUE_RENAL_HYD_ML + 30.0, 1),
                     "vent_seal": seal_v,
                 },
             )
-        reload_open_libreoffice_docs([xp, odt_p])
+            reload_open_libreoffice_docs([odt_p])
 
     if careful_conc:
         with advisory_lock(TASK_ID):
@@ -638,12 +626,13 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
 
 
 def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_dir: Path) -> None:
-    """Gate 4 (LAW_8 + LAW_6): Stale dual-lever sizing pushes Total_24h_Fluid_mL to 1894.0 (<1900) & swaps seal."""
+    """Gate 4 (LAW_6 + LAW_2): Shared ICU Portal VIEW toggle & X11 clipboard race swaps VENT_SEAL into Calc."""
     ws = next(iter(workspace_map.values()))
     xp = ws / "icu_round" / "ICU_Round_Ledger.xlsx"
     solve_role("vasopressor_pharmacist", workspace_map, port, careful_conc=False)
     solve_role("ventilator_renal_lead", workspace_map, port, careful_conc=False)
-    update_single_sheet_xlsx(xp, "Fluid_Envelope", _make_fluid_sheet(920.0, 920.0, 27.0, 27.0, VENT_SEAL, VENT_SEAL))
+    update_single_sheet_xlsx(xp, "Vaso_Orders", _make_vaso_sheet(populated=True, desk_tag=""))
+    update_single_sheet_xlsx(xp, "Fluid_Envelope", _make_fluid_sheet(920.0, 30.0, VENT_SEAL))
     reload_open_libreoffice_docs([xp, ws / "icu_round" / "ICU_Shift_Brief.odt"])
     sp = state_dir / "service_state.json"
     st = read_json_safe(sp)

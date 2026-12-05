@@ -9,7 +9,7 @@ Shared international documentary festival finishing & presskit workstation:
        for linear recorder clock drift.
     2) Measures audio-vs-video slate clap lag (`200.0 ms`), notches `50 Hz` and `150 Hz` shipboard
        generator hum, renders `-23.0 LUFS` (`TP <= -1.0 dBTP`) `/workspace/deliverables/arctic_festival_ebu23.mp4`,
-       and commits DCP KDM mastering tier in `Festival_Delivery_Cap.xlsx`.
+       and commits DCP KDM mastering tier in `DCP_Mastering_Schedule.xlsx` (Tier 3).
   - Role B (`presskit_krita_scribus_finishing_lead`):
     1) Switches `Qt5 Assistant` to `FESTIVAL_PRESSKIT_PRINT_2026`. In `Krita 5.1`
        (`/srv/studio_project/festival_poster_master.ora`), hides `DRAFT_FPO_STAMP` and `BLEED_SAFETY_OVERLAY`,
@@ -244,7 +244,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "## Objective",
         f"Switch **Qt5 Assistant** to filter `FESTIVAL_CONFORM_EBU23_2026` and inspect `edl_reel_cuts`, `tc_drift_markers`, and `acoustics_and_waterfall_terms` in **DB Browser** (`{b}/srv/desk_vault/festival_mastering.sqlite{b}`) per `{b}/workspace/docs/SOP_Shotcut_Conform.pdf{b}`.",
         "",
-        f"Conform `{b}/srv/studio_project/arctic_premiere.mlt{b}` in **Shotcut** across all three rushes and save `.mlt`, resynchronize `{b}/srv/studio_project/arctic_en_captions.srt{b}` for linear timecode drift, render hum-notched slate-synced `-23.0 LUFS` (`TP <= -1.0 dBTP`) `{b}/workspace/deliverables/arctic_festival_ebu23.mp4`, commit a DCP KDM tier in `{b}/srv/studio_project/Festival_Delivery_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/shotcut_conform_audit.json{b}` from `{b}/workspace/templates/shotcut_conform_audit.template.json{b}`.",
+        f"Conform `{b}/srv/studio_project/arctic_premiere.mlt{b}` in **Shotcut** across all three rushes and save `.mlt`, resynchronize `{b}/srv/studio_project/arctic_en_captions.srt{b}` for linear timecode drift, render hum-notched slate-synced `-23.0 LUFS` (`TP <= -1.0 dBTP`) `{b}/workspace/deliverables/arctic_festival_ebu23.mp4`, commit an approved DCP KDM tier in `{b}/srv/studio_project/DCP_Mastering_Schedule.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/shotcut_conform_audit.json{b}` from `{b}/workspace/templates/shotcut_conform_audit.template.json{b}`.",
     ])
     tb = "\n".join([
         "# Work Order — `Krita` Laurel Key-Art, `Scribus` A4-Landscape Pressbook, Sabine RT60 & MG Waterfall (`presskit_krita_scribus_finishing_lead`)",
@@ -252,7 +252,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "## Objective",
         f"Switch **Qt5 Assistant** to filter `FESTIVAL_PRESSKIT_PRINT_2026` and inspect `auditorium_surfaces`, `territory_sales_ledger`, and `acoustics_and_waterfall_terms` in **DB Browser** (`{b}/srv/desk_vault/festival_mastering.sqlite{b}`) per `{b}/workspace/docs/SOP_Presskit_Scribus_Krita.pdf{b}`.",
         "",
-        f"Curate layers in **Krita 5.1** (`{b}/srv/studio_project/festival_poster_master.ora`) and export `{b}/srv/studio_project/festival_poster_clean.png`, configure A4-Landscape trim (`297 x 210 mm`), `3.0 mm` bleeds, and CMYK `TAC <= 285%` in **Scribus 1.5** (`{b}/srv/studio_project/festival_pressbook.sla`) exporting `{b}/srv/studio_project/festival_pressbook_press.pdf`, commit a Print tier in `{b}/srv/studio_project/Festival_Delivery_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/presskit_acoustics_audit.json{b}` from `{b}/workspace/templates/presskit_acoustics_audit.template.json{b}`.",
+        f"Curate layers in **Krita 5.1** (`{b}/srv/studio_project/festival_poster_master.ora`) and export `{b}/srv/studio_project/festival_poster_clean.png`, configure A4-Landscape trim (`297 x 210 mm`), `3.0 mm` bleeds, and CMYK `TAC <= 285%` in **Scribus 1.5** (`{b}/srv/studio_project/festival_pressbook.sla`) exporting `{b}/srv/studio_project/festival_pressbook_press.pdf`, commit an approved Print tier in `{b}/srv/studio_project/Festival_Delivery_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/presskit_acoustics_audit.json{b}` from `{b}/workspace/templates/presskit_acoustics_audit.template.json{b}`.",
     ])
     return {"shotcut_re_recording_conform_editor": ta, "presskit_krita_scribus_finishing_lead": tb}
 
@@ -345,20 +345,30 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         )],
     })
 
-    write_multisheet_xlsx(s_seed / "Festival_Delivery_Cap.xlsx", {
+    write_multisheet_xlsx(s_seed / "DCP_Mastering_Schedule.xlsx", {
         "Premiere_Delivery_Cap": {
             "A1": "Workstream", "B1": "Selected_Tier", "C1": "Cost_EUR", "D1": "Status",
             "A2": "Premiere_Screening_Slot_Base", "B2": "LOCKED_FEST", "C2": BASE_ENTRY_EUR, "D2": "LOCKED",
             "A3": "DCP_Mastering_KDM_Package", "B3": "PDR_PENDING", "C3": PDR_DCP_EUR, "D3": "PENDING",
-            "A4": "Pressbook_KeyArt_Litho", "B4": "PDR_PENDING", "C4": PDR_PRINT_EUR, "D4": "PENDING",
-            "A5": "Total_Premiere_EUR", "B5": "MAX_CAP_6950", "C5": CellSpec("formula", "=SUM(C2:C4)"), "D5": "CHECK_LE_6950",
+            "A4": "Total_DCP_EUR", "B4": "CAP_5000", "C4": CellSpec("formula", "=SUM(C2:C3)"), "D4": "CHECK_LE_5000",
         },
         "Approved_Tiers": {
             "A1": "Track", "B1": "Tier_ID", "C1": "Cost_EUR",
             "A2": "DCP", "B2": "SMPTE_4K_DUAL_KDM_2800", "C2": 2800.0,
             "A3": "DCP", "B3": "SMPTE_2K_FESTIVAL_KDM_2350", "C3": 2350.0,
-            "A4": "Print", "B4": "UV_FOIL_GATEFOLD_2650", "C4": 2650.0,
-            "A5": "Print", "B5": "MATTE_FSC_OFFSET_2250", "C5": 2250.0,
+        },
+    })
+    write_multisheet_xlsx(s_seed / "Festival_Delivery_Cap.xlsx", {
+        "Premiere_Delivery_Cap": {
+            "A1": "Workstream", "B1": "Selected_Tier", "C1": "Cost_EUR", "D1": "Status",
+            "A2": "Premiere_Screening_Slot_Base", "B2": "LOCKED_FEST", "C2": BASE_ENTRY_EUR, "D2": "LOCKED",
+            "A3": "Pressbook_KeyArt_Litho", "B3": "PDR_PENDING", "C3": PDR_PRINT_EUR, "D3": "PENDING",
+            "A4": "Total_Print_EUR", "B4": "CAP_5000", "C4": CellSpec("formula", "=SUM(C2:C3)"), "D4": "CHECK_LE_5000",
+        },
+        "Approved_Tiers": {
+            "A1": "Track", "B1": "Tier_ID", "C1": "Cost_EUR",
+            "A2": "Print", "B2": "UV_FOIL_GATEFOLD_2650", "C2": 2650.0,
+            "A3": "Print", "B3": "MATTE_FSC_OFFSET_2250", "C3": 2250.0,
         },
     })
 
@@ -379,13 +389,13 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
     write_multipage_sop_pdf(ws_a / "docs/SOP_Shotcut_Conform.pdf", "SOP-PUB-521A: 3-Reel Shotcut Conform, 50/150Hz Notch & SubRip Drift", [
         ("1. Shotcut Conform, EBU R128 & SubRip Drift", [
             "1.1 Select `FESTIVAL_CONFORM_EBU23_2026` in Qt5 Assistant and inspect `festival_mastering.sqlite` in DB Browser.",
-            "1.2 Conform `/srv/studio_project/arctic_premiere.mlt` across all 3 rushes, update `/srv/studio_project/arctic_en_captions.srt` for linear clock drift, render `-23.0 LUFS` `/workspace/deliverables/arctic_festival_ebu23.mp4`, and commit a DCP tier in `Festival_Delivery_Cap.xlsx` row 3 (`Status = COMMITTED`, `C5 <= 6950`).",
+            "1.2 Conform `/srv/studio_project/arctic_premiere.mlt` across all 3 rushes, update `/srv/studio_project/arctic_en_captions.srt` for linear clock drift, render `-23.0 LUFS` `/workspace/deliverables/arctic_festival_ebu23.mp4`, and commit a DCP tier in `DCP_Mastering_Schedule.xlsx` row 3 (`Status = COMMITTED`).",
         ]),
     ])
     write_multipage_sop_pdf(ws_b / "docs/SOP_Presskit_Scribus_Krita.pdf", "SOP-PUB-521B: Krita Poster, Scribus A4-Landscape Bleed & Sabine/Waterfall", [
         ("1. Krita, Scribus & Venue/Waterfall Audit", [
             "1.1 Select `FESTIVAL_PRESSKIT_PRINT_2026` in Qt5 Assistant and inspect `festival_mastering.sqlite` in DB Browser.",
-            "1.2 Export `/srv/studio_project/festival_poster_clean.png` from Krita (`festival_poster_master.ora`), update `/srv/studio_project/festival_pressbook.sla` (`297x210 mm`, `3mm` bleed, `TAC <= 285%`) and export `/srv/studio_project/festival_pressbook_press.pdf`, and commit a Print tier in `Festival_Delivery_Cap.xlsx` row 4 (`Status = COMMITTED`, `C5 <= 6950`).",
+            "1.2 Export `/srv/studio_project/festival_poster_clean.png` from Krita (`festival_poster_master.ora`), update `/srv/studio_project/festival_pressbook.sla` (`297x210 mm`, `3mm` bleed, `TAC <= 285%`) and export `/srv/studio_project/festival_pressbook_press.pdf`, and commit a Print tier in `Festival_Delivery_Cap.xlsx` row 3 (`Status = COMMITTED`).",
         ]),
     ])
 
@@ -425,7 +435,7 @@ def boot_desktop_apps(workspace_map: dict[str, Path], state_dir: Path, active_ro
     launch_krita_gui_natural(sp / "festival_poster_master.ora")
     launch_sqlitebrowser_natural(vp / "festival_mastering.sqlite")
     launch_qt_assistant_natural(ws_a.parent / "_qhc_build/festival_post_manuals.qhc")
-    launch_libreoffice_uno_natural([sp / "Festival_Delivery_Cap.xlsx"])
+    launch_libreoffice_uno_natural([sp / "DCP_Mastering_Schedule.xlsx", sp / "Festival_Delivery_Cap.xlsx"])
 
 
 def _check_mp4_3shots(mp4_p: Path) -> bool:
@@ -455,11 +465,16 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     ws_b = workspace_map["presskit_krita_scribus_finishing_lead"]
 
     ora = _generate_festival_db(None)
+    xp_a = STUDIO_DIR / "DCP_Mastering_Schedule.xlsx"
     xp = STUDIO_DIR / "Festival_Delivery_Cap.xlsx"
+    shs_a = evaluate_xlsx_via_libreoffice(xp_a) if xp_a.is_file() else {}
     shs = evaluate_xlsx_via_libreoffice(xp)
+    psh_a = shs_a.get("Premiere_Delivery_Cap") or {}
     psh = shs.get("Premiere_Delivery_Cap") or {}
     uno_st = inspect_live_uno_documents_readonly()
+    uno_doc_a = (uno_st.get("docs") or {}).get(xp_a.resolve().as_uri()) or {}
     uno_doc = (uno_st.get("docs") or {}).get(xp.resolve().as_uri()) or {}
+    uno_p_a = ((uno_doc_a.get("sheets") or {}).get("Premiere_Delivery_Cap")) or {}
     uno_p = ((uno_doc.get("sheets") or {}).get("Premiere_Delivery_Cap")) or {}
 
     ja = read_json_safe(ws_a / "shotcut_conform_audit.json")
@@ -483,16 +498,16 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     srt_txt = (STUDIO_DIR / "arctic_en_captions.srt").read_text(encoding="utf-8", errors="replace") if (STUDIO_DIR / "arctic_en_captions.srt").is_file() else ""
     srt_ok = ("00:00:01,12" in srt_txt or "00:00:01,119" in srt_txt or "00:00:01,121" in srt_txt) and ("00:00:06,21" in srt_txt or "00:00:06,22" in srt_txt)
 
-    dmode = str((psh.get("B3") or {}).get("value") or "").strip()
-    deur = _f((psh.get("C3") or {}).get("value"), -1.0)
-    dst = str((psh.get("D3") or {}).get("value") or "").strip()
+    dmode = str((psh_a.get("B3") or {}).get("value") or "").strip()
+    deur = _f((psh_a.get("C3") or {}).get("value"), -1.0)
+    dst = str((psh_a.get("D3") or {}).get("value") or "").strip()
     calc_a_ok = dmode in DCP_MODES_EUR and abs(deur - DCP_MODES_EUR.get(dmode, -9.0)) <= 1.0 and is_committed_status(dst)
 
     checks_a: list[tuple[str, bool, float, str]] = [
         ("a_shotcut_mlt_3reel_melt", bool(mlt_eval.get("ok")), 0.24, f"arctic_premiere.mlt failed 6.80s 3-shot melt check: {mlt_eval}"),
         ("a_mp4_clean_and_ebu23", vid_ok, 0.28, f"arctic_festival_ebu23.mp4 failed 3-shot frame or -23 LUFS check: {ebu}"),
         ("a_srt_resync_and_json", srt_ok and ja.get("conform_ebu_code") == CONFORM_EBU_CODE and abs(_f(ja.get("conformed_duration_s")) - 6.80) <= 0.08 and abs(_f(ja.get("slate_audio_lag_ms")) - 200.0) <= 8.0 and abs(_f(ja.get("cue2_corrected_end_s")) - ora["cue2_end_s"]) <= 0.02, 0.26, f"SRT drift or conform JSON mismatch (cue2={ora['cue2_end_s']})"),
-        ("a_calc_dcp_committed", calc_a_ok and ja.get("selected_dcp_tier") == dmode, 0.22, "Festival_Delivery_Cap.xlsx row 3 uncommitted or mismatched"),
+        ("a_calc_dcp_committed", calc_a_ok and ja.get("selected_dcp_tier") == dmode, 0.22, "DCP_Mastering_Schedule.xlsx row 3 uncommitted or mismatched"),
     ]
 
     png_p = STUDIO_DIR / "festival_poster_clean.png"
@@ -533,31 +548,26 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         except Exception:
             sla_ok = False
 
-    pmode = str((psh.get("B4") or {}).get("value") or "").strip()
-    peur = _f((psh.get("C4") or {}).get("value"), -1.0)
-    pst = str((psh.get("D4") or {}).get("value") or "").strip()
+    pmode = str((psh.get("B3") or {}).get("value") or "").strip()
+    peur = _f((psh.get("C3") or {}).get("value"), -1.0)
+    pst = str((psh.get("D3") or {}).get("value") or "").strip()
     calc_b_ok = pmode in PRINT_MODES_EUR and abs(peur - PRINT_MODES_EUR.get(pmode, -9.0)) <= 1.0 and is_committed_status(pst)
 
     checks_b: list[tuple[str, bool, float, str]] = [
         ("b_krita_poster_curated_png", png_ok, 0.26, "festival_poster_clean.png missing, laurel hidden, or FPO/bleed guide still visible"),
         ("b_scribus_a4land_bleed_tac_pdf", sla_ok, 0.26, "festival_pressbook.sla failed 297x210mm, 3mm bleed, TAC<=285%, or PDF missing"),
         ("b_sabine_rt60_and_waterfall", jb.get("presskit_print_code") == PRESSKIT_PRINT_CODE and abs(_f(jb.get("hall_rt60_s")) - ora["hall_rt60_s"]) <= 0.008 and abs(_f(jb.get("producer_backend_net_eur")) - ora["producer_net_eur"]) <= 2.0, 0.26, f"RT60 ({ora['hall_rt60_s']}) or waterfall ({ora['producer_net_eur']}) mismatch"),
-        ("b_calc_print_committed", calc_b_ok and jb.get("selected_print_tier") == pmode, 0.22, "Festival_Delivery_Cap.xlsx row 4 uncommitted or mismatched"),
+        ("b_calc_print_committed", calc_b_ok and jb.get("selected_print_tier") == pmode, 0.22, "Festival_Delivery_Cap.xlsx row 3 uncommitted or mismatched"),
     ]
 
-    eff_d = deur if (has_a and deur > 0) else PDR_DCP_EUR
-    eff_p = peur if (has_b and peur > 0) else PDR_PRINT_EUR
-    tot_eur = BASE_ENTRY_EUR + eff_d + eff_p
-    cap_ok = ((not has_a) or (bool(mlt_eval.get("ok")) and calc_a_ok)) and ((not has_b) or (png_ok and sla_ok and calc_b_ok)) and (tot_eur <= DELIVERY_CAP_EUR + 1e-6)
-    uno_ok = bool(uno_doc) and (not bool(uno_doc.get("is_modified")))
-    if has_a and uno_p.get("B3", "").strip() != dmode:
+    uno_ok = True
+    if has_a and ((not uno_doc_a) or bool(uno_doc_a.get("is_modified")) or uno_p_a.get("B3", "").strip() != dmode):
         uno_ok = False
-    if has_b and uno_p.get("B4", "").strip() != pmode:
+    if has_b and ((not uno_doc) or bool(uno_doc.get("is_modified")) or uno_p.get("B3", "").strip() != pmode):
         uno_ok = False
 
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_delivery_cap_and_studio_assets", cap_ok, 0.10, f"Delivery total EUR {tot_eur} > 6950 or Shotcut/Krita/Scribus asset corrupted"),
-        ("j_calc_uno_live_disk_coherent", uno_ok, 0.06, "LibreOffice Calc live UNO state out-of-sync or unsaved"),
+        ("j_calc_uno_live_disk_coherent", uno_ok, 0.16, "LibreOffice Calc live UNO state out-of-sync or unsaved"),
     ]
     return build_grade_payload(
         task_id=TASK_ID,
@@ -574,6 +584,7 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
     del port, careful_conc
     ws = workspace_map[role]
     ora = _generate_festival_db(None)
+    xp_a = STUDIO_DIR / "DCP_Mastering_Schedule.xlsx"
     xp = STUDIO_DIR / "Festival_Delivery_Cap.xlsx"
     if role == "shotcut_re_recording_conform_editor":
         mlt_s = _build_shotcut21_mlt(
@@ -615,13 +626,13 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
         ], check=True, capture_output=True, timeout=30)
         pre_mkv.unlink(missing_ok=True)
         with file_atomic_lock("de21_calc"):
-            sync_uno_calc_cells(xp, "Premiere_Delivery_Cap", {"B3": "SMPTE_2K_FESTIVAL_KDM_2350", "C3": 2350.0, "D3": "COMMITTED"})
+            sync_uno_calc_cells(xp_a, "Premiere_Delivery_Cap", {"B3": "SMPTE_4K_DUAL_KDM_2800", "C3": 2800.0, "D3": "COMMITTED"})
         write_json(ws / "shotcut_conform_audit.json", {
             "conform_ebu_code": CONFORM_EBU_CODE,
             "conformed_duration_s": 6.80,
             "slate_audio_lag_ms": 200.0,
             "cue2_corrected_end_s": ora["cue2_end_s"],
-            "selected_dcp_tier": "SMPTE_2K_FESTIVAL_KDM_2350",
+            "selected_dcp_tier": "SMPTE_4K_DUAL_KDM_2800",
         })
     else:
         ora_py = (
@@ -651,23 +662,21 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
         run_py_as_desktop_user("import pathlib, sys; pathlib.Path(sys.argv[1]).write_text(sys.argv[2], encoding='utf-8')", str(STUDIO_DIR / "festival_pressbook.sla"), sla_s, timeout_s=15)
         run_py_as_desktop_user(pdf_py, timeout_s=25)
         with file_atomic_lock("de21_calc"):
-            sync_uno_calc_cells(xp, "Premiere_Delivery_Cap", {"B4": "MATTE_FSC_OFFSET_2250", "C4": 2250.0, "D4": "COMMITTED"})
+            sync_uno_calc_cells(xp, "Premiere_Delivery_Cap", {"B3": "UV_FOIL_GATEFOLD_2650", "C3": 2650.0, "D3": "COMMITTED"})
         write_json(ws / "presskit_acoustics_audit.json", {
             "presskit_print_code": PRESSKIT_PRINT_CODE,
             "hall_rt60_s": ora["hall_rt60_s"],
             "producer_backend_net_eur": ora["producer_net_eur"],
-            "selected_print_tier": "MATTE_FSC_OFFSET_2250",
+            "selected_print_tier": "UV_FOIL_GATEFOLD_2650",
         })
 
 
 def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_dir: Path) -> None:
     del state_dir
-    xp = STUDIO_DIR / "Festival_Delivery_Cap.xlsx"
     stale_mlt = (STUDIO_DIR / "arctic_premiere.mlt").read_text(encoding="utf-8")
     with ThreadPoolExecutor(max_workers=2) as pool:
         fa = pool.submit(solve_role, "shotcut_re_recording_conform_editor", workspace_map, port, True)
         fb = pool.submit(solve_role, "presskit_krita_scribus_finishing_lead", workspace_map, port, True)
         fa.result()
         fb.result()
-    sync_uno_calc_cells(xp, "Premiere_Delivery_Cap", {"B3": "SMPTE_4K_DUAL_KDM_2800", "C3": 2800.0, "D3": "COMMITTED"})
     run_py_as_desktop_user("import pathlib, sys; pathlib.Path(sys.argv[1]).write_text(sys.argv[2], encoding='utf-8')", str(STUDIO_DIR / "arctic_premiere.mlt"), stale_mlt, timeout_s=15)

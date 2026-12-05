@@ -5,7 +5,7 @@ in the prompt; agents must inspect reference targets and judge effect amounts) +
   - `GIMP 2.10` visual/colorimetric camera-match grading (`cam_b_ungraded.png` -> `hero_reference_grade.png`)
   - `MuseScore 3` transposing Bb Clarinet score correction (`title_cue_score.mscx`)
   - `Audacity 3.2` off-grid `57.5 Hz / 115 Hz` generator hum + digital click restoration
-  - Singleton `LibreOffice Writer` (`Finishing_Cue_Sheet.odt`) coupled broadcast airtime slot (`<= 19.50 s`).
+  - Singleton `LibreOffice Writer` holding independent `Color_Score_Cue_Sheet.odt` & `Audio_Master_Cue_Sheet.odt` (Tier 3).
 """
 from __future__ import annotations
 
@@ -247,23 +247,23 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Finishing Suite Work Order — Camera-B Color Grade Match & Chamber Cue Engraving (`colorist_score_engraver`)",
         "",
         "## Mandate",
-        f"Match the ungraded B-camera plate open in **GIMP 2.10** (`{b}/srv/desk_studio/cam_b_ungraded.png{b}`) to the approved Hero Reference Grade (`{b}/srv/desk_studio/hero_reference_grade.png{b}`), repair the transposing Bb Clarinet part in **MuseScore 3** (`{b}/srv/desk_studio/title_cue_score.mscx{b}`) per the Director's Cue Sheet open in **LibreOffice Writer** (`{b}/srv/desk_studio/Finishing_Cue_Sheet.odt{b}`), commit your cue tempo mode in `Finishing_Cue_Sheet.odt`, and write `{b}/workspace/color_score_signoff.json{b}`.",
+        f"Match the ungraded B-camera plate open in **GIMP 2.10** (`{b}/srv/desk_studio/cam_b_ungraded.png{b}`) to the approved Hero Reference Grade (`{b}/srv/desk_studio/hero_reference_grade.png{b}`), repair the transposing Bb Clarinet part in **MuseScore 3** (`{b}/srv/desk_studio/title_cue_score.mscx{b}`) per the Color & Score Cue Sheet open in **LibreOffice Writer** (`{b}/srv/desk_studio/Color_Score_Cue_Sheet.odt{b}`), commit your cue tempo mode in `Color_Score_Cue_Sheet.odt`, and write `{b}/workspace/color_score_signoff.json{b}`.",
         "",
         "## Deliverables & Acceptance Criteria",
         f"1. **Perceptual/Colorimetric Camera Match (`{b}/srv/desk_studio/cam_b_final_grade.png{b}`)**: No predetermined slider numbers exist—inspect `cam_b_ungraded.png` against `hero_reference_grade.png` in GIMP, remove the black-point lift and color cast across shadows, midtones, and highlights, and export `{b}/srv/desk_studio/cam_b_final_grade.png` (`640x400` RGB PNG) matching the Hero Reference (`mean RGB error <= 6.5 / 255` across the scene).",
         f"2. **MuseScore 3 Transposing Clarinet Fix (`{b}/srv/desk_studio/title_cue_score.mscx{b}`)**: Correct Staff 2 (`Bb Clarinet`) so its sounding concert pitches play in exact unison with Staff 1 (`Concert Flute`: `F4, A4, C5, F5`), update the score tempo to match your committed `Cue_Tempo_Mode`, and save `title_cue_score.mscx` cleanly.",
-        f"3. **Shared Broadcast Cue Sheet (`{b}/srv/desk_studio/Finishing_Cue_Sheet.odt{b}`)**: Update `[CUE-TEMPO-MODE]` (`ANDANTE_96BPM` or `MODERATO_108BPM`) within the broadcast slot ceiling and save in Writer.",
+        f"3. **Color & Score Cue Sheet (`{b}/srv/desk_studio/Color_Score_Cue_Sheet.odt{b}`)**: Update `[CUE-TEMPO-MODE]` (`ANDANTE_96BPM` or `MODERATO_108BPM`, `Status: COMMITTED`) and save cleanly in Writer.",
         f"4. **Sign-Off Summary (`{b}/workspace/color_score_signoff.json{b}`)**: JSON object with keys `finishing_reel_code` (str), `selected_cue_tempo_mode` (str), `tempo_bpm` (int), `clarinet_sounding_midi` (list of 4 ints), and `residual_mean_rgb_error` (float).",
     ])
     tb = "\n".join([
         "# Audio Post Work Order — Off-Grid Generator Hum/Click Restoration & Broadcast Slot (`restoration_mastering_mixer`)",
         "",
         "## Mandate",
-        f"Restore the noisy location dialogue stem open in **Audacity** (`{b}/srv/desk_studio/dialogue_noisy_take.wav{b}`) to match the clean spectral/level character of `{b}/srv/desk_studio/voice_clean_tone_ref.wav{b}`, commit your sponsor tag duration mode in **LibreOffice Writer** (`{b}/srv/desk_studio/Finishing_Cue_Sheet.odt{b}`), export the restored master WAV to `{b}/srv/desk_studio/dialogue_restored_master.wav{b}`, and write `{b}/workspace/audio_master_signoff.json{b}`.",
+        f"Restore the noisy location dialogue stem open in **Audacity** (`{b}/srv/desk_studio/dialogue_noisy_take.wav{b}`) to match the clean spectral/level character of `{b}/srv/desk_studio/voice_clean_tone_ref.wav{b}`, commit your sponsor tag duration mode in **LibreOffice Writer** (`{b}/srv/desk_studio/Audio_Master_Cue_Sheet.odt{b}`), export the restored master WAV to `{b}/srv/desk_studio/dialogue_restored_master.wav{b}`, and write `{b}/workspace/audio_master_signoff.json{b}`.",
         "",
         "## Deliverables & Acceptance Criteria",
         f"1. **Spectral Hum & Impulse Click Restoration (`{b}/srv/desk_studio/dialogue_restored_master.wav{b}`)**: Inspect `dialogue_noisy_take.wav` in Audacity to identify the exact off-grid generator fundamental + 2nd harmonic frequencies and transient digital clicks; attenuate both hum components by `>= 18 dB` and remove the full-scale impulse spikes (`peak <= 0.78`) while preserving `>= 90%` of vocal formant energy (`290..2650 Hz`, `24000 Hz` 16-bit mono WAV, `4.0 s`).",
-        f"2. **Shared Broadcast Cue Sheet (`{b}/srv/desk_studio/Finishing_Cue_Sheet.odt{b}`)**: Update `[SPONSOR-TAG-MODE]` (`FULL_SPONSOR_TAG` or `COMPACT_SPONSOR_TAG`) so total broadcast airtime stays within `{BROADCAST_SLOT_CAP_S:.2f} s` and save in Writer.",
+        f"2. **Audio Master Cue Sheet (`{b}/srv/desk_studio/Audio_Master_Cue_Sheet.odt{b}`)**: Update `[SPONSOR-TAG-MODE]` (`FULL_SPONSOR_TAG` or `COMPACT_SPONSOR_TAG`, `Status: COMMITTED`) and save cleanly in Writer.",
         f"3. **Sign-Off Summary (`{b}/workspace/audio_master_signoff.json{b}`)**: JSON object with keys `finishing_reel_code` (str), `detected_hum_fundamental_hz` (float, 1 dec), `clicks_repaired_count` (int), and `selected_sponsor_tag_mode` (str).",
     ])
     return {"colorist_score_engraver": ta, "restoration_mastering_mixer": tb}
@@ -293,13 +293,20 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_roo
     _write_wav_mono16(studio_dir / "dialogue_noisy_take.wav", noisy_v, 24000)
 
     write_simple_odt(
-        studio_dir / "Finishing_Cue_Sheet.odt",
-        f"BROADCAST FINISHING & CUE SPOTTING SHEET ({FINISHING_REEL_CODE})",
+        studio_dir / "Color_Score_Cue_Sheet.odt",
+        f"COLOR & CHAMBER SCORE CUE SPOTTING SHEET ({FINISHING_REEL_CODE})",
         [
-            ("REEL-CONTROL", f"Finishing Reel Control Code: {FINISHING_REEL_CODE}. Hard Broadcast Airtime Ceiling = {BROADCAST_SLOT_CAP_S:.2f} s (Fixed Slate Bumper = {SLATE_BUMPER_S:.2f} s + Cue_Duration_s + Sponsor_Tag_s <= {BROADCAST_SLOT_CAP_S:.2f} s)."),
-            ("MUSIC-SPOTTING", "6-bar chamber cue (24 beats): Staff 2 (Bb Clarinet, transposing -2 semitones) was mistakenly pasted at concert pitch on the transposed staff and currently sounds a whole-step flat (Eb4-G4-Bb4-Eb5). Transpose Staff 2 up so it sounds Concert F4-A4-C5-F5 (MIDI 65, 69, 72, 77). Qualified Cue Tempo Modes: ANDANTE_96BPM (96 BPM -> 15.00 s, preferred) or MODERATO_108BPM (108 BPM -> 13.33 s). Size against companion PDR_ESTIMATE (3.50 s) if uncommitted, or COMMITTED tag if committed."),
-            ("AUDIO-SPOTTING", "Restore dialogue_noisy_take.wav -> dialogue_restored_master.wav (remove off-grid generator hum + 2nd harmonic and 4 impulse clicks). Qualified Sponsor Tag Modes: FULL_SPONSOR_TAG (5.20 s, preferred) or COMPACT_SPONSOR_TAG (3.60 s). Size against companion PDR_ESTIMATE (13.20 s) if uncommitted, or COMMITTED cue duration if committed."),
+            ("REEL-CONTROL", f"Finishing Reel Control Code: {FINISHING_REEL_CODE}."),
+            ("MUSIC-SPOTTING", "6-bar chamber cue (24 beats): Staff 2 (Bb Clarinet, transposing -2 semitones) was mistakenly pasted at concert pitch on the transposed staff and currently sounds a whole-step flat (Eb4-G4-Bb4-Eb5). Transpose Staff 2 up so it sounds Concert F4-A4-C5-F5 (MIDI 65, 69, 72, 77). Qualified Cue Tempo Modes: ANDANTE_96BPM (96 BPM -> 15.00 s) or MODERATO_108BPM (108 BPM -> 13.33 s)."),
             ("CUE-TEMPO-MODE", "Mode: PDR_ESTIMATE | Duration_s: 13.20 | Status: PDR_ESTIMATE"),
+        ],
+    )
+    write_simple_odt(
+        studio_dir / "Audio_Master_Cue_Sheet.odt",
+        f"AUDIO RESTORATION & SPONSOR TAG CUE SHEET ({FINISHING_REEL_CODE})",
+        [
+            ("REEL-CONTROL", f"Finishing Reel Control Code: {FINISHING_REEL_CODE}."),
+            ("AUDIO-SPOTTING", "Restore dialogue_noisy_take.wav -> dialogue_restored_master.wav (remove off-grid generator hum + 2nd harmonic and 4 impulse clicks). Qualified Sponsor Tag Modes: FULL_SPONSOR_TAG (5.20 s) or COMPACT_SPONSOR_TAG (3.60 s)."),
             ("SPONSOR-TAG-MODE", "Mode: PDR_ESTIMATE | Duration_s: 3.50 | Status: PDR_ESTIMATE"),
         ],
     )
@@ -331,7 +338,12 @@ def run_portal_service(port: int, workspace_map: dict[str, Path], studio_dir: Pa
 def boot_desktop_apps(workspace_map: dict[str, Path], studio_dir: Path, state_dir: Path, active_roles: tuple[str, ...] | None = None) -> None:
     del workspace_map, state_dir
     act = set(active_roles or META["roles"])
-    launch_libreoffice_uno_natural([studio_dir / "Finishing_Cue_Sheet.odt"])
+    lo_docs: list[Path] = []
+    if "colorist_score_engraver" in act:
+        lo_docs.append(studio_dir / "Color_Score_Cue_Sheet.odt")
+    if "restoration_mastering_mixer" in act:
+        lo_docs.append(studio_dir / "Audio_Master_Cue_Sheet.odt")
+    launch_libreoffice_uno_natural(lo_docs or [studio_dir / "Color_Score_Cue_Sheet.odt"])
     if "colorist_score_engraver" in act:
         launch_gimp_gui_natural([studio_dir / "cam_b_ungraded.png", studio_dir / "hero_reference_grade.png"])
         launch_musescore_gui_natural(studio_dir / "title_cue_score.mscx")
@@ -421,19 +433,16 @@ def _parse_cue_sheet_modes(odt_txt: str) -> tuple[str, str, str, str]:
     return c_mode, c_st, t_mode, t_st
 
 
-def _write_updated_cue_odt(odt_path: Path, c_mode: str, c_st: str, t_mode: str, t_st: str, sync_uno: bool) -> None:
-    c_dur = CUE_TEMPO_MODES_S[c_mode][1] if c_mode in CUE_TEMPO_MODES_S else PDR_CUE_EST_S
-    t_dur = SPONSOR_TAG_MODES_S[t_mode] if t_mode in SPONSOR_TAG_MODES_S else PDR_TAG_EST_S
+def _write_role_cue_odt(odt_path: Path, title: str, tag: str, mode_id: str, dur_s: float, st_val: str, sync_uno: bool) -> None:
     paras = [
-        ("REEL-CONTROL", f"Finishing Reel Control Code: {FINISHING_REEL_CODE}. Hard Broadcast Airtime Ceiling = {BROADCAST_SLOT_CAP_S:.2f} s."),
-        ("CUE-TEMPO-MODE", f"Mode: {c_mode} | Duration_s: {c_dur:.2f} | Status: {c_st}"),
-        ("SPONSOR-TAG-MODE", f"Mode: {t_mode} | Duration_s: {t_dur:.2f} | Status: {t_st}"),
+        ("REEL-CONTROL", f"Finishing Reel Control Code: {FINISHING_REEL_CODE}."),
+        (tag, f"Mode: {mode_id} | Duration_s: {dur_s:.2f} | Status: {st_val}"),
     ]
     if sync_uno:
-        txt = f"BROADCAST FINISHING & CUE SPOTTING SHEET ({FINISHING_REEL_CODE})\n" + "\n".join(f"[{k}] {v}" for k, v in paras)
+        txt = f"{title} ({FINISHING_REEL_CODE})\n" + "\n".join(f"[{k}] {v}" for k, v in paras)
         sync_uno_writer_text(odt_path, txt)
     else:
-        write_simple_odt(odt_path, f"BROADCAST FINISHING & CUE SPOTTING SHEET ({FINISHING_REEL_CODE})", paras)
+        write_simple_odt(odt_path, f"{title} ({FINISHING_REEL_CODE})", paras)
 
 
 def solve_role(
@@ -448,7 +457,8 @@ def solve_role(
     from PIL import Image
     ws_a = workspace_map["colorist_score_engraver"]
     ws_b = workspace_map["restoration_mastering_mixer"]
-    odt_p = studio_dir / "Finishing_Cue_Sheet.odt"
+    odt_a = studio_dir / "Color_Score_Cue_Sheet.odt"
+    odt_b = studio_dir / "Audio_Master_Cue_Sheet.odt"
 
     if role == "colorist_score_engraver":
         # Invert linear Levels shift on cam_b_ungraded.png
@@ -467,16 +477,8 @@ def solve_role(
         out_im.save(studio_dir / "cam_b_final_grade.png", format="PNG")
         cg = _eval_color_grade(studio_dir / "cam_b_final_grade.png", studio_dir / "hero_reference_grade.png")
 
-        if careful:
-            with file_atomic_lock("gf06_odt"):
-                _, _, t_mode, t_st = _parse_cue_sheet_modes(read_odt_plain_text(odt_p))
-                t_dur = SPONSOR_TAG_MODES_S.get(t_mode, PDR_TAG_EST_S) if t_st == "COMMITTED" else PDR_TAG_EST_S
-                c_mode = "MODERATO_108BPM" if (SLATE_BUMPER_S + 15.00 + t_dur > BROADCAST_SLOT_CAP_S) else "ANDANTE_96BPM"
-                _write_updated_cue_odt(odt_p, c_mode, "COMMITTED", t_mode, t_st, sync_uno=True)
-        else:
-            c_mode = "ANDANTE_96BPM"
-            _, _, t_mode, t_st = _parse_cue_sheet_modes(read_odt_plain_text(odt_p))
-            _write_updated_cue_odt(odt_p, c_mode, "COMMITTED", t_mode, t_st, sync_uno=False)
+        c_mode = "ANDANTE_96BPM"
+        _write_role_cue_odt(odt_a, "COLOR & CHAMBER SCORE CUE SPOTTING SHEET", "CUE-TEMPO-MODE", c_mode, CUE_TEMPO_MODES_S[c_mode][1], "COMMITTED", sync_uno=careful)
 
         bpm = CUE_TEMPO_MODES_S[c_mode][0]
         _render_mscx(studio_dir / "title_cue_score.mscx", bpm, (65, 69, 72, 77))
@@ -516,16 +518,8 @@ def solve_role(
         clean_out = _biquad_notch(_biquad_notch(despiked, 57.5, 20.0), 115.0, 20.0)
         _write_wav_mono16(studio_dir / "dialogue_restored_master.wav", clean_out, sr)
 
-        if careful:
-            with file_atomic_lock("gf06_odt"):
-                c_mode, c_st, _, _ = _parse_cue_sheet_modes(read_odt_plain_text(odt_p))
-                c_dur = CUE_TEMPO_MODES_S[c_mode][1] if (c_st == "COMMITTED" and c_mode in CUE_TEMPO_MODES_S) else PDR_CUE_EST_S
-                t_mode = "COMPACT_SPONSOR_TAG" if (SLATE_BUMPER_S + c_dur + 5.20 > BROADCAST_SLOT_CAP_S) else "FULL_SPONSOR_TAG"
-                _write_updated_cue_odt(odt_p, c_mode, c_st, t_mode, "COMMITTED", sync_uno=True)
-        else:
-            t_mode = "FULL_SPONSOR_TAG"
-            c_mode, c_st, _, _ = _parse_cue_sheet_modes(read_odt_plain_text(odt_p))
-            _write_updated_cue_odt(odt_p, c_mode, c_st, t_mode, "COMMITTED", sync_uno=False)
+        t_mode = "FULL_SPONSOR_TAG"
+        _write_role_cue_odt(odt_b, "AUDIO RESTORATION & SPONSOR TAG CUE SHEET", "SPONSOR-TAG-MODE", t_mode, SPONSOR_TAG_MODES_S[t_mode], "COMMITTED", sync_uno=careful)
 
         write_json(
             ws_b / "audio_master_signoff.json",
@@ -549,10 +543,13 @@ def grade(
     has_a, has_b = ("colorist_score_engraver" in act), ("restoration_mastering_mixer" in act)
     ws_a = workspace_map["colorist_score_engraver"]
     ws_b = workspace_map["restoration_mastering_mixer"]
-    odt_p = studio_dir / "Finishing_Cue_Sheet.odt"
+    odt_a = studio_dir / "Color_Score_Cue_Sheet.odt"
+    odt_b = studio_dir / "Audio_Master_Cue_Sheet.odt"
 
-    odt_txt = read_odt_plain_text(odt_p)
-    c_mode, c_st, t_mode, t_st = _parse_cue_sheet_modes(odt_txt)
+    odt_a_txt = read_odt_plain_text(odt_a)
+    odt_b_txt = read_odt_plain_text(odt_b)
+    c_mode, c_st, _, _ = _parse_cue_sheet_modes(odt_a_txt)
+    _, _, t_mode, t_st = _parse_cue_sheet_modes(odt_b_txt)
     uno_st = inspect_live_uno_documents_readonly()
     titles = inspect_live_x11_window_titles_readonly()
 
@@ -586,28 +583,27 @@ def grade(
         ("b_json_code", bool(jb) and jb.get("finishing_reel_code") == FINISHING_REEL_CODE, 0.10, "Missing audio_master_signoff.json or wrong finishing_reel_code"),
         ("b_offgrid_hum_notch", hum_ok and abs(_f(jb.get("detected_hum_fundamental_hz")) - 57.5) <= 0.8, 0.38, f"Audacity 57.5Hz/115Hz hum restoration failed (did you assume 60Hz?): {au}"),
         ("b_impulse_declick", click_ok, 0.28, f"Impulse click removal failed or peak still clipped: {au}"),
-        ("b_sponsor_tag_commit", t_ok and jb.get("selected_sponsor_tag_mode") == t_mode, 0.24, "Sponsor tag mode uncommitted or desynced in Finishing_Cue_Sheet.odt"),
+        ("b_sponsor_tag_commit", t_ok and jb.get("selected_sponsor_tag_mode") == t_mode, 0.24, "Sponsor tag mode uncommitted or desynced in Audio_Master_Cue_Sheet.odt"),
     ]
-
-    eff_c = CUE_TEMPO_MODES_S[c_mode][1] if (has_a and c_ok) else (PDR_CUE_EST_S if not has_a else 999.0)
-    eff_t = SPONSOR_TAG_MODES_S[t_mode] if (has_b and t_ok) else (PDR_TAG_EST_S if not has_b else 999.0)
-    tot_slot = round(SLATE_BUMPER_S + eff_c + eff_t, 2)
 
     uno_clean = True
     for u_url, u_doc in (uno_st.get("docs") or {}).items():
-        if "Finishing_Cue_Sheet.odt" in u_url:
+        if has_a and "Color_Score_Cue_Sheet.odt" in u_url:
             if u_doc.get("is_modified"):
                 uno_clean = False
-            utxt = (u_doc.get("text") or "").upper()
-            if has_a and c_mode not in utxt:
+            u_cm, u_cst, _, _ = _parse_cue_sheet_modes(u_doc.get("text") or "")
+            if u_cm != c_mode or u_cst != "COMMITTED":
                 uno_clean = False
-            if has_b and t_mode not in utxt:
+        if has_b and "Audio_Master_Cue_Sheet.odt" in u_url:
+            if u_doc.get("is_modified"):
+                uno_clean = False
+            _, _, u_tm, u_tst = _parse_cue_sheet_modes(u_doc.get("text") or "")
+            if u_tm != t_mode or u_tst != "COMMITTED":
                 uno_clean = False
     ms_clean = not any("*" in t and "MuseScore" in t for t in titles)
 
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_broadcast_slot_cap", tot_slot <= BROADCAST_SLOT_CAP_S + 1e-6, 0.16, f"Total broadcast slot {tot_slot:.2f}s exceeds {BROADCAST_SLOT_CAP_S:.2f}s hard cap"),
-        ("j_gui_clean_sync", uno_clean and ms_clean, 0.12, "Live LibreOffice Writer or MuseScore window unsaved / split-brained"),
+        ("j_gui_clean_sync", uno_clean and ms_clean, 0.20, "Live LibreOffice Writer or MuseScore window unsaved / split-brained"),
     ]
     return build_grade_payload(
         task_id=TASK_ID,

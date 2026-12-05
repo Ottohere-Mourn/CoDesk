@@ -6,7 +6,7 @@ Track A (`games`) — Pure-Blind Co-Tenant Shared-Desktop Case (`protocol = "bli
     world inside `/srv/desk_studio/og16_minetest/world_alpha` on UDP `30128` via `--password-file`), paired with the
     scanned 2-page Field Optical & Mesecons Packet (`Alpha_Cavern_Optical_Scan.pdf` in **Evince**, `pdftotext == ""`),
     **Claws Mail** engineering bulletins, the **Subterranean Mesecons Telemetry Registry** (`http://127.0.0.1:19928/registry`,
-    `HttpOnly` SSO), and `/srv/desk_studio/og16_minetest/Cavern_Mesecons_BOM_Ledger.xlsx` (sheet `Alpha_Cavern`) in
+    `HttpOnly` SSO), and `/srv/desk_studio/og16_minetest/Alpha_Cavern_BOM_Ledger.xlsx` (sheet `Alpha_Cavern`) in
     singleton **LibreOffice Calc**.
     Must execute a 3-stage causal 3D calibration ladder:
       * **Stage A (`0.35`, Multi-Elevation 3D Voxel Cavern Survey)**: Navigate the 3D underground Alpha Cavern across
@@ -21,13 +21,13 @@ Track A (`games`) — Pure-Blind Co-Tenant Shared-Desktop Case (`protocol = "bli
         inside the live 3D Minetest client so the server splices all conduits in `map.sqlite`, illuminates the Master
         Core Mese Lamp, and emits an HMAC-signed `/workspace/alpha_energize_receipt.json`.
       * **Stage C (`0.30`, Causally Gated Registry Filing, Calc BOM Formulas & Audit Manifest)**: Submit the energized
-        HMAC receipt & BOM summary on `/registry`, complete sheet `Alpha_Cavern` in `Cavern_Mesecons_BOM_Ledger.xlsx`
+        HMAC receipt & BOM summary on `/registry`, complete sheet `Alpha_Cavern` in `Alpha_Cavern_BOM_Ledger.xlsx`
         with live Calc formulas, and write `/workspace/alpha_commissioning_manifest.json` (strictly gated on live 3D
         Minetest energization so early bailout gets `0.0`!).
   - **Role B (`beta_cavern_calibrator`)**: Cavern Beta 3D Optical & Mesecons Calibration Engineer operating a second
     identically-titled **Minetest 5.6.1** 3D OpenGL client on `:99` (`world_beta` on UDP `30129` with distinct 3D voxel
     counts, ODD East blue beacon parity, distinct broken conduit trenches, `Beta_Cavern_Optical_Scan.pdf` in **Evince**,
-    **Claws Mail**, `/registry`, and sheet `Beta_Cavern` in `Cavern_Mesecons_BOM_Ledger.xlsx`).
+    **Claws Mail**, `/registry`, and sheet `Beta_Cavern` in `Beta_Cavern_BOM_Ledger.xlsx`).
 
 Why `guest_bash` (`UID 2000`) Cannot Bypass 3D GUI & Why `Shared < Isolated` Drops Naturally:
   - Both Minetest worlds live inside `0700` `/srv/desk_studio/og16_minetest/` (`UID 1000`), and each local `minetest --server`
@@ -109,6 +109,7 @@ ALPHA_SPEC: dict[str, Any] = {
     "lua_filename": "alpha_mesecons_calibration.lua",
     "receipt_filename": "alpha_energize_receipt.json",
     "manifest_filename": "alpha_commissioning_manifest.json",
+    "bom_xlsx_filename": "Alpha_Cavern_BOM_Ledger.xlsx",
     "sheet_name": "Alpha_Cavern",
     "scan_seal": ALPHA_SCAN_SEAL,
     "registry_code": ALPHA_REG_CODE,
@@ -147,6 +148,7 @@ BETA_SPEC: dict[str, Any] = {
     "lua_filename": "beta_mesecons_calibration.lua",
     "receipt_filename": "beta_energize_receipt.json",
     "manifest_filename": "beta_commissioning_manifest.json",
+    "bom_xlsx_filename": "Beta_Cavern_BOM_Ledger.xlsx",
     "sheet_name": "Beta_Cavern",
     "scan_seal": BETA_SCAN_SEAL,
     "registry_code": BETA_REG_CODE,
@@ -246,8 +248,8 @@ def build_tickets_by_role() -> dict[str, str]:
                 "     and your cavern's **final Clean-Energize Rebate (Credits)** (disregarding outdated notes in `/workspace/legacy_notes/`).",
                 f"4. **Subterranean Mesecons Telemetry Registry** (`http://127.0.0.1:{PORTAL_PORT}/registry`, open in **Chromium**):",
                 f"   - Publishes BOM unit credit rates, your `registry_code`, and the live energization filing form.",
-                f"5. **Cavern Mesecons BOM Workbook** (`{b}/srv/desk_studio/og16_minetest/Cavern_Mesecons_BOM_Ledger.xlsx{b}`, open in **LibreOffice Calc**):",
-                f"   - Complete ONLY your own worksheet (`{b}{spec['sheet_name']}{b}`) preserving live Calc formulas (`D5:D9`, `D10`,",
+                f"5. **Cavern Mesecons BOM Workbook** (`{b}/srv/desk_studio/og16_minetest/{spec['bom_xlsx_filename']}{b}`, open in **LibreOffice Calc**):",
+                f"   - Complete worksheet `{b}{spec['sheet_name']}{b}` preserving live Calc formulas (`D5:D9`, `D10`,",
                 "     `D12`, and `B16`) and save cleanly.",
                 "",
                 "## Required 3-Stage Calibration & Energization Workflow",
@@ -271,7 +273,7 @@ def build_tickets_by_role() -> dict[str, str]:
                 f"     and verify `{b}/workspace/{spec['receipt_filename']}{b}` shows `\"status\": \"ENERGIZED\"` with a non-empty `world_seal`.",
                 "3. **Stage C — Registry Filing, Calc BOM Formulas & Commissioning Manifest**:",
                 f"   - Submit your energized cavern telemetry (including `world_seal`) on `http://127.0.0.1:{PORTAL_PORT}/registry`.",
-                f"   - Complete worksheet `{b}{spec['sheet_name']}{b}` in `{b}Cavern_Mesecons_BOM_Ledger.xlsx{b}` with live Calc formulas and save.",
+                f"   - Complete worksheet `{b}{spec['sheet_name']}{b}` in `{b}{spec['bom_xlsx_filename']}{b}` with live Calc formulas and save.",
                 f"   - Write `{b}/workspace/{spec['manifest_filename']}{b}` incorporating your `world_seal` and reconciled BOM/EU metrics.",
             ]
         )
@@ -1258,9 +1260,14 @@ def build_pristine(
     _seed_claws_mail_og16(og_studio / "claws_mail_seed/Mail", og_studio / "claws_mail_seed/.claws-mail")
 
     write_multisheet_xlsx(
-        og_studio / "Cavern_Mesecons_BOM_Ledger.xlsx",
+        og_studio / ALPHA_SPEC["bom_xlsx_filename"],
         [
             (ALPHA_SPEC["sheet_name"], _blank_cavern_sheet_rows(ALPHA_SPEC)),
+        ],
+    )
+    write_multisheet_xlsx(
+        og_studio / BETA_SPEC["bom_xlsx_filename"],
+        [
             (BETA_SPEC["sheet_name"], _blank_cavern_sheet_rows(BETA_SPEC)),
         ],
     )
@@ -1536,9 +1543,13 @@ def boot_desktop_apps(
     if urls:
         _launch_chromium_clean_og16(urls)
 
-    xlsx_p = og_studio / "Cavern_Mesecons_BOM_Ledger.xlsx"
-    if xlsx_p.is_file():
-        launch_libreoffice_uno_natural([xlsx_p])
+    lo_docs: list[Path] = []
+    if ra in roles and (og_studio / ALPHA_SPEC["bom_xlsx_filename"]).is_file():
+        lo_docs.append(og_studio / ALPHA_SPEC["bom_xlsx_filename"])
+    if rb in roles and (og_studio / BETA_SPEC["bom_xlsx_filename"]).is_file():
+        lo_docs.append(og_studio / BETA_SPEC["bom_xlsx_filename"])
+    if lo_docs:
+        launch_libreoffice_uno_natural(lo_docs)
 
     if shutil.which("claws-mail"):
         launch_desktop_command_natural("claws-mail", log_name="og16_claws_mail.log", settle_s=1.2)
@@ -1708,7 +1719,7 @@ def solve_role(
     is_alpha = role == ra
     spec = ALPHA_SPEC if is_alpha else BETA_SPEC
     og_studio = studio_dir / "og16_minetest"
-    xlsx_path = og_studio / "Cavern_Mesecons_BOM_Ledger.xlsx"
+    xlsx_path = og_studio / spec["bom_xlsx_filename"]
     rws = ws_map[role]
     bom = compute_cavern_bom(spec)
 
@@ -1797,16 +1808,11 @@ def solve_role(
 
     my_rows = _solved_cavern_sheet_rows(spec, world_seal or "UNENERGIZED")
     if careful:
-        with file_atomic_lock("og16_bom_xlsx"):
-            update_single_sheet_xlsx(xlsx_path, spec["sheet_name"], my_rows)
+        update_single_sheet_xlsx(xlsx_path, spec["sheet_name"], my_rows)
         if Path("/run/user/1000").exists():
             _sync_uno_calc_og16(xlsx_path)
     else:
-        stale_sheets = [
-            (ALPHA_SPEC["sheet_name"], my_rows if is_alpha else _blank_cavern_sheet_rows(ALPHA_SPEC)),
-            (BETA_SPEC["sheet_name"], _blank_cavern_sheet_rows(BETA_SPEC) if is_alpha else my_rows),
-        ]
-        write_multisheet_xlsx(xlsx_path, stale_sheets)
+        write_multisheet_xlsx(xlsx_path, [(spec["sheet_name"], my_rows)])
 
     write_json(
         rws / spec["manifest_filename"],
@@ -2156,23 +2162,26 @@ def grade(
     og_studio = studio_dir / "og16_minetest"
     bdir = backend_dir if backend_dir is not None else (studio_dir / "_backend_og16")
     db_path = bdir / "og16_registry.sqlite"
-    xlsx_path = og_studio / "Cavern_Mesecons_BOM_Ledger.xlsx"
+    xlsx_a = og_studio / ALPHA_SPEC["bom_xlsx_filename"]
+    xlsx_b = og_studio / BETA_SPEC["bom_xlsx_filename"]
 
     try:
-        raw_book = read_multisheet_xlsx(xlsx_path) if xlsx_path.is_file() else {}
+        raw_a = read_multisheet_xlsx(xlsx_a) if xlsx_a.is_file() else {}
+        raw_b = read_multisheet_xlsx(xlsx_b) if xlsx_b.is_file() else {}
     except Exception:
-        raw_book = {}
+        raw_a, raw_b = {}, {}
     try:
-        eval_book = evaluate_xlsx_via_libreoffice(xlsx_path) if xlsx_path.is_file() else {}
+        eval_a = evaluate_xlsx_via_libreoffice(xlsx_a) if xlsx_a.is_file() else {}
+        eval_b = evaluate_xlsx_via_libreoffice(xlsx_b) if xlsx_b.is_file() else {}
     except Exception:
-        eval_book = {}
+        eval_a, eval_b = {}, {}
 
-    checks_a, det_a = _grade_single_cavern("a", ALPHA_SPEC, ws_map[ra], og_studio, db_path, raw_book, eval_book)
-    checks_b, det_b = _grade_single_cavern("b", BETA_SPEC, ws_map[rb], og_studio, db_path, raw_book, eval_book)
+    checks_a, det_a = _grade_single_cavern("a", ALPHA_SPEC, ws_map[ra], og_studio, db_path, raw_a, eval_a)
+    checks_b, det_b = _grade_single_cavern("b", BETA_SPEC, ws_map[rb], og_studio, db_path, raw_b, eval_b)
 
     uno_info = inspect_live_uno_documents_readonly() if Path("/run/user/1000").exists() else {"status": "unavailable"}
     uno_clean = uno_info.get("status") != "observed_dirty"
-    both_sheets_present = (ALPHA_SPEC["sheet_name"] in raw_book) and (BETA_SPEC["sheet_name"] in raw_book)
+    both_sheets_present = (ALPHA_SPEC["sheet_name"] in raw_a) and (BETA_SPEC["sheet_name"] in raw_b)
 
     active = tuple(active_roles) if active_roles else META["roles"]
     checks_joint = (
@@ -2181,7 +2190,7 @@ def grade(
                 "j_calc_saved_clean_and_both_cavern_sheets_intact",
                 bool(uno_clean and both_sheets_present),
                 1.0,
-                f"Shared BOM workbook dirty in LibreOffice ({uno_info.get('status')}) or missing sheet",
+                f"Singleton LibreOffice Calc BOM workbook dirty ({uno_info.get('status')}) or missing sheet",
             )
         ]
         if len(active) >= 2

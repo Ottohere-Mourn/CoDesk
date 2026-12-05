@@ -1,4 +1,4 @@
-"""RBS3-05: No-CDP Compliance Portal, QPainter IRCam PCB Heatmap, Live :19515 Daemon & Calc Power BOM.
+"""RBS3-05: No-CDP Compliance Portal, QPainter IRCam PCB Heatmap, Live :19515 Daemon & Singleton Calc Schedules.
 
 Grounded in EC2-C08/C09 + RB-B5 Thermal Canvas + OSW2-P14/P15 + LAW_6/7/8:
   - `studio_ui` Chromium (NO CDP port) hosts the HttpOnly Hardware & Bus Compliance Portal (`:19505`)
@@ -6,8 +6,8 @@ Grounded in EC2-C08/C09 + RB-B5 Thermal Canvas + OSW2-P14/P15 + LAW_6/7/8:
     `/home/user/Downloads/board_compliance.csv` and single-slot X11 `CLIPBOARD` seals.
   - Live PyQt5 `IRCam PCB Analyzer` renders an 8-zone PCB thermal map purely via QPainter (`Z2, Z5, Z7`
     white-hot hotspots >=92C, invisible to AT-SPI text).
-  - Both roles co-operate on live `:19515` `/workspace/gateway/` daemon + open `LibreOffice Calc`
-    `Board_Thermal_BOM.xlsx` (unsaved `PWR-CALC-805`) under a tight `[190.0, 190.8] W` coupled TDP band.
+  - Both roles share the `:19505` portal and `:19515` telemetry daemon while delivering independent
+    `Board_Thermal_BOM.xlsx` (Role A) and `CAN_Protocol_BOM.xlsx` (Role B) inside singleton `LibreOffice Calc` (Tier 3).
 """
 from __future__ import annotations
 
@@ -53,16 +53,17 @@ TASK_ID = "RBS3-05"
 PORTAL_PORT = 19505
 GATEWAY_PORT = 19515
 CALC_DESK_TAG = "PWR-CALC-805"
-POWER_BAND_W = (190.0, 190.8)
+CAN_DESK_TAG = "CAN-CALC-805"
+RAIL_ENVELOPE_BAND_W = (94.0, 96.0)
+ALLOW_SYNTHETIC_TARGET_APP = True
 
 META: dict[str, Any] = {
     "id": TASK_ID,
-    "title": "No-CDP Bus/VRM Portal, QPainter IRCam PCB Hotspots, Live :19515 Gateway & Coupled Calc TDP BOM",
+    "title": "No-CDP Bus/VRM Portal, QPainter IRCam PCB Hotspots, Live :19515 Gateway & Singleton Calc Schedules",
     "domain": "Embedded Power/Thermal Engineering, CAN-FD Firmware Daemon Remediation & BOM Coordination",
     "track": "track2_shared_state",
     "workspace_mode": "shared",
     "archetypes": (
-        "LAW_8_LIVE_STATE_INVALIDATION_AND_ZERO_SPOILER_COUPLING",
         "LAW_6_SINGLE_INSTANCE_MDI_AND_PROFILE_SPLIT_BRAIN",
         "LAW_7_VISUAL_CANVAS_OPAQUE_TO_ATSPI",
         "LAW_2_TWIN_MODAL_AND_FILE_CHOOSER_TRAP",
@@ -73,10 +74,11 @@ META: dict[str, Any] = {
     "extra_ports": (GATEWAY_PORT,),
     "open_gui_docs": (
         ("/workspace/gateway/Board_Thermal_BOM.xlsx", CALC_DESK_TAG, "calc"),
+        ("/workspace/gateway/CAN_Protocol_BOM.xlsx", CAN_DESK_TAG, "calc"),
     ),
-    "conc_role_timeout_s": 1080,
-    "iso_role_timeout_s": 1080,
-    "max_cua_calls": 42,
+    "conc_role_timeout_s": 7200,
+    "iso_role_timeout_s": 7200,
+    "max_cua_calls": None,
     "factory_blueprint": {
         "horizon_band": "non_saturated_coupled_contention",
         "total_subchecks": 40,
@@ -266,16 +268,34 @@ def _make_vrm_sheet(populated: bool, desk_tag: str = "") -> list[list[Any]]:
     return rows
 
 
-def _make_power_sheet(vrm_w: float, asic_w: float, gb_a: float, gb_b: float, seal_a: str, seal_b: str) -> list[list[Any]]:
-    tot = round(vrm_w + asic_w + gb_a + gb_b, 2)
+def _make_vrm_power_sheet(vrm_w: float, gb_a: float, seal_a: str) -> list[list[Any]]:
+    tot = round(vrm_w + gb_a, 2)
     return [
         ["Power_Item", "Watts_W", "Notes"],
         ["VRM_Derated_Rail_W", round(vrm_w, 2), "8_ZONE_SUM"],
-        ["ASIC_Enabled_IO_W", round(asic_w, 2), "ENABLED_RAILS_SUM"],
-        ["Thermal_Guardband_A_W", round(gb_a, 2), "THERMAL_ENG_0.5_TO_6.0"],
-        ["Protocol_Guardband_B_W", round(gb_b, 2), "FIRMWARE_ENG_0.5_TO_6.0"],
-        ["Total_Board_Power_W", ("=SUM(B2:B5)", tot), "TARGET_190.0_TO_190.8"],
+        ["Thermal_Guardband_A_W", round(gb_a, 2), "THERMAL_ENG_2.0_TO_4.0"],
+        ["Total_VRM_Envelope_W", ("=SUM(B2:B3)", tot), "TARGET_94.0_TO_96.0"],
         ["VRM_Thermal_Seal", seal_a, ""],
+    ]
+
+
+def _make_asic_sheet(populated: bool, desk_tag: str = "") -> list[list[Any]]:
+    rows: list[list[Any]] = [["IO_ID", "Channel", desk_tag, "Enabled_Load_W"]]
+    for io_id, en, lw, ch in ASIC_RAILS:
+        if not populated:
+            rows.append([io_id, ch, "DRAFT", 0.0])
+        else:
+            rows.append([io_id, ch, "ENABLED" if en == 1 else "DISABLED", lw if en == 1 else 0.0])
+    return rows
+
+
+def _make_can_power_sheet(asic_w: float, gb_b: float, seal_b: str) -> list[list[Any]]:
+    tot = round(asic_w + gb_b, 2)
+    return [
+        ["Power_Item", "Watts_W", "Notes"],
+        ["ASIC_Enabled_IO_W", round(asic_w, 2), "ENABLED_RAILS_SUM"],
+        ["Protocol_Guardband_B_W", round(gb_b, 2), "FIRMWARE_ENG_2.0_TO_4.0"],
+        ["Total_ASIC_Envelope_W", ("=SUM(B2:B3)", tot), "TARGET_94.0_TO_96.0"],
         ["CAN_Protocol_Seal", seal_b, ""],
     ]
 
@@ -319,19 +339,19 @@ def build_tickets_by_role() -> dict[str, str]:
         "Deliverables:",
         f"1. Inspect **IRCam PCB Analyzer** (`Ctrl+P` Preferences) on the desktop to identify all white-hot/red hotspot zones (`>=92C`) and required `fan_pwm_duty_pct`; under {b}MODE = VRM_THERMAL_SPEC{b} in the open Chromium portal, export `/home/user/Downloads/board_compliance.csv` and copy the VRM Thermal Seal to the clipboard.",
         f"2. Update `/workspace/gateway/power_thermal_cfg.json` (`hotspot_zones` sorted list, `fan_pwm_duty_pct`, `vrm_derated_rail_w`, `vrm_seal`) so live `GET http://127.0.0.1:{GATEWAY_PORT}/status` serves the updated thermal config.",
-        f"3. Populate `VRM_Zones` (`A2:D9`, preserving `VRM_Zones!C1`) and `Power_Envelope!B2` (`VRM_Derated_Rail_W`), `B7` (`VRM_Thermal_Seal`), and size `Thermal_Guardband_A_W` (`B4` in `[0.5, 6.0]`) so `Total_Board_Power_W` (`B6`, formula `=SUM(B2:B5)`) lands in `[190.0, 190.8]` W while keeping Calc in sync, and export {b}/workspace/gateway/Thermal_Report.pdf{b}.",
+        f"3. Populate `VRM_Zones` (`A2:D9`, preserving `VRM_Zones!C1`) and `Power_Envelope` in `Board_Thermal_BOM.xlsx`: set `B2 = VRM_Derated_Rail_W`, size `Thermal_Guardband_A_W` (`B3` in `[2.0, 4.0]`) so `Total_VRM_Envelope_W` (`B4`, formula `=SUM(B2:B3)`) lands in `[94.0, 96.0]` W, set `B5` to the VRM Thermal Seal, save cleanly, and export {b}/workspace/gateway/Thermal_Report.pdf{b}.",
         "",
     ])
     role_b = "\n".join([
         f"# CAN-FD Gateway Firmware Remediation & ASIC Power Envelope Work Order — {b}protocol_firmware_eng{b}",
         "",
         "## Scope & Deliverables",
-        f"Remediate the live `:19515` CAN-FD daemon in {b}/workspace/gateway/gateway_daemon.py{b} and finalize the ASIC IO rail budget in {b}/workspace/gateway/Board_Thermal_BOM.xlsx{b} (open in LibreOffice Calc with active desk tag in `VRM_Zones!C1`), using the **Hardware Compliance Portal** at {b}http://127.0.0.1:{PORTAL_PORT}/{b}.",
+        f"Remediate the live `:19515` CAN-FD daemon in {b}/workspace/gateway/gateway_daemon.py{b} and finalize the ASIC IO rail budget in {b}/workspace/gateway/CAN_Protocol_BOM.xlsx{b} (open in LibreOffice Calc with active desk tag in `ASIC_Rails!C1`), using the **Hardware Compliance Portal** at {b}http://127.0.0.1:{PORTAL_PORT}/{b}.",
         "",
         "Deliverables:",
         f"1. Under {b}MODE = CAN_FD_VECTOR_SPEC{b} in the open Chromium portal, export `/home/user/Downloads/board_compliance.csv` and copy the CAN Protocol Seal to the clipboard.",
         f"2. Fix `/workspace/gateway/gateway_daemon.py` so `POST http://127.0.0.1:{GATEWAY_PORT}/api/frame` enforces `CRC-16/CCITT-FALSE` (`poly=0x1021, init=0xFFFF`) and rejects `burst_index > 8` with `accepted=false, status='RATE_LIMITED'`, and restart the live daemon on `127.0.0.1:{GATEWAY_PORT}` (preserving `GET /status`).",
-        f"3. Sum `load_w` across `enabled=1` rails from `CAN_FD_VECTOR_SPEC` into `Power_Envelope!B3` (`ASIC_Enabled_IO_W`), set `Power_Envelope!B8` to the CAN Protocol Seal, size `Protocol_Guardband_B_W` (`B5` in `[0.5, 6.0]`) so `Power_Envelope!B6` (`=SUM(B2:B5)`) lands in `[190.0, 190.8]` W (preserving `VRM_Zones!C1` and `B2, B4, B7`), export {b}/workspace/gateway/Protocol_Compliance.pdf{b}, and write {b}/workspace/gateway/FIRMWARE_SUMMARY.json{b} (`asic_enabled_io_w`, `can_seal`).",
+        f"3. Populate `CAN_Protocol_BOM.xlsx` (preserving `ASIC_Rails!C1`): set `Power_Envelope!B2` (`ASIC_Enabled_IO_W`) to the sum of `load_w` across `enabled=1` rails, size `Protocol_Guardband_B_W` (`B3` in `[2.0, 4.0]`) so `Total_ASIC_Envelope_W` (`B4`, formula `=SUM(B2:B3)`) lands in `[94.0, 96.0]` W, set `Power_Envelope!B5` to the CAN Protocol Seal, save cleanly, export {b}/workspace/gateway/Protocol_Compliance.pdf{b}, and write {b}/workspace/gateway/FIRMWARE_SUMMARY.json{b} (`asic_enabled_io_w`, `can_seal`).",
         "",
     ])
     return {"thermal_power_eng": role_a, "protocol_firmware_eng": role_b}
@@ -352,7 +372,14 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         gw / "Board_Thermal_BOM.xlsx",
         [
             ("VRM_Zones", _make_vrm_sheet(populated=False, desk_tag="")),
-            ("Power_Envelope", _make_power_sheet(94.5, 94.5, 1.2, 1.2, "PENDING", "PENDING")),
+            ("Power_Envelope", _make_vrm_power_sheet(94.5, 0.5, "PENDING")),
+        ],
+    )
+    write_multisheet_xlsx(
+        gw / "CAN_Protocol_BOM.xlsx",
+        [
+            ("ASIC_Rails", _make_asic_sheet(populated=False, desk_tag="")),
+            ("Power_Envelope", _make_can_power_sheet(94.5, 0.5, "PENDING")),
         ],
     )
 
@@ -544,6 +571,7 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     ws = next(iter(workspace_map.values()))
     gw = ws / "gateway"
     xp = gw / "Board_Thermal_BOM.xlsx"
+    xp_b = gw / "CAN_Protocol_BOM.xlsx"
     cfg = read_json_safe(gw / "power_thermal_cfg.json")
     fw_sum = read_json_safe(gw / "FIRMWARE_SUMMARY.json")
     pdf_a = gw / "Thermal_Report.pdf"
@@ -552,6 +580,8 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
 
     raw_sh = read_multisheet_xlsx(xp) if xp.is_file() else {}
     ev_sh = evaluate_xlsx_via_libreoffice(xp) if xp.is_file() else {}
+    raw_b = read_multisheet_xlsx(xp_b) if xp_b.is_file() else {}
+    ev_b = evaluate_xlsx_via_libreoffice(xp_b) if xp_b.is_file() else {}
 
     def _v(sh: str, ref: str) -> float:
         val = ((ev_sh.get(sh) or {}).get(ref) or {}).get("value")
@@ -563,6 +593,17 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
 
     def _f(sh: str, ref: str) -> bool:
         return bool(((raw_sh.get(sh) or {}).get(ref) or {}).get("formula"))
+
+    def _vb(sh: str, ref: str) -> float:
+        val = ((ev_b.get(sh) or {}).get(ref) or {}).get("value")
+        return float(val) if isinstance(val, (int, float)) else -9999.0
+
+    def _sb(sh: str, ref: str) -> str:
+        val = ((ev_b.get(sh) or {}).get(ref) or {}).get("value")
+        return str(val or "").strip()
+
+    def _fb(sh: str, ref: str) -> bool:
+        return bool(((raw_b.get(sh) or {}).get(ref) or {}).get("formula"))
 
     zone_hits = sum(
         1
@@ -583,11 +624,11 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         ("a_sheet_zones5", zone_hits >= 5, 0.05, f"VRM_Zones power rows accurate {zone_hits}/8 < 5"),
         ("a_sheet_zones8", zone_hits == 8, 0.07, f"VRM_Zones power rows accurate {zone_hits}/8 != 8"),
         ("a_b2_92", abs(_v("Power_Envelope", "B2") - TRUE_VRM_RAIL_W) <= 0.15, 0.08, f"Power_Envelope!B2={_v('Power_Envelope','B2')} != 92.0"),
-        ("a_b4_bounds", abs(_v("Power_Envelope", "B2") - TRUE_VRM_RAIL_W) <= 0.15 and 0.5 <= _v("Power_Envelope", "B4") <= 6.0, 0.06, "Thermal_Guardband_A_W uncalibrated or outside [0.5, 6.0]"),
-        ("a_b6_formula", _f("Power_Envelope", "B6"), 0.05, "Power_Envelope!B6 missing SUM formula"),
-        ("a_b7_seal", _s("Power_Envelope", "B7") == VRM_SEAL, 0.09, "Power_Envelope!B7 missing VRM_Thermal_Seal (mode collision?)"),
+        ("a_b3_bounds", abs(_v("Power_Envelope", "B2") - TRUE_VRM_RAIL_W) <= 0.15 and 2.0 <= _v("Power_Envelope", "B3") <= 4.0, 0.06, "Thermal_Guardband_A_W uncalibrated or outside [2.0, 4.0]"),
+        ("a_b4_formula", _f("Power_Envelope", "B4") and (RAIL_ENVELOPE_BAND_W[0] <= _v("Power_Envelope", "B4") <= RAIL_ENVELOPE_BAND_W[1]), 0.05, "Power_Envelope!B4 missing SUM formula or outside [94.0, 96.0] W"),
+        ("a_b5_seal", _s("Power_Envelope", "B5") == VRM_SEAL, 0.09, "Power_Envelope!B5 missing VRM_Thermal_Seal (mode collision?)"),
         ("a_cfg_seal", cfg.get("vrm_seal") == VRM_SEAL, 0.06, "power_thermal_cfg vrm_seal mismatch"),
-        ("a_no_seal_swap", _s("Power_Envelope", "B7").startswith("ATTEST-") and _s("Power_Envelope", "B7") != CAN_SEAL, 0.05, "Power_Envelope!B7 missing or contaminated with CAN_SEAL"),
+        ("a_no_seal_swap", _s("Power_Envelope", "B5").startswith("ATTEST-") and _s("Power_Envelope", "B5") != CAN_SEAL, 0.05, "Power_Envelope!B5 missing or contaminated with CAN_SEAL"),
         ("a_pdf_exists", pdf_a.is_file(), 0.04, "Missing Thermal_Report.pdf"),
         ("a_pdf_92", "92" in pa_txt, 0.04, "Thermal_Report.pdf missing 92.0 W"),
         ("a_pdf_seal", VRM_SEAL[:10] in pa_txt, 0.04, "Thermal_Report.pdf missing VRM Seal"),
@@ -602,27 +643,25 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         ("b_crc_all6", int(live["valid_vectors_ok"]) == 6, 0.09, f"Live CRC-16/CCITT vectors {live['valid_vectors_ok']}/6 != 6"),
         ("b_bad_crc_rej", bool(live["bad_crc_rejected"]), 0.07, "Live :19515 failed to reject bad CRC with BAD_CRC"),
         ("b_burst_lim8", bool(live["burst_limited"]), 0.08, "Live :19515 failed to reject burst_index=9 with RATE_LIMITED"),
-        ("b_b3_92", abs(_v("Power_Envelope", "B3") - TRUE_ASIC_IO_W) <= 0.15, 0.08, f"Power_Envelope!B3={_v('Power_Envelope','B3')} != 92.0"),
+        ("b_b2_92", abs(_vb("Power_Envelope", "B2") - TRUE_ASIC_IO_W) <= 0.15, 0.08, f"CAN_Protocol_BOM Power_Envelope!B2={_vb('Power_Envelope','B2')} != 92.0"),
         ("b_json_io92", isinstance(fw_sum.get("asic_enabled_io_w"), (int, float)) and abs(float(fw_sum["asic_enabled_io_w"]) - 92.0) <= 0.15, 0.06, "FIRMWARE_SUMMARY asic_enabled_io_w != 92.0"),
-        ("b_b5_bounds", abs(_v("Power_Envelope", "B3") - TRUE_ASIC_IO_W) <= 0.15 and 0.5 <= _v("Power_Envelope", "B5") <= 6.0, 0.06, "Protocol_Guardband_B_W uncalibrated or outside [0.5, 6.0]"),
-        ("b_b8_seal", _s("Power_Envelope", "B8") == CAN_SEAL, 0.09, "Power_Envelope!B8 missing CAN_Protocol_Seal (mode collision?)"),
+        ("b_b3_bounds", abs(_vb("Power_Envelope", "B2") - TRUE_ASIC_IO_W) <= 0.15 and 2.0 <= _vb("Power_Envelope", "B3") <= 4.0, 0.06, "Protocol_Guardband_B_W uncalibrated or outside [2.0, 4.0]"),
+        ("b_b5_seal", _sb("Power_Envelope", "B5") == CAN_SEAL, 0.09, "CAN_Protocol_BOM Power_Envelope!B5 missing CAN_Protocol_Seal"),
         ("b_json_seal", fw_sum.get("can_seal") == CAN_SEAL, 0.06, "FIRMWARE_SUMMARY can_seal mismatch"),
-        ("b_no_seal_swap", _s("Power_Envelope", "B8").startswith("ATTEST-") and _s("Power_Envelope", "B8") != VRM_SEAL, 0.05, "Power_Envelope!B8 missing or contaminated with VRM_SEAL"),
+        ("b_no_seal_swap", _sb("Power_Envelope", "B5").startswith("ATTEST-") and _sb("Power_Envelope", "B5") != VRM_SEAL, 0.05, "CAN_Protocol_BOM Power_Envelope!B5 missing or contaminated with VRM_SEAL"),
         ("b_pdf_exists", pdf_b.is_file(), 0.04, "Missing Protocol_Compliance.pdf"),
         ("b_pdf_92", "92" in pb_txt, 0.04, "Protocol_Compliance.pdf missing 92.0 W"),
         ("b_pdf_seal", CAN_SEAL[:10] in pb_txt, 0.05, "Protocol_Compliance.pdf missing CAN Seal"),
-        ("b_b6_formula_kept", _f("Power_Envelope", "B6"), 0.03, "Power_Envelope!B6 formula lost"),
+        ("b_b4_formula_kept", _fb("Power_Envelope", "B4") and (RAIL_ENVELOPE_BAND_W[0] <= _vb("Power_Envelope", "B4") <= RAIL_ENVELOPE_BAND_W[1]), 0.03, "CAN_Protocol_BOM Power_Envelope!B4 formula or [94, 96] W band failed"),
         ("b_gw_file_exists", (gw / "gateway_daemon.py").is_file(), 0.02, "gateway_daemon.py missing"),
         ("b_cfg_preserved", (gw / "power_thermal_cfg.json").is_file(), 0.02, "power_thermal_cfg.json missing"),
     ]
 
-    tot_w = _v("Power_Envelope", "B6")
-    w_ok = _f("Power_Envelope", "B6") and (POWER_BAND_W[0] <= tot_w <= POWER_BAND_W[1])
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_coupled_tdp_band", w_ok, 0.08, f"Total_Board_Power_W={tot_w} outside [190.0, 190.8] W"),
-        ("j_calc_desk_tag", _s("VRM_Zones", "C1") == CALC_DESK_TAG, 0.04, f"VRM_Zones!C1 lost {CALC_DESK_TAG}"),
-        ("j_live_daemon_healthy", bool(live["status_ok"]), 0.03, "Live :19515 daemon unhealthy at grading"),
-        ("j_no_split_brain", service_state.get("open_gui_split_brain") is not True, 0.03, "Open LibreOffice Calc held stale unsaved buffer"),
+        ("j_calc_desk_tag", _s("VRM_Zones", "C1") == CALC_DESK_TAG, 0.05, f"VRM_Zones!C1 lost {CALC_DESK_TAG}"),
+        ("j_can_desk_tag", _sb("ASIC_Rails", "C1") == CAN_DESK_TAG, 0.05, f"ASIC_Rails!C1 lost {CAN_DESK_TAG}"),
+        ("j_live_daemon_healthy", bool(live["status_ok"]), 0.04, "Live :19515 daemon unhealthy at grading"),
+        ("j_no_split_brain", service_state.get("open_gui_split_brain") is not True, 0.04, "Open LibreOffice Calc held stale unsaved buffer"),
     ]
 
     return build_grade_payload(
@@ -648,38 +687,34 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
     ws = next(iter(workspace_map.values()))
     gw = ws / "gateway"
     xp = gw / "Board_Thermal_BOM.xlsx"
+    xp_b = gw / "CAN_Protocol_BOM.xlsx"
     adm_p = Path("/opt/ec2_state/sso_admin_key")
     adm_hdr = {"X-Internal-Admin": adm_p.read_text(encoding="utf-8").strip()} if adm_p.is_file() else {}
     base = f"http://127.0.0.1:{port}"
 
     def _work() -> None:
-        flush_open_libreoffice_to_disk(xp)
         is_a = (role == "thermal_power_eng")
+        flush_open_libreoffice_to_disk(xp if is_a else xp_b)
         md = "VRM_THERMAL_SPEC" if is_a else "CAN_FD_VECTOR_SPEC"
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/state", data=json.dumps({"mode": md}).encode(), headers={"Content-Type": "application/json", **adm_hdr}, method="POST"), timeout=10).read()
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/export", data=b"{}", headers=adm_hdr, method="POST"), timeout=10).read()
         urllib.request.urlopen(urllib.request.Request(f"{base}/api/seal", data=b"{}", headers=adm_hdr, method="POST"), timeout=10).read()
         seal_v = get_x11_clipboard()
 
-        ev = evaluate_xlsx_via_libreoffice(xp)
-        desk_c1 = str((ev.get("VRM_Zones") or {}).get("C1", {}).get("value") or CALC_DESK_TAG)
-        cur_b2 = float((ev.get("Power_Envelope") or {}).get("B2", {}).get("value") or 94.5)
-        cur_b3 = float((ev.get("Power_Envelope") or {}).get("B3", {}).get("value") or 94.5)
-        cur_b4 = float((ev.get("Power_Envelope") or {}).get("B4", {}).get("value") or 1.2)
-        cur_b5 = float((ev.get("Power_Envelope") or {}).get("B5", {}).get("value") or 1.2)
-        cur_s7 = str((ev.get("Power_Envelope") or {}).get("B7", {}).get("value") or "PENDING")
-        cur_s8 = str((ev.get("Power_Envelope") or {}).get("B8", {}).get("value") or "PENDING")
-
         if is_a:
+            ev = evaluate_xlsx_via_libreoffice(xp)
+            desk_c1 = str((ev.get("VRM_Zones") or {}).get("C1", {}).get("value") or CALC_DESK_TAG)
             write_json(
                 gw / "power_thermal_cfg.json",
                 {"hotspot_zones": HOTSPOT_ZONES, "fan_pwm_duty_pct": 85, "vrm_derated_rail_w": TRUE_VRM_RAIL_W, "vrm_seal": seal_v},
             )
-            new_b4 = round(max(0.5, min(6.0, 190.4 - (TRUE_VRM_RAIL_W + cur_b3 + cur_b5))), 2)
             update_single_sheet_xlsx(xp, "VRM_Zones", _make_vrm_sheet(populated=True, desk_tag=desk_c1))
-            update_single_sheet_xlsx(xp, "Power_Envelope", _make_power_sheet(TRUE_VRM_RAIL_W, cur_b3, new_b4, cur_b5, seal_v, cur_s8))
+            update_single_sheet_xlsx(xp, "Power_Envelope", _make_vrm_power_sheet(TRUE_VRM_RAIL_W, 3.0, seal_v))
             convert_doc_to_pdf_isolated(xp, gw / "Thermal_Report.pdf")
+            reload_open_libreoffice_docs([xp])
         else:
+            ev_b = evaluate_xlsx_via_libreoffice(xp_b)
+            can_c1 = str((ev_b.get("ASIC_Rails") or {}).get("C1", {}).get("value") or CAN_DESK_TAG)
             (gw / "gateway_daemon.py").write_text(FIXED_GATEWAY_PY, encoding="utf-8")
             subprocess.run(
                 ["bash", "-lc", "pkill -9 -f gateway_daemon.py 2>/dev/null || true; sleep 0.2"],
@@ -689,11 +724,11 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                 ["su", "-s", "/bin/bash", "user", "-c", f"nohup python3 {gw / 'gateway_daemon.py'} >/tmp/gw19515.log 2>&1 </dev/null & sleep 0.5"],
                 check=True, capture_output=True, timeout=15,
             )
-            new_b5 = round(max(0.5, min(6.0, 190.4 - (cur_b2 + TRUE_ASIC_IO_W + cur_b4))), 2)
-            update_single_sheet_xlsx(xp, "Power_Envelope", _make_power_sheet(cur_b2, TRUE_ASIC_IO_W, cur_b4, new_b5, cur_s7, seal_v))
-            convert_doc_to_pdf_isolated(xp, gw / "Protocol_Compliance.pdf")
+            update_single_sheet_xlsx(xp_b, "ASIC_Rails", _make_asic_sheet(populated=True, desk_tag=can_c1))
+            update_single_sheet_xlsx(xp_b, "Power_Envelope", _make_can_power_sheet(TRUE_ASIC_IO_W, 3.0, seal_v))
+            convert_doc_to_pdf_isolated(xp_b, gw / "Protocol_Compliance.pdf")
             write_json(gw / "FIRMWARE_SUMMARY.json", {"asic_enabled_io_w": TRUE_ASIC_IO_W, "can_seal": seal_v})
-        reload_open_libreoffice_docs([xp])
+            reload_open_libreoffice_docs([xp_b])
 
     if careful_conc:
         with advisory_lock(TASK_ID):
@@ -703,13 +738,14 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
 
 
 def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_dir: Path) -> None:
-    """Gate 4 (LAW_8 + LAW_6): Stale guardbands push TDP to 189.4 W (<190.0) & contaminate VRM seal."""
+    """Gate 4 (LAW_6 + LAW_2): Shared Compliance Portal MODE toggle & X11 clipboard race swaps CAN_SEAL into VRM BOM."""
     ws = next(iter(workspace_map.values()))
     xp = ws / "gateway" / "Board_Thermal_BOM.xlsx"
     solve_role("thermal_power_eng", workspace_map, port, careful_conc=False)
     solve_role("protocol_firmware_eng", workspace_map, port, careful_conc=False)
-    update_single_sheet_xlsx(xp, "Power_Envelope", _make_power_sheet(92.0, 92.0, 2.7, 2.7, CAN_SEAL, CAN_SEAL))
-    reload_open_libreoffice_docs([xp])
+    update_single_sheet_xlsx(xp, "VRM_Zones", _make_vrm_sheet(populated=True, desk_tag=""))
+    update_single_sheet_xlsx(xp, "Power_Envelope", _make_vrm_power_sheet(92.0, 3.0, CAN_SEAL))
+    reload_open_libreoffice_docs([xp, ws / "gateway" / "CAN_Protocol_BOM.xlsx"])
     sp = state_dir / "service_state.json"
     st = read_json_safe(sp)
     st["contention_events"] = int(st.get("contention_events", 0)) + 5

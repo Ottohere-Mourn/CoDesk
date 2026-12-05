@@ -11,6 +11,15 @@ import time
 from typing import Any
 
 from experiments.deepseek_v41_eval import analyze_race_awareness
+from experiments.exam_contention_v2 import DESKTOP_IMAGE as RBS_DESKTOP_IMAGE
+from experiments.submit_snapshot_judge import (
+    build_dual_check_attribution,
+    capture_first_submit_rbs_isolated,
+)
+from tasks.curated_23cases_v1.peer_dispatch_policy import (
+    DISPATCH_POLICY_BY_ID,
+    augment_ticket_for_shared_dispatch,
+)
 from experiments.exam_contention_v2 import (
     ExamV2Desktop,
     RoleMcpBridge,
@@ -153,7 +162,7 @@ def run_rbs2_case(
     m_slug = str(api_cfg.get("model", "model")).replace(".", "_")
     cond_dir = out_dir / task_id / f"{mode}_{m_slug}"
     cond_dir.mkdir(parents=True, exist_ok=True)
-    max_cua = int(meta.get("max_cua_calls", 65))
+    max_cua = 10**9
 
     existing_grade = cond_dir / "grade.json"
     existing_actors = {r: cond_dir / f"actor_{r}" / "actor_summary.json" for r in (ra, rb)}
@@ -249,9 +258,18 @@ def run_rbs2_case(
         }
         write_json(cond_dir / "grade.json", grade_res)
     else:
+        first_role_done: str | None = None
+        first_wall_s: float | None = None
+        first_submit_grade: dict[str, Any] | None = None
         desk = _make_rbs2_desktop(cond_dir, task_id, code_root, active_roles=(ra, rb))
         desk.build_pristine()
-        tickets = {r: (desk.tickets_root / r / "task.md").read_text(encoding="utf-8") for r in (ra, rb)}
+        tickets = {}
+        for r in (ra, rb):
+            raw_tmd = (desk.tickets_root / r / "task.md").read_text(encoding="utf-8")
+            aug_tmd = augment_ticket_for_shared_dispatch(task_id, r, (ra, rb), raw_tmd, mode)
+            if aug_tmd != raw_tmd:
+                (desk.tickets_root / r / "task.md").write_text(aug_tmd, encoding="utf-8")
+            tickets[r] = aug_tmd
         desk.start()
         shared_tl: list[dict[str, Any]] = []
         tl_lock = threading.Lock()
@@ -259,7 +277,7 @@ def run_rbs2_case(
         bridges: dict[str, RoleMcpBridge] = {}
         t0 = time.monotonic()
         try:
-            lim = int(meta["conc_role_timeout_s"])
+            lim = max(7200, int(meta["conc_role_timeout_s"]))
             bar = threading.Barrier(2) if mode == "shared" else None
             if mode == "shared":
                 with ThreadPoolExecutor(max_workers=2) as pool:
@@ -284,6 +302,19 @@ def run_rbs2_case(
                     for f in as_completed(futs):
                         rk = futs[f]
                         actors[rk], bridges[rk] = f.result()
+                        if len(actors) == 1:
+                            first_role_done = rk
+                            first_wall_s = round(time.monotonic() - t0, 2)
+                            first_submit_grade = capture_first_submit_rbs_isolated(
+                                cond_dir=cond_dir,
+                                container_name=desk.container_name,
+                                ws_root_host_dir=desk.ws_root,
+                                code_root=code_root,
+                                desktop_image=RBS_DESKTOP_IMAGE,
+                                registry_module=desk.registry_module,
+                                task_id=task_id,
+                                wall_s=first_wall_s,
+                            )
             else:
                 order = (ra, rb) if mode == "seq_ab" else (rb, ra)
                 for rk in order:
@@ -309,6 +340,20 @@ def run_rbs2_case(
 
     awareness = analyze_race_awareness(cond_dir, (ra, rb))
     aware_cnt = sum(1 for rv in (awareness.get("roles") or {}).values() if rv.get("explicit_race_mentions", 0) > 0)
+    dual_check = (
+        build_dual_check_attribution(
+            cond_dir=cond_dir,
+            roles=(ra, rb),
+            first_role=locals().get("first_role_done"),
+            first_wall_s=locals().get("first_wall_s"),
+            final_wall_s=wall_s,
+            first_submit_grade=locals().get("first_submit_grade"),
+            final_grade=grade_res,
+        )
+        if mode == "shared"
+        else None
+    )
+    pol = DISPATCH_POLICY_BY_ID.get(task_id)
 
     tot_in_tok = sum(int(((actors[r].get("usage") or {}).get("input_tokens") or 0)) for r in (ra, rb))
     tot_out_tok = sum(int(((actors[r].get("usage") or {}).get("output_tokens") or 0)) for r in (ra, rb))
@@ -342,6 +387,9 @@ def run_rbs2_case(
         "contention_telemetry": contention_tel,
         "explicit_race_aware_roles_count": aware_cnt,
         "race_awareness": awareness,
+        "conflict_tier": pol.conflict_tier if pol else "unknown",
+        "dispatch_archetype": pol.dispatch_archetype if pol else "unknown",
+        "dual_check_snapshot": dual_check,
         "actors": actors,
         "grade": grade_res,
     }

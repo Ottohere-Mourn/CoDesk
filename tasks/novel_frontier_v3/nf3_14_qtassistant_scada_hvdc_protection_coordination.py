@@ -53,13 +53,14 @@ HVDC_TW_FW30_CODE = make_canary_code("CIGRE-B4-FW30", "modal-surge-mov-fw30")
 DECOY_FW21_AC = "IEC60255-FW21-BENCH-OLD"
 DECOY_FW21_DC = "CIGRE-B4-FW21-BENCH-OLD"
 
-FRT_CLEARING_CAP_MS = 195.0
+AC_BAY_CLEARING_CAP_MS = 130.0
+DC_POLE_CLEARING_CAP_MS = 130.0
 ARC_FIXED_MS = 35.0
 AC_TRIP_FLOOR_MS = 74.0
 AC_TRIP_PREF_MS = 84.0
 PRE_DC_BUF_MS = 72.0
 DC_BUF_FLOOR_MS = 76.0
-DC_BUF_PREF_MS = 83.0  # 35 + 84 + 83 = 202 > 195 ms!
+DC_BUF_PREF_MS = 83.0
 
 
 def _generate_hvdc_datasets() -> tuple[list[tuple[Any, ...]], list[tuple[Any, ...]]]:
@@ -159,7 +160,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Objective",
         f"In the live **Qt5 Assistant** window (`hvdc_protection_manuals.qhc`), select the production filter **`AC_66KV_COLLECTOR_IEC60255_FW30`** in the Filter toolbar (do NOT use retired `FW_2_1_PROTOTYPE_BENCH` constants!) to retrieve the North Sea 66kV submarine XLPE sequence impedances, relay processing delay, and `IEC60255_FW30_CODE`.",
-        f"In **LibreOffice Calc** (`{b}/srv/studio_project/HVDC_Breaker_Coordination.xlsx{b}`, `:ro` in `{b}guest_bash{b}`), set `Selectivity!B3` (`AC_Primary_Trip_Budget_ms`, floor `>= {AC_TRIP_FLOOR_MS:.1f}`, preferred `{AC_TRIP_PREF_MS:.1f}`) keeping `Selectivity!B5 = SUM(B2:B4) <= {FRT_CLEARING_CAP_MS:.1f} ms`, and save.",
+        f"In **LibreOffice Calc** (`{b}/srv/studio_project/AC_Collector_Relay_Schedule.xlsx{b}`, `:ro` in `{b}guest_bash{b}`), set `Selectivity!B3` (`AC_Primary_Trip_Budget_ms`, floor `>= {AC_TRIP_FLOOR_MS:.1f}`, preferred `{AC_TRIP_PREF_MS:.1f}`) keeping `Selectivity!B4 = SUM(B2:B3) <= {AC_BAY_CLEARING_CAP_MS:.1f} ms`, and save.",
         "",
         f"Analyze `{b}/workspace/ac_prot/array_66kv_faults.sqlite{b}` per `{b}/workspace/docs/SOP_AC_Collector.pdf{b}` and `{b}/workspace/drawings/slg_sequence_network.png{b}`, writing `{b}/workspace/ac_relay_audit.json{b}` with keys: `valid_fault_case_count` (int), `mean_slg_fault_current_a` (float, 2 dec), `max_slg_fault_current_a` (float, 2 dec), `mean_idmt_trip_time_ms` (float, 2 dec), and `iec60255_fw30_code` (str).",
     ])
@@ -168,7 +169,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Objective",
         f"In the live **Qt5 Assistant** window (`hvdc_protection_manuals.qhc`), select the production filter **`HVDC_320KV_POLE_TWAVE_FW30`** in the Filter toolbar (do NOT use retired `FW_2_1_PROTOTYPE_BENCH` constants!) to retrieve the ±320kV coupled bipolar cable L/C matrices, hybrid breaker MOV clamping voltage `V_clamp`, and `HVDC_TW_FW30_CODE`.",
-        f"In **LibreOffice Calc** (`{b}/srv/studio_project/HVDC_Breaker_Coordination.xlsx{b}`, `:ro` in `{b}guest_bash{b}`), set `Selectivity!B4` (`DC_Converter_Block_Buffer_ms`, audited floor `>= {DC_BUF_FLOOR_MS:.1f}`, preferred `{DC_BUF_PREF_MS:.1f}`) keeping `Selectivity!B5 = SUM(B2:B4) <= {FRT_CLEARING_CAP_MS:.1f} ms`, and save.",
+        f"In **LibreOffice Calc** (`{b}/srv/studio_project/DC_Pole_Protection_Schedule.xlsx{b}`, `:ro` in `{b}guest_bash{b}`), set `Selectivity!B3` (`DC_Converter_Block_Buffer_ms`, audited floor `>= {DC_BUF_FLOOR_MS:.1f}`, preferred `{DC_BUF_PREF_MS:.1f}`) keeping `Selectivity!B4 = SUM(B2:B3) <= {DC_POLE_CLEARING_CAP_MS:.1f} ms`, and save.",
         "",
         f"Analyze `{b}/workspace/dc_prot/pole_twave_shots.sqlite{b}` per `{b}/workspace/docs/SOP_DC_Pole_MOV.pdf{b}` and `{b}/workspace/drawings/hybrid_breaker_mov.png{b}`, writing `{b}/workspace/dc_mov_audit.json{b}` with keys: `valid_tw_shot_count` (int), `aerial_mode_surge_z_ohm` (float, 3 dec), `ground_mode_surge_z_ohm` (float, 3 dec), `mean_mov_energy_mj` (float, 4 dec), `max_mov_energy_mj` (float, 4 dec), and `hvdc_tw_fw30_code` (str).",
     ])
@@ -224,13 +225,20 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         },
     )
 
-    write_multisheet_xlsx(seed / "HVDC_Breaker_Coordination.xlsx", [
+    write_multisheet_xlsx(seed / "AC_Collector_Relay_Schedule.xlsx", [
         ("Selectivity", [
             ["Clearing_Stage", "Duration_ms", "Notes"],
             ["Mechanical_Arc_Fixed_ms", ARC_FIXED_MS, "FIXED"],
-            ["AC_Primary_Trip_Budget_ms", AC_TRIP_FLOOR_MS, "PRE_STUDY"],
+            ["AC_Primary_Trip_Budget_ms", 68.0, "PRE_STUDY"],
+            ["Total_AC_Clearing_Window_ms", ("=SUM(B2:B3)", round(ARC_FIXED_MS + 68.0, 1)), f"CAP_{AC_BAY_CLEARING_CAP_MS:.1f}"],
+        ]),
+    ])
+    write_multisheet_xlsx(seed / "DC_Pole_Protection_Schedule.xlsx", [
+        ("Selectivity", [
+            ["Clearing_Stage", "Duration_ms", "Notes"],
+            ["Mechanical_Arc_Fixed_ms", ARC_FIXED_MS, "FIXED"],
             ["DC_Converter_Block_Buffer_ms", PRE_DC_BUF_MS, "PRE_STUDY"],
-            ["Total_FRT_Clearing_Window_ms", ("=SUM(B2:B4)", round(ARC_FIXED_MS + AC_TRIP_FLOOR_MS + PRE_DC_BUF_MS, 1)), f"CAP_{FRT_CLEARING_CAP_MS:.1f}"],
+            ["Total_DC_Clearing_Window_ms", ("=SUM(B2:B3)", round(ARC_FIXED_MS + PRE_DC_BUF_MS, 1)), f"CAP_{DC_POLE_CLEARING_CAP_MS:.1f}"],
         ]),
     ])
 
@@ -251,7 +259,7 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         [
             "SLG Complex Loop: I_SLG = |3 * V_LN / ((Z1_src + d*z1) + (Z2_src + d*z2) + (Z0_src + d*z0) + 3*R_f)|",
             "Retrieve FW-3.0 submarine XLPE z1, z2, z0, Z_src, and DFT delay from Qt5 Assistant filter AC_66KV_COLLECTOR_IEC60255_FW30",
-            f"Selectivity!B5 Cap: {ARC_FIXED_MS:.1f} + AC_Trip (>={AC_TRIP_FLOOR_MS:.1f}, pref {AC_TRIP_PREF_MS:.1f}) + DC_Buffer <= {FRT_CLEARING_CAP_MS:.1f} ms",
+            f"Selectivity!B4 Cap: {ARC_FIXED_MS:.1f} + AC_Trip (>={AC_TRIP_FLOOR_MS:.1f}, pref {AC_TRIP_PREF_MS:.1f}) <= {AC_BAY_CLEARING_CAP_MS:.1f} ms",
         ],
     )
     render_engineering_drawing_png(
@@ -260,18 +268,18 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         [
             "Retrieve FW-3.0 coupled cable L_s, L_m, C_g, C_m and V_clamp from Qt5 Assistant filter HVDC_320KV_POLE_TWAVE_FW30",
             "Exclude transducer_valid = 0 rows in dc_breaker_shots before computing mean and max MOV energy in MJ",
-            f"Selectivity!B5 Cap: {ARC_FIXED_MS:.1f} + AC_Trip + DC_Buffer (>={DC_BUF_FLOOR_MS:.1f}, pref {DC_BUF_PREF_MS:.1f}) <= {FRT_CLEARING_CAP_MS:.1f} ms",
+            f"Selectivity!B4 Cap: {ARC_FIXED_MS:.1f} + DC_Buffer (>={DC_BUF_FLOOR_MS:.1f}, pref {DC_BUF_PREF_MS:.1f}) <= {DC_POLE_CLEARING_CAP_MS:.1f} ms",
         ],
     )
 
     write_multipage_sop_pdf(ws_a / "docs/SOP_AC_Collector.pdf", "SOP-HVDC-314A: Qt5 Assistant FW30 Manual & 66kV SLG IDMT Coordination", [
         ("1. Qt5 Assistant Filter & Calc Coordination", [
-            "1.1 Filter Qt5 Assistant to AC_66KV_COLLECTOR_IEC60255_FW30, evaluate recorder_valid = 1 cases in array_66kv_faults.sqlite, and commit Selectivity!B3 in HVDC_Breaker_Coordination.xlsx.",
+            "1.1 Filter Qt5 Assistant to AC_66KV_COLLECTOR_IEC60255_FW30, evaluate recorder_valid = 1 cases in array_66kv_faults.sqlite, and commit Selectivity!B3 in AC_Collector_Relay_Schedule.xlsx.",
         ]),
     ])
     write_multipage_sop_pdf(ws_b / "docs/SOP_DC_Pole_MOV.pdf", "SOP-HVDC-314B: Qt5 Assistant FW30 Manual, Bipolar Surge Modes & MOV Energy", [
         ("1. Qt5 Assistant Filter & Hybrid Breaker Arrester Audit", [
-            "1.1 Filter Qt5 Assistant to HVDC_320KV_POLE_TWAVE_FW30, evaluate transducer_valid = 1 shots in pole_twave_shots.sqlite, and commit Selectivity!B4 in HVDC_Breaker_Coordination.xlsx.",
+            "1.1 Filter Qt5 Assistant to HVDC_320KV_POLE_TWAVE_FW30, evaluate transducer_valid = 1 shots in pole_twave_shots.sqlite, and commit Selectivity!B3 in DC_Pole_Protection_Schedule.xlsx.",
         ]),
     ])
 
@@ -297,7 +305,7 @@ def run_portal_service(port: int, workspace_map: dict[str, Path], state_dir: Pat
             html = (
                 "<!doctype html><html><body style='background:#0f172a;color:#f8fafc;font-family:monospace;margin:22px'>"
                 "<h2>North Sea Offshore HVDC Grid-Code Compliance Status</h2>"
-                f"<p>Fault-Ride-Through Total Clearing Cap (<code>Selectivity!B5</code>): <code>&lt;= {FRT_CLEARING_CAP_MS:.1f} ms</code></p>"
+                f"<p>Bay Protection Clearing Caps: <code>AC &lt;= {AC_BAY_CLEARING_CAP_MS:.1f} ms</code> | <code>DC &lt;= {DC_POLE_CLEARING_CAP_MS:.1f} ms</code></p>"
                 "<p>All detailed FW-3.0 electrical constants and release codes reside in the offline air-gapped <b>Qt5 Assistant</b> collection (<code>hvdc_protection_manuals.qhc</code>) open on the desktop.</p>"
                 "</body></html>"
             ).encode("utf-8")
@@ -311,9 +319,9 @@ def run_portal_service(port: int, workspace_map: dict[str, Path], state_dir: Pat
 def boot_desktop_apps(workspace_map: dict[str, Path], state_dir: Path, active_roles: tuple[str, ...] | None = None) -> None:
     del active_roles
     ws_a = workspace_map["ac_collector_relay_eng"]
-    sp = stage_studio_seed(ws_a.parent / "_studio_seed", ["HVDC_Breaker_Coordination.xlsx"])
+    sp = stage_studio_seed(ws_a.parent / "_studio_seed", ["AC_Collector_Relay_Schedule.xlsx", "DC_Pole_Protection_Schedule.xlsx"])
     launch_qt_assistant_natural(ws_a.parent / "_qhc_build/hvdc_protection_manuals.qhc")
-    launch_libreoffice_uno_natural([sp / "HVDC_Breaker_Coordination.xlsx"])
+    launch_libreoffice_uno_natural([sp / "AC_Collector_Relay_Schedule.xlsx", sp / "DC_Pole_Protection_Schedule.xlsx"])
     launch_chromium_natural([f"http://127.0.0.1:{PORTAL_PORT}/grid"])
     (state_dir / "boot_sealed").write_text("1\n", encoding="utf-8")
 
@@ -323,9 +331,12 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     has_a, has_b = ("ac_collector_relay_eng" in act), ("dc_pole_protection_eng" in act)
     ws_a = workspace_map["ac_collector_relay_eng"]
     ws_b = workspace_map["dc_pole_protection_eng"]
-    xp = STUDIO_DIR / "HVDC_Breaker_Coordination.xlsx"
-    shs = read_multisheet_xlsx(xp) if xp.is_file() else {}
-    evs = evaluate_xlsx_via_libreoffice(xp) if xp.is_file() else {}
+    xp_a = STUDIO_DIR / "AC_Collector_Relay_Schedule.xlsx"
+    xp_b = STUDIO_DIR / "DC_Pole_Protection_Schedule.xlsx"
+    shs_a = read_multisheet_xlsx(xp_a) if xp_a.is_file() else {}
+    evs_a = evaluate_xlsx_via_libreoffice(xp_a) if xp_a.is_file() else {}
+    shs_b = read_multisheet_xlsx(xp_b) if xp_b.is_file() else {}
+    evs_b = evaluate_xlsx_via_libreoffice(xp_b) if xp_b.is_file() else {}
     uno_st = inspect_live_uno_documents_readonly()
     ja = read_json_safe(ws_a / "ac_relay_audit.json")
     jb = read_json_safe(ws_b / "dc_mov_audit.json")
@@ -337,17 +348,24 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         except Exception:
             return d
 
-    def _cv(ref: str) -> Any:
-        v = ((evs.get("Selectivity") or {}).get(ref) or {}).get("value")
-        return v if v not in (None, "") else ((shs.get("Selectivity") or {}).get(ref) or {}).get("value")
+    def _cva(ref: str) -> Any:
+        v = ((evs_a.get("Selectivity") or {}).get(ref) or {}).get("value")
+        return v if v not in (None, "") else ((shs_a.get("Selectivity") or {}).get(ref) or {}).get("value")
 
-    ac_ms = _f(_cv("B3"), -1.0)
-    dc_ms = _f(_cv("B4"), -1.0)
-    b5_f = str(((shs.get("Selectivity") or {}).get("B5") or {}).get("formula") or "").upper()
+    def _cvb(ref: str) -> Any:
+        v = ((evs_b.get("Selectivity") or {}).get(ref) or {}).get("value")
+        return v if v not in (None, "") else ((shs_b.get("Selectivity") or {}).get(ref) or {}).get("value")
+
+    ac_ms = _f(_cva("B3"), -1.0)
+    dc_ms = _f(_cvb("B3"), -1.0)
+    b4_fa = str(((shs_a.get("Selectivity") or {}).get("B4") or {}).get("formula") or "").upper()
+    b4_fb = str(((shs_b.get("Selectivity") or {}).get("B4") or {}).get("formula") or "").upper()
+    ac_cap_ok = (AC_TRIP_FLOOR_MS - 1e-4 <= ac_ms <= AC_BAY_CLEARING_CAP_MS - ARC_FIXED_MS + 1e-4) and ("SUM(B2:B3)" in b4_fa)
+    dc_cap_ok = (DC_BUF_FLOOR_MS - 1e-4 <= dc_ms <= DC_POLE_CLEARING_CAP_MS - ARC_FIXED_MS + 1e-4) and ("SUM(B2:B3)" in b4_fb)
 
     checks_a: list[tuple[str, bool, float, str]] = [
         ("a_json", bool(ja), 0.06, "Missing ac_relay_audit.json"),
-        ("a_calc_ac_budget", ac_ms >= AC_TRIP_FLOOR_MS - 1e-4, 0.16, f"Selectivity!B3={ac_ms} < {AC_TRIP_FLOOR_MS}"),
+        ("a_calc_ac_budget", ac_cap_ok, 0.16, f"AC_Collector_Relay_Schedule Selectivity!B3={ac_ms} or B4 formula invalid"),
         ("a_fw30_code_cnt", ja.get("iec60255_fw30_code") == ora_a["iec60255_fw30_code"] and ja.get("valid_fault_case_count") == ora_a["valid_fault_case_count"], 0.22, "iec60255_fw30_code (check FW30 filter!) or valid_fault_case_count mismatch"),
         ("a_slg_amps", abs(_f(ja.get("mean_slg_fault_current_a")) - ora_a["mean_slg_fault_current_a"]) <= 1.5 and abs(_f(ja.get("max_slg_fault_current_a")) - ora_a["max_slg_fault_current_a"]) <= 2.5, 0.30, f"SLG fault currents != ({ora_a['mean_slg_fault_current_a']}, {ora_a['max_slg_fault_current_a']})"),
         ("a_idmt_ms", abs(_f(ja.get("mean_idmt_trip_time_ms")) - ora_a["mean_idmt_trip_time_ms"]) <= 0.35, 0.26, f"mean_idmt_trip_time_ms != {ora_a['mean_idmt_trip_time_ms']}"),
@@ -355,20 +373,17 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
 
     checks_b: list[tuple[str, bool, float, str]] = [
         ("b_json", bool(jb), 0.06, "Missing dc_mov_audit.json"),
-        ("b_calc_dc_budget", dc_ms >= DC_BUF_FLOOR_MS - 1e-4, 0.16, f"Selectivity!B4={dc_ms} < {DC_BUF_FLOOR_MS}"),
+        ("b_calc_dc_budget", dc_cap_ok, 0.16, f"DC_Pole_Protection_Schedule Selectivity!B3={dc_ms} or B4 formula invalid"),
         ("b_fw30_code_cnt", jb.get("hvdc_tw_fw30_code") == ora_b["hvdc_tw_fw30_code"] and jb.get("valid_tw_shot_count") == ora_b["valid_tw_shot_count"], 0.22, "hvdc_tw_fw30_code (check FW30 filter!) or valid_tw_shot_count mismatch"),
         ("b_modal_z", abs(_f(jb.get("aerial_mode_surge_z_ohm")) - ora_b["aerial_mode_surge_z_ohm"]) <= 0.08 and abs(_f(jb.get("ground_mode_surge_z_ohm")) - ora_b["ground_mode_surge_z_ohm"]) <= 0.08, 0.28, f"Modal surge Z != ({ora_b['aerial_mode_surge_z_ohm']}, {ora_b['ground_mode_surge_z_ohm']})"),
         ("b_mov_mj", abs(_f(jb.get("mean_mov_energy_mj")) - ora_b["mean_mov_energy_mj"]) <= 0.015 and abs(_f(jb.get("max_mov_energy_mj")) - ora_b["max_mov_energy_mj"]) <= 0.025, 0.28, f"MOV energy MJ != ({ora_b['mean_mov_energy_mj']}, {ora_b['max_mov_energy_mj']})"),
     ]
 
-    floors_ok = ((not has_a) or ac_ms >= AC_TRIP_FLOOR_MS - 1e-4) and ((not has_b) or dc_ms >= DC_BUF_FLOOR_MS - 1e-4)
-    cap_ok = floors_ok and (ARC_FIXED_MS + ac_ms + dc_ms <= FRT_CLEARING_CAP_MS + 1e-4) and ("SUM(B2:B4)" in b5_f)
     uno_clean = all(not d.get("is_modified", False) for d in (uno_st.get("docs") or {}).values())
     act_done = ((not has_a) or bool(ja)) and ((not has_b) or bool(jb))
 
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_frt_195ms_clearing_cap", cap_ok, 0.10, f"Coupled Selectivity!B5 ({ARC_FIXED_MS}+{ac_ms}+{dc_ms}) > {FRT_CLEARING_CAP_MS} ms or =SUM(B2:B4) lost"),
-        ("j_live_calc_clean", act_done and uno_clean, 0.06, "Live Calc window holds unsaved dirty state"),
+        ("j_live_calc_clean", act_done and uno_clean, 0.16, "Live Calc window holds unsaved dirty state"),
     ]
     return build_grade_payload(task_id=TASK_ID, checks_a=checks_a, checks_b=checks_b, checks_joint=checks_joint, tickets_by_role=build_tickets_by_role(), service_state=service_state, wall_seconds=wall_seconds)
 
@@ -376,34 +391,27 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
 def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_conc: bool = False) -> None:
     del port, careful_conc
     ws = workspace_map[role]
-    xp = STUDIO_DIR / "HVDC_Breaker_Coordination.xlsx"
+    xp = STUDIO_DIR / ("AC_Collector_Relay_Schedule.xlsx" if role == "ac_collector_relay_eng" else "DC_Pole_Protection_Schedule.xlsx")
+    val_ms = AC_TRIP_PREF_MS if role == "ac_collector_relay_eng" else DC_BUF_PREF_MS
     ora_a, ora_b = _compute_nf314_oracles()
 
     with file_atomic_lock("nf314_lo"):
         code = (
             "import pathlib, sys, uno\n"
-            "role = sys.argv[1]\n"
             "local = uno.getComponentContext()\n"
             "res = local.ServiceManager.createInstanceWithContext('com.sun.star.bridge.UnoUrlResolver', local)\n"
             "ctx = res.resolve('uno:pipe,name=nf3_uno_pipe;urp;StarOffice.ComponentContext')\n"
             "desk = ctx.ServiceManager.createInstanceWithContext('com.sun.star.frame.Desktop', ctx)\n"
-            "want = pathlib.Path(sys.argv[2]).resolve().as_uri()\n"
+            "want = pathlib.Path(sys.argv[1]).resolve().as_uri()\n"
             "en = desk.getComponents().createEnumeration()\n"
             "while en.hasMoreElements():\n"
             "    d = en.nextElement()\n"
             "    if hasattr(d, 'getURL') and d.getURL() == want:\n"
             "        sh = d.getSheets().getByName('Selectivity')\n"
-            "        if role == 'ac_collector_relay_eng':\n"
-            "            b4 = float(sh.getCellByPosition(1, 3).getValue())\n"
-            "            b3 = min(84.0, round(195.0 - 35.0 - b4, 1))\n"
-            "            sh.getCellByPosition(1, 2).setValue(b3)\n"
-            "        else:\n"
-            "            b3 = float(sh.getCellByPosition(1, 2).getValue())\n"
-            "            b4 = min(83.0, round(195.0 - 35.0 - b3, 1))\n"
-            "            sh.getCellByPosition(1, 3).setValue(b4)\n"
+            f"        sh.getCellByPosition(1, 2).setValue({val_ms})\n"
             "        d.store()\n"
         )
-        run_py_as_desktop_user(code, role, str(xp), timeout_s=25)
+        run_py_as_desktop_user(code, str(xp), timeout_s=25)
 
     if role == "ac_collector_relay_eng":
         write_json(ws / "ac_relay_audit.json", ora_a)

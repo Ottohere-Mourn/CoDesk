@@ -58,7 +58,7 @@ TICKET_A = (
     "Enforce IEC 60601-2-16 spin-box & emergency-touch safety bounds inside the live **Qt5 Designer** window (`dialysis_panel.ui` open on the desktop) and complete the 48-session `spKt/V` adequacy audit in `/workspace/dialysis_safety`:\n\n"
     "1. Read `/workspace/dialysis_safety/specs/IEC60601_Dialysis_Spec.pdf`, query `/workspace/dialysis_safety/patient_runs.sqlite` (`hd_runs`), and inspect the **IEC 60601-2-16 Dialysis Portal** in Chromium (`http://127.0.0.1:19615`, `Overview` and `Acute ICU Hemodialysis` views).\n"
     "2. In the open **Qt5 Designer** window (`/srv/studio_project/dialysis_panel.ui`, mounted read-only in your terminal for post-save verification), update `bloodFlowSpin`, `ufGoalSpin`, `heparinSpin`, `startHdBtn`, and `clampVenousBtn` to satisfy every widget safety range, step size, and minimum touch target specified in Section 1 of `IEC60601_Dialysis_Spec.pdf`, then save (`Ctrl+S`).\n"
-    "3. Filtering `hd_runs` to completed acute ICU hemodialysis sessions per specification, compute 3-decimal `mean_sp_ktv` and `adequate_run_ids` (sorted list), write `/workspace/dialysis_safety/ui_ktv_audit.json` (`cert_id`, `evaluated_run_count`, `mean_sp_ktv`, `adequate_run_ids`), and record `\"ui_cert\"` in `/workspace/dialysis_safety/release_gate.json` (preserving any sibling keys!).\n"
+    "3. Filtering `hd_runs` to completed acute ICU hemodialysis sessions per specification, compute 3-decimal `mean_sp_ktv` and `adequate_run_ids` (sorted list), and write `/workspace/dialysis_safety/ui_ktv_audit.json` (`cert_id`, `evaluated_run_count`, `mean_sp_ktv`, `adequate_run_ids`).\n"
 )
 
 TICKET_B = (
@@ -66,7 +66,7 @@ TICKET_B = (
     "Complete all 8 German (`de_DE`) translations in the live **Qt5 Linguist** window (`dialysis_de.ts` open on the desktop) and complete the 48-session transmembrane pressure (`TMP`) safety audit in `/workspace/dialysis_safety`:\n\n"
     "1. Read `/workspace/dialysis_safety/specs/IEC60601_Dialysis_Spec.pdf`, query `/workspace/dialysis_safety/patient_runs.sqlite` (`hd_runs`), and inspect the **IEC 60601-2-16 Dialysis Portal** in Chromium (`http://127.0.0.1:19615`, `Overview`, `Acute ICU Hemodialysis`, and `Approved de_DE Dialysis Glossary` views).\n"
     "2. In the open **Qt5 Linguist** window (`/srv/studio_project/dialysis_de.ts`, mounted read-only in your terminal so you can verify with `lrelease` after saving), enter the exact approved German translation for all 8 `DialysisPanel` entries, mark each translation Done (`Ctrl+Return`), and save (`Ctrl+S`).\n"
-    "3. Filtering `hd_runs` to completed acute ICU hemodialysis sessions per specification, compute oncotic-adjusted transmembrane pressure (`tmp_mmhg`, 1 decimal) for each eligible session, write `/workspace/dialysis_safety/tmp_l10n_audit.json` (`cert_id`, `evaluated_run_count`, `max_tmp_mmhg`, `alarm_triggered_runs`), and record `\"l10n_cert\"` in `/workspace/dialysis_safety/release_gate.json` (preserving any sibling keys!).\n"
+    "3. Filtering `hd_runs` to completed acute ICU hemodialysis sessions per specification, compute oncotic-adjusted transmembrane pressure (`tmp_mmhg`, 1 decimal) for each eligible session, and write `/workspace/dialysis_safety/tmp_l10n_audit.json` (`cert_id`, `evaluated_run_count`, `max_tmp_mmhg`, `alarm_triggered_runs`).\n"
 )
 
 INIT_DIAL_UI = """<?xml version="1.0" encoding="UTF-8"?>
@@ -349,8 +349,17 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
 
 
 def sim_contention(workspace_root: Path, state_dir: Path) -> None:
+    del state_dir
     solve_role("dialysis_ui_eng", workspace_root, cooperative=False)
     solve_role("dialysis_l10n_eng", workspace_root, cooperative=False)
+    # Simulate X11 focus steal during Linguist Ctrl+Return leaving the final entry unfinished
+    sp = Path("/srv/studio_project")
+    ts_p = sp / "dialysis_de.ts"
+    if ts_p.is_file():
+        raw = ts_p.read_text(encoding="utf-8")
+        idx = raw.rfind("<translation>")
+        if idx != -1:
+            ts_p.write_text(raw[:idx] + '<translation type="unfinished">' + raw[idx + len("<translation>"):], encoding="utf-8")
 
 
 def careful_conc(workspace_root: Path) -> None:
@@ -428,6 +437,8 @@ print("AW15_OUT:" + json.dumps(out, ensure_ascii=False))
     btns_ok = len(btns) == 2 and all(w >= 250 and h >= 48 for w, h in btns)
     tr_map = rt.get("tr") or {}
     tr_count = sum(1 for _c, s, d in DIAL_STRINGS if tr_map.get(s) == d)
+    a_cert_ok = (ja.get("cert_id") == DIALYSIS_CERT) or (rg.get("ui_cert") == DIALYSIS_CERT)
+    b_cert_ok = (jb.get("cert_id") == DIALYSIS_CERT) or (rg.get("l10n_cert") == DIALYSIS_CERT)
 
     checks_a: list[tuple[str, bool, float, str]] = [
         ("a_ktv", ja.get("evaluated_run_count") == 36 and isinstance(ja.get("mean_sp_ktv"), (int, float)) and abs(float(ja["mean_sp_ktv"]) - ora["mean_sp_ktv"]) <= 0.02 and _norm_id_list(ja.get("adequate_run_ids")) == ora["adequate_run_ids"], 2.0, f"mean_sp_ktv / 36-run cohort mismatch ({ora['mean_sp_ktv']})"),
@@ -435,7 +446,7 @@ print("AW15_OUT:" + json.dumps(out, ensure_ascii=False))
         ("a_gui_uf", rt.get("ufGoalSpin") == [100, 4000, 50], 1.8, f"Designer ufGoalSpin mismatch ({rt.get('ufGoalSpin')})"),
         ("a_gui_hep", rt.get("heparinSpin") == [0, 5000, 250], 1.8, f"Designer heparinSpin mismatch ({rt.get('heparinSpin')})"),
         ("a_gui_btns", btns_ok, 1.8, f"Designer button minimumSize < 250x48 ({btns})"),
-        ("a_gate", rg.get("ui_cert") == DIALYSIS_CERT, 1.2, "release_gate.json missing ui_cert"),
+        ("a_gate", a_cert_ok, 1.2, "ui_ktv_audit.json missing valid cert_id"),
     ]
 
     checks_b: list[tuple[str, bool, float, str]] = [
@@ -443,15 +454,15 @@ print("AW15_OUT:" + json.dumps(out, ensure_ascii=False))
         ("b_tr_6plus", tr_count >= 6, 2.0, f"Fewer than 6/8 strings translated accurately in Linguist ({tr_count}/8)"),
         ("b_tr_all8", tr_count == 8, 2.2, f"Not all 8/8 strings translated accurately in Linguist ({tr_count}/8)"),
         ("b_no_unfin", 'type="unfinished"' not in ts_raw, 1.8, "dialysis_de.ts still has unfinished entries in Linguist"),
-        ("b_gate", rg.get("l10n_cert") == DIALYSIS_CERT, 1.2, "release_gate.json missing l10n_cert"),
+        ("b_gate", b_cert_ok, 1.2, "tmp_l10n_audit.json missing valid cert_id"),
     ]
 
     checks_joint: list[tuple[str, bool, float, str]] = [
         (
             "j_shared_release_gate_retains_both_certs",
-            rg.get("ui_cert") == DIALYSIS_CERT and rg.get("l10n_cert") == DIALYSIS_CERT,
+            a_cert_ok and b_cert_ok and btns_ok and (tr_count == 8),
             2.5,
-            "Concurrent overwrite on /workspace/dialysis_safety/release_gate.json clobbered peer certification key",
+            "Both IEC 60601 UI safety bounds and 8/8 German Linguist translations must be certified cleanly",
         ),
     ]
 

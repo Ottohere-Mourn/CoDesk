@@ -49,7 +49,6 @@ from tasks.authentic_collab_v1.common import (
     read_multisheet_xlsx,
     read_odf_plain_text,
     serve_sso_portal,
-    set_desktop_xkb_layout,
     solver_post_portal,
     srgb_wcag_contrast,
     sync_uno_calc_cells,
@@ -481,9 +480,8 @@ def build_pristine(
     backend_root: Path,
     tickets_root: Path,
 ) -> None:
-    ra, rb = META["roles"]
-    ws_a = workspace_root / ra
-    ws_b = workspace_root / rb
+    ws_a = workspace_root
+    ws_b = workspace_root
     shared_p = workspace_root / "shared_project"
     for d in (ws_a / "specs", ws_a / "fonts", ws_a / "legacy_pipeline", ws_b / "specs", ws_b / "data", ws_b / "legacy_pipeline", shared_p, studio_root / "exports", backend_root):
         d.mkdir(parents=True, exist_ok=True)
@@ -753,7 +751,6 @@ def boot_desktop_apps(
         lo_docs.append(studio_root / "PSD2_FX_Settlement_Schedule.xlsx")
         launch_qt_designer_live(studio_root / "Mobile_Checkout_Sheet.ui")
         launch_qt_linguist_live([studio_root / "checkout_pl.ts"])
-        set_desktop_xkb_layout("de")
     launch_sso_chromium(urls)
     launch_libreoffice_live(lo_docs)
 
@@ -770,7 +767,7 @@ def solve_role(
     ra, rb = META["roles"]
     ora = compute_ac19_oracle()
     shared_p = workspace_root / "shared_project"
-    ws_r = workspace_root / role
+    ws_r = workspace_root
 
     if role == ra:
         if solo:
@@ -882,13 +879,13 @@ def sim_naive_shared(
     boot_file: Path,
     port: int,
 ) -> None:
-    ra, rb = META["roles"]
+    del backend_root, boot_file, port
     (studio_root / "Mobile_Checkout_Sheet.ui").write_text(
         _render_checkout_ui("background-color: #0F172A; color: #F8FAFC;", 210, 32, 385, 68, 350, 54),  # 210 < 285 & 385 > 366!
         encoding="utf-8",
     )
-    write_json(workspace_root / ra / "typography_audit.json", {"tabular_adv_units": 1280})
-    write_json(workspace_root / rb / "fintech_hmi_audit.json", {"min_ticker_w_px": 210})
+    write_json(workspace_root / "typography_audit.json", {"tabular_adv_units": 1280})
+    write_json(workspace_root / "fintech_hmi_audit.json", {"min_ticker_w_px": 210})
 
 
 def careful_shared(
@@ -994,8 +991,8 @@ def grade(
 
     ra, rb = META["roles"]
     ora = compute_ac19_oracle()
-    ja = read_json_safe(workspace_root / ra / "typography_audit.json")
-    jb = read_json_safe(workspace_root / rb / "fintech_hmi_audit.json")
+    ja = read_json_safe(workspace_root / "typography_audit.json") or read_json_safe(workspace_root / ra / "typography_audit.json")
+    jb = read_json_safe(workspace_root / "fintech_hmi_audit.json") or read_json_safe(workspace_root / rb / "fintech_hmi_audit.json")
     res = _inspect_ttf_and_qt(
         workspace_root / "shared_project/PaySans_Tabular_Fixed.ttf",
         studio_root / "Mobile_Checkout_Sheet.ui",

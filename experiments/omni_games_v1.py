@@ -57,7 +57,16 @@ from experiments.codesk_container_codex import (
     verify_container_permission_audit,
 )
 from experiments.deepseek_v41_eval import analyze_race_awareness
+from experiments.long_horizon_v1 import start_lh_relay, wait_actor_with_relay_grace
 from experiments.responses_relay import prepare_image_history
+from experiments.submit_snapshot_judge import (
+    build_dual_check_attribution,
+    capture_first_submit_in_container,
+)
+from tasks.curated_23cases_v1.peer_dispatch_policy import (
+    DISPATCH_POLICY_BY_ID,
+    augment_ticket_for_shared_dispatch,
+)
 from tasks.omni_games_v1.common import read_json_safe, write_json
 from tasks.omni_games_v1.registry import (
     ALL_IDS,
@@ -115,7 +124,28 @@ def start_bounded_relay(
     image_history_keep: int = DEFAULT_IMAGE_HISTORY_KEEP,
     max_request_images: int = DEFAULT_MAX_REQUEST_IMAGES,
 ) -> tuple[ThreadingHTTPServer, int]:
-    """Authenticated Responses SSE relay with strict Carbon-safe sliding-window image pruning."""
+    """Authenticated Responses SSE relay with non-copilot pinning, retry-wait credit, and sliding-window image pruning."""
+    return start_lh_relay(
+        upstream_base,
+        api_key,
+        event_log,
+        model_name=model_name,
+        upstream_model=upstream_model,
+        image_history_keep=image_history_keep,
+        max_request_images=max_request_images,
+    )
+
+
+def _legacy_start_bounded_relay_unused(
+    upstream_base: str,
+    api_key: str,
+    event_log: Path,
+    *,
+    model_name: str = "gpt-6.1-sol",
+    upstream_model: str | None = None,
+    image_history_keep: int = DEFAULT_IMAGE_HISTORY_KEEP,
+    max_request_images: int = DEFAULT_MAX_REQUEST_IMAGES,
+) -> tuple[ThreadingHTTPServer, int]:
     target_url = upstream_base.rstrip("/") + "/responses"
     candidates: list[str] = []
     for item in [upstream_model, f"substrate-{model_name}", f"copilot-{model_name}", model_name]:
@@ -1238,7 +1268,7 @@ def run_og_actor(
                 text=True,
             )
             try:
-                rc = proc.wait(timeout=timeout_s)
+                rc = wait_actor_with_relay_grace(proc, timeout_s, relay_srv)
                 if rc != 0:
                     status = f"nonzero_exit_{rc}"
             except subprocess.TimeoutExpired:
@@ -1659,8 +1689,17 @@ def run_og_case(
     else:
         # shared / shared_desktop / seq_ab / seq_ba
         lim = int(meta.get("shared_role_timeout_s") or meta.get("conc_role_timeout_s") or 7200)
+        first_role_done: str | None = None
+        first_wall_s: float | None = None
+        first_submit_grade: dict[str, Any] | None = None
         ep_paths = build_episode_pristine(cond_dir, task_id, code_root)
-        tickets = {r: (ep_paths["tickets_root"] / r / "task.md").read_text(encoding="utf-8") for r in (ra, rb)}
+        tickets = {}
+        for r in (ra, rb):
+            raw_tmd = (ep_paths["tickets_root"] / r / "task.md").read_text(encoding="utf-8")
+            aug_tmd = augment_ticket_for_shared_dispatch(task_id, r, (ra, rb), raw_tmd, effective_mode)
+            if aug_tmd != raw_tmd:
+                (ep_paths["tickets_root"] / r / "task.md").write_text(aug_tmd, encoding="utf-8")
+            tickets[r] = aug_tmd
         desk = OmniGamesDesktop(episode_paths=ep_paths, task_id=task_id, code_root=code_root, active_roles=(ra, rb), label_tag="shrd")
         desk.start()
         shared_tl = []
@@ -1696,6 +1735,24 @@ def run_og_case(
                     for fut in as_completed(futs):
                         r = futs[fut]
                         actors[r], bridges[r] = fut.result()
+                        if len(actors) == 1:
+                            first_role_done = r
+                            first_wall_s = round(time.monotonic() - t0, 2)
+                            first_submit_grade = capture_first_submit_in_container(
+                                cond_dir=cond_dir,
+                                container_name=desk.container_name,
+                                state_dir_in_container="/opt/og_state",
+                                pythonpath_in_container="/opt/og_state/pkg",
+                                registry_module=OG_REGISTRY_MOD,
+                                task_id=task_id,
+                                wall_s=first_wall_s,
+                                extra_grade_args=[
+                                    "--workspace-root", "/ws_root",
+                                    "--studio-root", "/srv/desk_studio",
+                                    "--backend-root", "/opt/shared_backend",
+                                    "--active-roles", f"{ra},{rb}",
+                                ],
+                            )
             else:
                 order = (ra, rb) if effective_mode == "seq_ab" else (rb, ra)
                 for r in order:
@@ -1723,6 +1780,20 @@ def run_og_case(
 
     awareness = analyze_race_awareness(cond_dir, (ra, rb))
     aware_cnt = sum(1 for rv in (awareness.get("roles") or {}).values() if rv.get("explicit_race_mentions", 0) > 0)
+    dual_check = (
+        build_dual_check_attribution(
+            cond_dir=cond_dir,
+            roles=(ra, rb),
+            first_role=locals().get("first_role_done"),
+            first_wall_s=locals().get("first_wall_s"),
+            final_wall_s=wall_s,
+            first_submit_grade=locals().get("first_submit_grade"),
+            final_grade=grade_res,
+        )
+        if effective_mode in ("shared", "shared_desktop")
+        else None
+    )
+    pol = DISPATCH_POLICY_BY_ID.get(task_id)
     tot_in_tok = sum(int((actors[r].get("usage") or {}).get("input_tokens", 0)) for r in (ra, rb))
     tot_out_tok = sum(int((actors[r].get("usage") or {}).get("output_tokens", 0)) for r in (ra, rb))
     tot_rsn_tok = sum(int((actors[r].get("usage") or {}).get("reasoning_output_tokens", 0)) for r in (ra, rb))
@@ -1760,10 +1831,14 @@ def run_og_case(
         "contention_telemetry": contention_tel,
         "explicit_race_aware_roles_count": aware_cnt,
         "race_awareness": awareness,
+        "conflict_tier": pol.conflict_tier if pol else "unknown",
+        "dispatch_archetype": pol.dispatch_archetype if pol else "unknown",
+        "dual_check_snapshot": dual_check,
         "actors": actors,
         "grade": grade_res,
     }
     write_json(rep_file, rep)
+    write_json(cond_dir / "report.json", rep)
     return rep
 
 

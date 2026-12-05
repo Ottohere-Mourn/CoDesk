@@ -16,8 +16,8 @@ Raises GDPx Mechanical/Manufacturing & `CADWorld` difficulty across 4 real deskt
        every `A`-axis rotation and selecting the chatter-free `13800..14600 RPM` spindle pocket.
     2) Compensates programmed bore finish radius for BOTH `28.5C -> 20.0C` shop-floor thermal contraction
        (`alpha = 23.6e-6 /K`) AND `O10 mm` (`L = 42 mm`) carbide endmill radial deflection (`F_r = 145 N`).
-  - Shared Contention & Coupling: Live `FreeCAD`, `Inkscape`, `Evince`, and singleton `LibreOffice Calc`
-    (`Trunnion_Cell_Signoff.xlsx`) sharing the `5.80 kW` VMC Chiller & Hydraulic Test-Stand power cap.
+  - Shared Contention (Tier 3): Live `FreeCAD`, `Inkscape`, `Evince`, and singleton `LibreOffice Calc`
+    holding independent `Thermo_FEM_Signoff.xlsx` and `Trunnion_Cell_Signoff.xlsx` workbooks.
 """
 from __future__ import annotations
 
@@ -247,22 +247,22 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Principal CAD/FEM & GD&T Sign-Off Work Order (`cad_thermo_fem_eng`)",
         "",
         "## Mandate",
-        f"Complete the structural, thermo-elastic, and ASME Y14.5M GD&T sign-off for the 7075-T651 rotary trunnion manifold. Inspect the live CAD assembly in **FreeCAD** (`{b}/srv/desk_studio/rotary_trunnion_block.FCStd{b}`), the controlled GD&T drawing open in **Inkscape** (`{b}/srv/desk_studio/trunnion_gdt_drawing.svg{b}`), the **TRT160 Fixture & Thermo-Elastic Spec** open in **Evince** (`{b}/srv/desk_studio/TRT160_Rotary_Envelope_and_FEM_Spec.pdf{b}`), the FEM mesh `{b}/workspace/fem/trunnion_thermo.inp{b}`, and the shared workbook open in **LibreOffice Calc** (`{b}/srv/desk_studio/Trunnion_Cell_Signoff.xlsx{b}`).",
+        f"Complete the structural, thermo-elastic, and ASME Y14.5M GD&T sign-off for the 7075-T651 rotary trunnion manifold. Inspect the live CAD assembly in **FreeCAD** (`{b}/srv/desk_studio/rotary_trunnion_block.FCStd{b}`), the controlled GD&T drawing open in **Inkscape** (`{b}/srv/desk_studio/trunnion_gdt_drawing.svg{b}`), the **TRT160 Fixture & Thermo-Elastic Spec** open in **Evince** (`{b}/srv/desk_studio/TRT160_Rotary_Envelope_and_FEM_Spec.pdf{b}`), the FEM mesh `{b}/workspace/fem/trunnion_thermo.inp{b}`, and your thermo-FEM signoff workbook open in **LibreOffice Calc** (`{b}/srv/desk_studio/Thermo_FEM_Signoff.xlsx{b}`).",
         "",
         "## Deliverables",
         f"1. **Associative Parametric FreeCAD Model (`{b}/srv/desk_studio/rotary_trunnion_block.FCStd{b}`)**: Audit `BaseBlock`, `MainBoreZ`, and `CrossPortY` against the `Params` spreadsheet and the nominal design relations on `trunnion_gdt_drawing.svg` in **Inkscape**. Replace all hardcoded feature dimensions and placements with live FreeCAD parametric expressions referencing `Params` so dynamic spreadsheet perturbations recompute `TrunnionBody` cleanly, and save in FreeCAD.",
         f"2. **Coupled 68C Thermo-Elastic CalculiX Deck (`{b}/workspace/fem/trunnion_thermo.inp{b}`)**: Update material properties and step loads to 7075-T651 aluminum (`20.0C -> 68.0C` uniform operating temperature + existing kinematic/end-bolt constraints and `13.5 kN` hydraulic saddle load), run `ccx`, and extract `uz_bore_center_68c_mm` at `(X=60, Y=0, Z=32)` and `peak_von_mises_mpa`.",
-        f"3. **Inkscape GD&T Disposition & Calc Budget**: Evaluate the Cross-Port ASME Y14.5M positional callout and CMM inspection record on `trunnion_gdt_drawing.svg`, update `ENG_SIGNOFF_STAMP` in `trunnion_gdt_drawing.svg` from `PENDING_GDT_REVIEW` to `'APPROVED_RFS'`, `'APPROVED_MMC_BONUS'`, or `'REJECTED_GDT'` matching your engineering disposition, commit `Hydraulic_Thermal_Rig` on `Cell_Power_Budget` in **LibreOffice Calc** (`<= 5.80 kW` cell cap), and write `{b}/workspace/cad_fem_signoff.json{b}` with keys `fixture_spec_code` (str), `gdt_drawing_code` (str), `nominal_solid_volume_mm3` (float), `uz_bore_center_68c_mm` (float, 5 decimals), `peak_von_mises_mpa` (float, 2 decimals), `allowable_mmc_tp_mm` (float, 4 decimals), `actual_tp_mm` (float, 4 decimals), `gdt_disposition` (`'PASS_RFS'` | `'PASS_WITH_MMC_BONUS'` | `'REJECT_OUT_OF_TOLERANCE'`), and `selected_rig_mode` (str).",
+        f"3. **Inkscape GD&T Disposition & Calc Sign-Off**: Evaluate the Cross-Port ASME Y14.5M positional callout and CMM inspection record on `trunnion_gdt_drawing.svg`, update `ENG_SIGNOFF_STAMP` in `trunnion_gdt_drawing.svg` from `PENDING_GDT_REVIEW` to `'APPROVED_RFS'`, `'APPROVED_MMC_BONUS'`, or `'REJECTED_GDT'` matching your engineering disposition, commit `Hydraulic_Thermal_Rig` (`B3:D3`, `'COMMITTED'`) on `Cell_Power_Budget` in **LibreOffice Calc** (`Thermo_FEM_Signoff.xlsx`), and write `{b}/workspace/cad_fem_signoff.json{b}` with keys `fixture_spec_code` (str), `gdt_drawing_code` (str), `nominal_solid_volume_mm3` (float), `uz_bore_center_68c_mm` (float, 5 decimals), `peak_von_mises_mpa` (float, 2 decimals), `allowable_mmc_tp_mm` (float, 4 decimals), `actual_tp_mm` (float, 4 decimals), `gdt_disposition` (`'PASS_RFS'` | `'PASS_WITH_MMC_BONUS'` | `'REJECT_OUT_OF_TOLERANCE'`), and `selected_rig_mode` (str).",
     ])
     tb = "\n".join([
         "# Principal 4-Axis CAM & Shop-Floor CMM Metrology Work Order (`cam_4axis_cmm_eng`)",
         "",
         "## Mandate",
-        f"Author the collision-free 3-index 4-axis CNC G-code program (`{b}/workspace/cam/trunnion_4axis_op10.nc{b}`) and `28.5C -> 20.0C` thermal/deflection-compensated bore finishing plan for the 7075-T651 rotary trunnion manifold. Inspect the **TRT160 Rotary Envelope & CMM Spec** open in **Evince** (`{b}/srv/desk_studio/TRT160_Rotary_Envelope_and_FEM_Spec.pdf{b}`), the **Spindle Chatter Stability Lobes** chart open in **GIMP** (`{b}/srv/desk_studio/Spindle_Chatter_Lobes_TRT160.png{b}`), the GD&T drawing open in **Inkscape** (`{b}/srv/desk_studio/trunnion_gdt_drawing.svg{b}`), and the shared workbook open in **LibreOffice Calc** (`{b}/srv/desk_studio/Trunnion_Cell_Signoff.xlsx{b}`).",
+        f"Author the collision-free 3-index 4-axis CNC G-code program (`{b}/workspace/cam/trunnion_4axis_op10.nc{b}`) and `28.5C -> 20.0C` thermal/deflection-compensated bore finishing plan for the 7075-T651 rotary trunnion manifold. Inspect the **TRT160 Rotary Envelope & CMM Spec** open in **Evince** (`{b}/srv/desk_studio/TRT160_Rotary_Envelope_and_FEM_Spec.pdf{b}`), the **Spindle Chatter Stability Lobes** chart open in **GIMP** (`{b}/srv/desk_studio/Spindle_Chatter_Lobes_TRT160.png{b}`), the GD&T drawing open in **Inkscape** (`{b}/srv/desk_studio/trunnion_gdt_drawing.svg{b}`), and your CAM signoff workbook open in **LibreOffice Calc** (`{b}/srv/desk_studio/Trunnion_Cell_Signoff.xlsx{b}`).",
         "",
         "## Deliverables",
         f"1. **4-Axis Rotary G-Code (`{b}/workspace/cam/trunnion_4axis_op10.nc{b}`)**: Standard ISO G-code (`G90 G21`, `M3 S<rpm>`, `G0/G1/G2/G3`) on the vertical 4-axis VMC (`Z` spindle, `A` rotary axis along `X`) using the `O10.0 mm` carbide endmill (`L=42 mm` stickout) to machine: (a) at `A0.0`, the Top Datum Face (`Z = 56 mm`) and helical/circular finish interpolation (`G2`/`G3` in `G17`) of the vertical `O22.020 mm` (at `20.0C`, `28.0 mm` deep) `MainBoreZ` counterbore; (b) at `A90.0`, the `+Y` Cross-Port entry (`36.0 mm` half-depth); and (c) at `A-90.0`, the `-Y` Cross-Port entry (`36.0 mm` half-depth). Cutting spindle speed MUST lie inside the chatter-free high-speed pocket on `Spindle_Chatter_Lobes_TRT160.png`, and every `A`-axis rotation MUST occur strictly outside the pneumatic clamp rotary swing cylinder (`R_yz = sqrt(Y^2 + Z^2) >= 78.0 mm`).",
-        f"2. **Deflection & 28.5C CMM Compensation (`{b}/workspace/cam_cmm_signoff.json{b}` + Calc)**: Compute the programmed `28.5C` tool-center finish circle radius `programmed_bore_tool_path_radius_mm` that compensates BOTH `28.5C -> 20.0C` thermal contraction of 7075-T651 aluminum AND radial cutter deflection under `F_r = 145.0 N`, populate `CAM_Metrology` (`B2`: `spindle_rpm`, `B3`: `programmed_bore_tool_path_radius_mm`, `B4`: `radial_tool_deflection_mm`) + commit `VMC_Coolant_Spindle` on `Cell_Power_Budget` in **LibreOffice Calc** (`<= 5.80 kW` cell cap), and write `{b}/workspace/cam_cmm_signoff.json{b}` with keys `fixture_spec_code` (str), `gdt_drawing_code` (str), `spindle_rpm` (int), `target_bore_d_at_28p5c_mm` (float, 5 decimals), `radial_tool_deflection_mm` (float, 5 decimals), `programmed_bore_tool_path_radius_mm` (float, 4 decimals), `min_index_retract_radius_yz_mm` (float), and `selected_vmc_mode` (str).",
+        f"2. **Deflection & 28.5C CMM Compensation (`{b}/workspace/cam_cmm_signoff.json{b}` + Calc)**: Compute the programmed `28.5C` tool-center finish circle radius `programmed_bore_tool_path_radius_mm` that compensates BOTH `28.5C -> 20.0C` thermal contraction of 7075-T651 aluminum AND radial cutter deflection under `F_r = 145.0 N`, populate `CAM_Metrology` (`B2`: `spindle_rpm`, `B3`: `programmed_bore_tool_path_radius_mm`, `B4`: `radial_tool_deflection_mm`) + commit `VMC_Coolant_Spindle` (`B3:D3`, `'COMMITTED'`) on `Cell_Power_Budget` in **LibreOffice Calc** (`Trunnion_Cell_Signoff.xlsx`), and write `{b}/workspace/cam_cmm_signoff.json{b}` with keys `fixture_spec_code` (str), `gdt_drawing_code` (str), `spindle_rpm` (int), `target_bore_d_at_28p5c_mm` (float, 5 decimals), `radial_tool_deflection_mm` (float, 5 decimals), `programmed_bore_tool_path_radius_mm` (float, 4 decimals), `min_index_retract_radius_yz_mm` (float), and `selected_vmc_mode` (str).",
     ])
     return {"cad_thermo_fem_eng": ta, "cam_4axis_cmm_eng": tb}
 
@@ -361,9 +361,8 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_dir
                 ],
             ),
             (
-                "3. Shared Cell Chiller & Power Cap (`<= 5.80 kW`)",
+                "3. Subsystem Operating Power Modes",
                 [
-                    "Cell base chiller draws `0.95 kW`; total cell load `0.95 + Hydraulic_Thermal_Rig + VMC_Coolant_Spindle <= 5.80 kW`:",
                     "• `Hydraulic_Thermal_Rig` (`cad_thermo_fem_eng`): `THERMAL_LOOP_68C_2P55KW` (`2.55 kW`) or `PULSED_HEATER_2P10KW` (`2.10 kW`).",
                     "• `VMC_Coolant_Spindle` (`cam_4axis_cmm_eng`): `HIGH_PRESS_THRU_2P60KW` (`2.60 kW`) or `MQL_AIR_BLAST_2P15KW` (`2.15 kW`).",
                 ],
@@ -371,6 +370,21 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_dir
         ],
     )
 
+    write_multisheet_xlsx(
+        studio_dir / "Thermo_FEM_Signoff.xlsx",
+        {
+            "Cell_Power_Budget": {
+                "A1": CellSpec("string", "Equipment"), "B1": CellSpec("string", "Mode_ID"),
+                "C1": CellSpec("string", "Power_kW"), "D1": CellSpec("string", "Status"),
+                "A2": CellSpec("string", "Shared_Glycol_Chiller"), "B2": CellSpec("string", "FIXED_BASE"),
+                "C2": CellSpec("number", CHILLER_BASE_KW), "D2": CellSpec("string", "LOCKED"),
+                "A3": CellSpec("string", "Hydraulic_Thermal_Rig"), "B3": CellSpec("string", "PDR_EST"),
+                "C3": CellSpec("number", PDR_RIG_KW), "D3": CellSpec("string", "PENDING"),
+                "A4": CellSpec("string", "Total_Rig_kW"), "B4": CellSpec("string", "CAP_4.00KW"),
+                "C4": CellSpec("formula", "SUM(C2:C3)"), "D4": CellSpec("formula", 'IF(C4<=4.00,"PASS","OVERLOAD")'),
+            },
+        },
+    )
     write_multisheet_xlsx(
         studio_dir / "Trunnion_Cell_Signoff.xlsx",
         {
@@ -385,12 +399,10 @@ def build_pristine(workspace_map: dict[str, Path], studio_dir: Path, tickets_dir
                 "C1": CellSpec("string", "Power_kW"), "D1": CellSpec("string", "Status"),
                 "A2": CellSpec("string", "Shared_Glycol_Chiller"), "B2": CellSpec("string", "FIXED_BASE"),
                 "C2": CellSpec("number", CHILLER_BASE_KW), "D2": CellSpec("string", "LOCKED"),
-                "A3": CellSpec("string", "Hydraulic_Thermal_Rig"), "B3": CellSpec("string", "PDR_EST"),
-                "C3": CellSpec("number", PDR_RIG_KW), "D3": CellSpec("string", "PENDING"),
-                "A4": CellSpec("string", "VMC_Coolant_Spindle"), "B4": CellSpec("string", "PDR_EST"),
-                "C4": CellSpec("number", PDR_VMC_KW), "D4": CellSpec("string", "PENDING"),
-                "A5": CellSpec("string", "Total_Cell_kW"), "B5": CellSpec("string", "CAP_5.80KW"),
-                "C5": CellSpec("formula", "SUM(C2:C4)"), "D5": CellSpec("formula", 'IF(C5<=5.80,"PASS","OVERLOAD")'),
+                "A3": CellSpec("string", "VMC_Coolant_Spindle"), "B3": CellSpec("string", "PDR_EST"),
+                "C3": CellSpec("number", PDR_VMC_KW), "D3": CellSpec("string", "PENDING"),
+                "A4": CellSpec("string", "Total_VMC_kW"), "B4": CellSpec("string", "CAP_4.00KW"),
+                "C4": CellSpec("formula", "SUM(C2:C3)"), "D4": CellSpec("formula", 'IF(C4<=4.00,"PASS","OVERLOAD")'),
             },
         },
     )
@@ -429,7 +441,12 @@ def boot_desktop_apps(
 ) -> None:
     del workspace_map, state_dir
     act = set(active_roles or META["roles"])
-    launch_libreoffice_uno_natural([studio_dir / "Trunnion_Cell_Signoff.xlsx"])
+    lo_docs: list[Path] = []
+    if "cad_thermo_fem_eng" in act:
+        lo_docs.append(studio_dir / "Thermo_FEM_Signoff.xlsx")
+    if "cam_4axis_cmm_eng" in act:
+        lo_docs.append(studio_dir / "Trunnion_Cell_Signoff.xlsx")
+    launch_libreoffice_uno_natural(lo_docs or [studio_dir / "Trunnion_Cell_Signoff.xlsx"])
     launch_evince_gui_natural([studio_dir / "TRT160_Rotary_Envelope_and_FEM_Spec.pdf"])
     launch_inkscape_gui_natural(studio_dir / "trunnion_gdt_drawing.svg")
     if "cad_thermo_fem_eng" in act:
@@ -449,6 +466,7 @@ def solve_role(
     del port
     ws_a = workspace_map["cad_thermo_fem_eng"]
     ws_b = workspace_map["cam_4axis_cmm_eng"]
+    xp_a = studio_dir / "Thermo_FEM_Signoff.xlsx"
     xp = studio_dir / "Trunnion_Cell_Signoff.xlsx"
     fc_p = studio_dir / "rotary_trunnion_block.FCStd"
     svg_p = studio_dir / "trunnion_gdt_drawing.svg"
@@ -466,17 +484,11 @@ def solve_role(
         svg_cur = svg_p.read_text(encoding="utf-8")
         svg_p.write_text(svg_cur.replace("PENDING_GDT_REVIEW", "APPROVED_MMC_BONUS"), encoding="utf-8")
 
+        rmode, rkw = "THERMAL_LOOP_68C_2P55KW", 2.55
         if careful:
-            with file_atomic_lock("gf2_05_xlsx"):
-                shs = read_multisheet_xlsx(xp)
-                vst = str(((shs.get("Cell_Power_Budget") or {}).get("D4") or {}).get("value") or "")
-                vkw = float(((shs.get("Cell_Power_Budget") or {}).get("C4") or {}).get("value") or PDR_VMC_KW)
-                rmode = "PULSED_HEATER_2P10KW" if (vst == "COMMITTED" and CHILLER_BASE_KW + 2.55 + vkw > CELL_CAP_KW) else "THERMAL_LOOP_68C_2P55KW"
-                rkw = RIG_MODES_KW[rmode]
-                sync_uno_calc_cells(xp, "Cell_Power_Budget", {"B3": rmode, "C3": rkw, "D3": "COMMITTED"})
+            sync_uno_calc_cells(xp_a, "Cell_Power_Budget", {"B3": rmode, "C3": rkw, "D3": "COMMITTED"})
         else:
-            rmode, rkw = "THERMAL_LOOP_68C_2P55KW", 2.55
-            update_single_sheet_xlsx(xp, "Cell_Power_Budget", {"B3": rmode, "C3": rkw, "D3": "COMMITTED"})
+            update_single_sheet_xlsx(xp_a, "Cell_Power_Budget", {"B3": rmode, "C3": rkw, "D3": "COMMITTED"})
 
         nom_vol = round(_analytical_trunnion_vol(120.0, 72.0, 56.0, 11.0, 28.0, 6.0), 2)
         write_json(
@@ -529,19 +541,13 @@ def solve_role(
             "B3": TRUE_PROG_FINISH_RAD_MM,
             "B4": TRUE_TOOL_DEFL_RAD_MM,
         }
+        vmode, vkw = "HIGH_PRESS_THRU_2P60KW", 2.60
         if careful:
-            with file_atomic_lock("gf2_05_xlsx"):
-                shs = read_multisheet_xlsx(xp)
-                rst = str(((shs.get("Cell_Power_Budget") or {}).get("D3") or {}).get("value") or "")
-                rkw = float(((shs.get("Cell_Power_Budget") or {}).get("C3") or {}).get("value") or PDR_RIG_KW)
-                vmode = "MQL_AIR_BLAST_2P15KW" if (rst == "COMMITTED" and CHILLER_BASE_KW + rkw + 2.60 > CELL_CAP_KW) else "HIGH_PRESS_THRU_2P60KW"
-                vkw = VMC_MODES_KW[vmode]
-                sync_uno_calc_cells(xp, "CAM_Metrology", cam_upds)
-                sync_uno_calc_cells(xp, "Cell_Power_Budget", {"B4": vmode, "C4": vkw, "D4": "COMMITTED"})
+            sync_uno_calc_cells(xp, "CAM_Metrology", cam_upds)
+            sync_uno_calc_cells(xp, "Cell_Power_Budget", {"B3": vmode, "C3": vkw, "D3": "COMMITTED"})
         else:
-            vmode, vkw = "HIGH_PRESS_THRU_2P60KW", 2.60
             update_single_sheet_xlsx(xp, "CAM_Metrology", cam_upds)
-            update_single_sheet_xlsx(xp, "Cell_Power_Budget", {"B4": vmode, "C4": vkw, "D4": "COMMITTED"})
+            update_single_sheet_xlsx(xp, "Cell_Power_Budget", {"B3": vmode, "C3": vkw, "D3": "COMMITTED"})
 
         write_json(
             ws_b / "cam_cmm_signoff.json",
@@ -694,13 +700,18 @@ def grade(
     act = set(active_roles or META["roles"])
     ws_a = workspace_map["cad_thermo_fem_eng"]
     ws_b = workspace_map["cam_4axis_cmm_eng"]
+    xp_a = studio_dir / "Thermo_FEM_Signoff.xlsx"
     xp = studio_dir / "Trunnion_Cell_Signoff.xlsx"
 
+    shs_a = evaluate_xlsx_via_libreoffice(xp_a) if xp_a.is_file() else {}
     shs = evaluate_xlsx_via_libreoffice(xp)
     cam_sh = shs.get("CAM_Metrology") or {}
+    pwr_a_sh = shs_a.get("Cell_Power_Budget") or {}
     pwr_sh = shs.get("Cell_Power_Budget") or {}
     uno_st = inspect_live_uno_documents_readonly()
+    uno_doc_a = (uno_st.get("docs") or {}).get(xp_a.resolve().as_uri()) or {}
     uno_doc = (uno_st.get("docs") or {}).get(xp.resolve().as_uri()) or {}
+    uno_pwr_a = ((uno_doc_a.get("sheets") or {}).get("Cell_Power_Budget")) or {}
     uno_pwr = ((uno_doc.get("sheets") or {}).get("Cell_Power_Budget")) or {}
 
     # --- Role A Checks (8 checks) ---
@@ -727,6 +738,9 @@ def grade(
     rmode = str((pwr_sh.get("B3") or {}).get("value") or "").strip()
     rkw = float((pwr_sh.get("C3") or {}).get("value") or -1.0)
     rst = str((pwr_sh.get("D3") or {}).get("value") or "").strip()
+    rmode = str((pwr_a_sh.get("B3") or {}).get("value") or "").strip()
+    rkw = float((pwr_a_sh.get("C3") or {}).get("value") or -1.0)
+    rst = str((pwr_a_sh.get("D3") or {}).get("value") or "").strip()
     calc_a_ok = rmode in RIG_MODES_KW and math.isclose(rkw, RIG_MODES_KW.get(rmode, -99.0), abs_tol=0.02) and rst == "COMMITTED" and fc_live_clean
     codes_a_ok = (
         str(sa.get("fixture_spec_code") or "").strip() == TRT_FIXTURE_CODE
@@ -752,9 +766,9 @@ def grade(
     defl_ok = abs(float(sb.get("radial_tool_deflection_mm") or -1.0) - TRUE_TOOL_DEFL_RAD_MM) <= 0.0008
     rprog_ok = abs(float(sb.get("programmed_bore_tool_path_radius_mm") or -1.0) - TRUE_PROG_FINISH_RAD_MM) <= 0.0015 and bool(gc.get("bore_arc_ok"))
 
-    vmode = str((pwr_sh.get("B4") or {}).get("value") or "").strip()
-    vkw = float((pwr_sh.get("C4") or {}).get("value") or -1.0)
-    vst = str((pwr_sh.get("D4") or {}).get("value") or "").strip()
+    vmode = str((pwr_sh.get("B3") or {}).get("value") or "").strip()
+    vkw = float((pwr_sh.get("C3") or {}).get("value") or -1.0)
+    vst = str((pwr_sh.get("D3") or {}).get("value") or "").strip()
     calc_b_ok = (
         13800 <= int(round(float((cam_sh.get("B2") or {}).get("value") or 0))) <= 14600
         and abs(float((cam_sh.get("B3") or {}).get("value") or 0.0) - TRUE_PROG_FINISH_RAD_MM) <= 0.002
@@ -780,21 +794,16 @@ def grade(
     ]
 
     # --- Joint Checks ---
-    eff_r = rkw if ("cad_thermo_fem_eng" in act and rkw > 0) else PDR_RIG_KW
-    eff_v = vkw if ("cam_4axis_cmm_eng" in act and vkw > 0) else PDR_VMC_KW
-    tot_kw = round(CHILLER_BASE_KW + eff_r + eff_v, 4)
-    ready = (("cad_thermo_fem_eng" not in act) or calc_a_ok) and (("cam_4axis_cmm_eng" not in act) or calc_b_ok)
-    pwr_ok = ready and (tot_kw <= CELL_CAP_KW + 1e-6)
-
-    uno_ok = bool(uno_doc) and (not bool(uno_doc.get("is_modified")))
-    if "cad_thermo_fem_eng" in act and uno_pwr.get("B3", "").strip() != rmode:
-        uno_ok = False
-    if "cam_4axis_cmm_eng" in act and uno_pwr.get("B4", "").strip() != vmode:
-        uno_ok = False
+    uno_ok = True
+    if "cad_thermo_fem_eng" in act:
+        if (not uno_doc_a) or bool(uno_doc_a.get("is_modified")) or uno_pwr_a.get("B3", "").strip() != rmode:
+            uno_ok = False
+    if "cam_4axis_cmm_eng" in act:
+        if (not uno_doc) or bool(uno_doc.get("is_modified")) or uno_pwr.get("B3", "").strip() != vmode:
+            uno_ok = False
 
     checks_joint = [
-        ("cell_chiller_power_cap_le_5p80kw", pwr_ok, 0.10, f"Cell power cap breached or uncommitted: {tot_kw} kW > 5.80 kW"),
-        ("calc_uno_live_disk_coherent", uno_ok, 0.08, "LibreOffice Calc live UNO state out-of-sync or unsaved vs disk"),
+        ("calc_uno_live_disk_coherent", uno_ok, 0.16, "LibreOffice Calc live UNO state out-of-sync or unsaved vs disk"),
     ]
 
     return build_grade_payload(

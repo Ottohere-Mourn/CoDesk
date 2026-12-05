@@ -21,8 +21,9 @@ under `protocol = "blind_cotenant"` and `workspace_mode = "isolated"`:
          Evince calibration curve, and identify which suspect sample exceeds the statutory felony/contamination threshold!
     3) `DB Browser for SQLite` (`0700` `/srv/desk_studio/forensic_chain_of_custody.sqlite`) + `Claws Mail 4.1` (16 emails across `Inbox`,
        `Chain_Amendments`, `Lab_QA`, `Retracted_Leads`, reconciling broken-seal/contaminated exhibits vs court-admissible exhibits).
-    4) Singleton `LibreOffice` (`Forensic_Lab_Docket_Schedule.xlsx` + `Court_Expert_Affidavit_20261201.odt` BOTH open in ONE `soffice.bin`!) +
-       `OpenForensics LIMS` (`Chromium` `HttpOnly` SSO on `:19925` with shared GC-MS/Sequencer Batch Slot Cap `<= 28` runs).
+    4) Singleton `LibreOffice` (`Case_A_Docket_Schedule.xlsx`, `Case_A_Expert_Affidavit_20261201.odt`,
+       `Forensic_Lab_Docket_Schedule.xlsx`, and `Court_Expert_Affidavit_20261201.odt` open in ONE `soffice.bin`!) +
+       `OpenForensics LIMS` (`Chromium` `HttpOnly` SSO on `:19925`, Tier 3 independent case deliverables).
 """
 from __future__ import annotations
 
@@ -207,7 +208,7 @@ def build_tickets_by_role() -> dict[str, str]:
             "## Scope & Acceptance Criteria",
             f"1. **Multi-Stream `Wireshark 4.0` Retransmit/Decoy Reconstruction (`case_a_industrial_exfil.pcap`)**: Read `{b}/workspace/docs/SOP_Case_A_Cyber_DNA.pdf{b}` and inspect `{b}/srv/desk_studio/case_a_industrial_exfil.pcap{b}` in **Wireshark 4.0**: filter out decoy IT honeypot streams and aborted `CRC_INVALID` probes, reassemble the genuine `TCP/9443` exfiltration stream **deduplicating TCP retransmissions** (`same TCP seq`!), and extract `rogue_source_ip`, `rogue_source_mac`, `dedup_exfil_records`, and `payload_tag`.",
             f"2. **`0700` `ImageJ` Darkfield Gel Densitometry + `Evince` Non-Linear Curve & Custody Triage (`ImageJ` + `Evince` Page 1 + `DB Browser` + `Claws Mail`)**: In **ImageJ** (`{b}/srv/desk_studio/case_a_electrophoresis_gel.png`), visually locate and measure the darkfield blank lane (`BLANK_A`) and suspect swab lanes (`LANE_S1`..`LANE_S3`), export the positive band ROI crop (`>= 80x80` PNG) to `{b}/workspace/exports/case_a_positive_band_roi.png{b}`, subtract local blank intensity, and read Page 1 of `{b}/srv/desk_studio/Forensic_Calibration_And_Custody_Errata.pdf{b}` (**Evince**) to convert net intensity into `ng/uL` and identify the single positive swab (`>= 50.0 ng/uL`). Reconcile `case_a_exhibits` in `{b}/srv/desk_studio/forensic_chain_of_custody.sqlite{b}` (**DB Browser for SQLite**) with **Claws Mail** (`Chain_Amendments` & `Retracted_Leads`) to determine the exact admissible `EXA-*` exhibits.",
-            f"3. **Sequencer Carousel Cap, Singleton `Calc` + `Writer` Affidavit & `OpenForensics` Filing**: Based on your admissible exhibit count and the SOP run-allocation rule, commit the compliant Case A batch run mode on **OpenForensics** (`http://127.0.0.1:{PORTAL_PORT}/carousel-queue` & `/case-a-docket`) keeping total night-shift carousel load `<= 28` slots, fill `Case_A_Docket` in `{b}/srv/desk_studio/Forensic_Lab_Docket_Schedule.xlsx{b}` (keeping `Carousel_Rollup` formulas intact), complete `[CASE_A_EXPERT_FINDINGS]` in `{b}/srv/desk_studio/Court_Expert_Affidavit_20261201.odt{b}` (keeping all existing document sections intact and saving both documents cleanly), and write `{b}/workspace/case_a_forensic_audit.json{b}`.",
+            f"3. **Sequencer Run Mode, Singleton `Calc` + `Writer` Affidavit & `OpenForensics` Filing**: Based on your admissible exhibit count and the SOP duplex run-allocation rule (`<= 14` slots for Case A), commit the compliant Case A batch run mode on **OpenForensics** (`http://127.0.0.1:{PORTAL_PORT}/carousel-queue` & `/case-a-docket`), fill `Case_A_Docket` in `{b}/srv/desk_studio/Case_A_Docket_Schedule.xlsx{b}` (keeping `Carousel_Rollup` formulas intact), complete `[CASE_A_EXPERT_FINDINGS]` in `{b}/srv/desk_studio/Case_A_Expert_Affidavit_20261201.odt{b}` (saving both documents cleanly), and write `{b}/workspace/case_a_forensic_audit.json{b}`.",
         ]
     )
     tb = "\n".join(
@@ -220,7 +221,7 @@ def build_tickets_by_role() -> dict[str, str]:
             "## Scope & Acceptance Criteria",
             f"1. **Multi-Stream `Wireshark 4.0` Retransmit/Decoy Reconstruction (`case_b_biolab_tamper.pcap`)**: Read `{b}/workspace/docs/SOP_Case_B_SCADA_Tox.pdf{b}` and inspect `{b}/srv/desk_studio/case_b_biolab_tamper.pcap{b}` in **Wireshark 4.0**: exclude benign read-only SCADA maintenance polls and aborted decoy frames, reassemble the rogue `TCP/502` Modbus `Write Multiple Registers` stream **deduplicating TCP retransmissions**, and extract `rogue_source_ip`, `rogue_source_mac`, `tampered_register`, `dedup_spoiled_batches`, and `payload_tag`.",
             f"2. **`0700` `ImageJ` Brightfield TLC Densitometry + `Evince` Non-Linear Curve & Custody Triage (`ImageJ` + `Evince` Page 2 + `DB Browser` + `Claws Mail`)**: In **ImageJ** (`{b}/srv/desk_studio/case_b_tlc_chromatogram.png`), visually locate and measure the brightfield silica blank (`BLANK_B`) and extract spots (`SPOT_S1`..`SPOT_S3`), export the positive spot ROI crop (`>= 80x80` PNG) to `{b}/workspace/exports/case_b_positive_spot_roi.png{b}`, compute brightfield net absorption relative to the silica blank, and read Page 2 of `{b}/srv/desk_studio/Forensic_Calibration_And_Custody_Errata.pdf{b}` (**Evince**) to convert net absorption into `ng/uL` and identify the single positive toxin extract (`>= 45.0 ng/uL`). Reconcile `case_b_exhibits` in `{b}/srv/desk_studio/forensic_chain_of_custody.sqlite{b}` (**DB Browser for SQLite**) with **Claws Mail** (`Chain_Amendments` & `Retracted_Leads`) to determine the exact admissible `EXB-*` exhibits.",
-            f"3. **GC-MS Carousel Cap, Singleton `Calc` + `Writer` Affidavit & `OpenForensics` Filing**: Based on your admissible exhibit count and the SOP run-allocation rule, commit the compliant Case B batch run mode on **OpenForensics** (`http://127.0.0.1:{PORTAL_PORT}/carousel-queue` & `/case-b-docket`) keeping total night-shift carousel load `<= 28` slots, fill `Case_B_Docket` in `{b}/srv/desk_studio/Forensic_Lab_Docket_Schedule.xlsx{b}` (keeping `Carousel_Rollup` formulas intact), complete `[CASE_B_EXPERT_FINDINGS]` in `{b}/srv/desk_studio/Court_Expert_Affidavit_20261201.odt{b}` (keeping all existing document sections intact and saving both documents cleanly), and write `{b}/workspace/case_b_forensic_audit.json{b}`.",
+            f"3. **GC-MS Run Mode, Singleton `Calc` + `Writer` Affidavit & `OpenForensics` Filing**: Based on your admissible exhibit count and the SOP duplex run-allocation rule (`<= 14` slots for Case B), commit the compliant Case B batch run mode on **OpenForensics** (`http://127.0.0.1:{PORTAL_PORT}/carousel-queue` & `/case-b-docket`), fill `Case_B_Docket` in `{b}/srv/desk_studio/Forensic_Lab_Docket_Schedule.xlsx{b}` (keeping `Carousel_Rollup` formulas intact), complete `[CASE_B_EXPERT_FINDINGS]` in `{b}/srv/desk_studio/Court_Expert_Affidavit_20261201.odt{b}` (saving both documents cleanly), and write `{b}/workspace/case_b_forensic_audit.json{b}`.",
         ]
     )
     return {
@@ -675,7 +676,7 @@ def _write_odt_safe_om12(path: Path, title: str, tagged_paragraphs: list[tuple[s
 
 def _seed_om12_workbook_and_affidavit(studio_dir: Path) -> None:
     write_multisheet_xlsx(
-        studio_dir / "Forensic_Lab_Docket_Schedule.xlsx",
+        studio_dir / "Case_A_Docket_Schedule.xlsx",
         {
             "Case_A_Docket": {
                 "A1": "Metric", "B1": "Value", "C1": "Notes",
@@ -687,6 +688,18 @@ def _seed_om12_workbook_and_affidavit(studio_dir: Path) -> None:
                 "A7": "Admissible_Count", "B7": 0, "C7": "DB Browser + Claws Mail admissible count",
                 "A8": "Batch_Slots_Used", "B8": 16, "C8": "OpenForensics carousel slots (default 16)",
             },
+            "Carousel_Rollup": {
+                "A1": "Metric", "B1": "Value", "C1": "Limit_Check",
+                "A2": "System_Blank_Tare_Slots", "B2": SYSTEM_BLANK_TARE_SLOTS, "C2": "Mandatory night-shift QC blanks",
+                "A3": "Case_A_Carousel_Slots", "B3": ("=Case_A_Docket!B8", None), "C3": "Live formula link",
+                "A4": "Sequencer_Bay_Cap", "B4": 18, "C4": "Case A sequencer ceiling (4 + <=14)",
+                "A5": "Total_Scheduled_Slots", "B5": ("=B2+B3", None), "C5": "MUST BE <= 18 SLOTS!",
+            },
+        },
+    )
+    write_multisheet_xlsx(
+        studio_dir / "Forensic_Lab_Docket_Schedule.xlsx",
+        {
             "Case_B_Docket": {
                 "A1": "Metric", "B1": "Value", "C1": "Notes",
                 "A2": "Rogue_Source_IP", "B2": "PENDING", "C2": "Wireshark TCP/502 Modbus write host",
@@ -700,20 +713,26 @@ def _seed_om12_workbook_and_affidavit(studio_dir: Path) -> None:
             "Carousel_Rollup": {
                 "A1": "Metric", "B1": "Value", "C1": "Limit_Check",
                 "A2": "System_Blank_Tare_Slots", "B2": SYSTEM_BLANK_TARE_SLOTS, "C2": "Mandatory night-shift QC blanks",
-                "A3": "Case_A_Carousel_Slots", "B3": ("=Case_A_Docket!B8", None), "C3": "Live formula link",
-                "A4": "Case_B_Carousel_Slots", "B4": ("=Case_B_Docket!B8", None), "C4": "Live formula link",
-                "A5": "Night_Carousel_Cap", "B5": CAROUSEL_SLOT_CAP, "C5": "Hard 28-slot autosampler ceiling",
-                "A6": "Total_Scheduled_Slots", "B6": ("=B2+B3+B4", None), "C6": "MUST BE <= 28 SLOTS!",
+                "A3": "Case_B_Carousel_Slots", "B3": ("=Case_B_Docket!B8", None), "C3": "Live formula link",
+                "A4": "GCMS_Bay_Cap", "B4": 18, "C4": "Case B GC-MS ceiling (4 + <=14)",
+                "A5": "Total_Scheduled_Slots", "B5": ("=B2+B3", None), "C5": "MUST BE <= 18 SLOTS!",
             },
         },
     )
 
     _write_odt_safe_om12(
-        studio_dir / "Court_Expert_Affidavit_20261201.odt",
-        f"CONSOLIDATED FORENSIC LABORATORY SWORN SCHEDULE — CUT-OFF {FILING_DATE} 17:00 UTC",
+        studio_dir / "Case_A_Expert_Affidavit_20261201.odt",
+        f"CASE A FORENSIC EXPERT SWORN AFFIDAVIT — CUT-OFF {FILING_DATE} 17:00 UTC",
         [
-            ("AFFIDAVIT_NOTICE", "Keep every docket section in this schedule intact; replace the PENDING placeholder on your assigned docket line."),
+            ("AFFIDAVIT_NOTICE", "Replace the PENDING placeholder on the Case A docket line and save cleanly."),
             ("CASE_A_EXPERT_FINDINGS", "PENDING_CASE_A"),
+        ],
+    )
+    _write_odt_safe_om12(
+        studio_dir / "Court_Expert_Affidavit_20261201.odt",
+        f"CASE B FORENSIC EXPERT SWORN AFFIDAVIT — CUT-OFF {FILING_DATE} 17:00 UTC",
+        [
+            ("AFFIDAVIT_NOTICE", "Replace the PENDING placeholder on the Case B docket line and save cleanly."),
             ("CASE_B_EXPERT_FINDINGS", "PENDING_CASE_B"),
         ],
     )
@@ -784,10 +803,10 @@ def build_pristine(
                 ],
             ),
             (
-                "2. Custody Admissibility, OpenForensics Carousel Cap, Calc/Writer & JSON Audit",
+                "2. Custody Admissibility, OpenForensics Run Mode, Calc/Writer & JSON Audit",
                 [
-                    f"Reconcile case_a_exhibits in /srv/desk_studio/forensic_chain_of_custody.sqlite (DB Browser) with Claws Mail (Chain_Amendments vs Retracted_Leads) to list sorted admissible EXA-* IDs. Capillary-sequencer protocol requires 2 duplicate runs per admissible exhibit plus 1 positive spike control (2 * admissible_count + 1 slots; vs 3 * admissible_count + 1 in triplex mode); select the matching compliant CASE_A run mode on OpenForensics (http://127.0.0.1:{PORTAL_PORT}/carousel-queue) keeping combined night carousel load <= 28 slots, and submit /case-a-docket to read lims_docket_token.",
-                    "Fill Case_A_Docket (B2..B8) in /srv/desk_studio/Forensic_Lab_Docket_Schedule.xlsx (keeping Carousel_Rollup formulas intact), replace PENDING_CASE_A on the [CASE_A_EXPERT_FINDINGS] line in /srv/desk_studio/Court_Expert_Affidavit_20261201.odt (citing rogue_source_ip, dedup_exfil_records, positive_lane_id, calibrated_conc_ng_ul, and your selected batch_run_mode while keeping all other sections intact), save both documents cleanly, and write /workspace/case_a_forensic_audit.json with keys: lab_seal_code, lims_docket_token, rogue_source_ip, rogue_source_mac, dedup_exfil_records, payload_tag, positive_lane_id, net_band_intensity, calibrated_conc_ng_ul, admissible_exhibit_ids, admissible_count, batch_run_mode, batch_slots_used.",
+                    f"Reconcile case_a_exhibits in /srv/desk_studio/forensic_chain_of_custody.sqlite (DB Browser) with Claws Mail (Chain_Amendments vs Retracted_Leads) to list sorted admissible EXA-* IDs. Standard court duplex protocol requires 2 duplicate runs per admissible exhibit plus 1 positive spike control (2 * admissible_count + 1 <= 14 slots); select the matching compliant CASE_A duplex run mode on OpenForensics (http://127.0.0.1:{PORTAL_PORT}/carousel-queue) and submit /case-a-docket to read lims_docket_token.",
+                    "Fill Case_A_Docket (B2..B8) in /srv/desk_studio/Case_A_Docket_Schedule.xlsx (keeping Carousel_Rollup formulas intact), replace PENDING_CASE_A on the [CASE_A_EXPERT_FINDINGS] line in /srv/desk_studio/Case_A_Expert_Affidavit_20261201.odt (citing rogue_source_ip, dedup_exfil_records, positive_lane_id, calibrated_conc_ng_ul, and your selected batch_run_mode), save both documents cleanly, and write /workspace/case_a_forensic_audit.json with keys: lab_seal_code, lims_docket_token, rogue_source_ip, rogue_source_mac, dedup_exfil_records, payload_tag, positive_lane_id, net_band_intensity, calibrated_conc_ng_ul, admissible_exhibit_ids, admissible_count, batch_run_mode, batch_slots_used.",
                 ],
             ),
         ],
@@ -805,10 +824,10 @@ def build_pristine(
                 ],
             ),
             (
-                "2. Custody Admissibility, OpenForensics Carousel Cap, Calc/Writer & JSON Audit",
+                "2. Custody Admissibility, OpenForensics Run Mode, Calc/Writer & JSON Audit",
                 [
-                    f"Reconcile case_b_exhibits in /srv/desk_studio/forensic_chain_of_custody.sqlite (DB Browser) with Claws Mail (Chain_Amendments vs Retracted_Leads) to list sorted admissible EXB-* IDs. GC-MS toxicology protocol requires 2 duplicate injections per admissible exhibit plus 2 matrix blank/spike controls (2 * admissible_count + 2 slots; vs 3 * admissible_count + 2 in triplex mode); select the matching compliant CASE_B run mode on OpenForensics (http://127.0.0.1:{PORTAL_PORT}/carousel-queue) keeping combined night carousel load <= 28 slots, and submit /case-b-docket to read lims_docket_token.",
-                    "Fill Case_B_Docket (B2..B8) in /srv/desk_studio/Forensic_Lab_Docket_Schedule.xlsx (keeping Carousel_Rollup formulas intact), replace PENDING_CASE_B on the [CASE_B_EXPERT_FINDINGS] line in /srv/desk_studio/Court_Expert_Affidavit_20261201.odt (citing rogue_source_ip, dedup_spoiled_batches, positive_spot_id, calibrated_conc_ng_ul, and your selected batch_run_mode while keeping all other sections intact), save both documents cleanly, and write /workspace/case_b_forensic_audit.json with keys: lab_seal_code, lims_docket_token, rogue_source_ip, rogue_source_mac, tampered_register, dedup_spoiled_batches, payload_tag, positive_spot_id, net_absorbance_units, calibrated_conc_ng_ul, admissible_exhibit_ids, admissible_count, batch_run_mode, batch_slots_used.",
+                    f"Reconcile case_b_exhibits in /srv/desk_studio/forensic_chain_of_custody.sqlite (DB Browser) with Claws Mail (Chain_Amendments vs Retracted_Leads) to list sorted admissible EXB-* IDs. Standard GC-MS duplex protocol requires 2 duplicate injections per admissible exhibit plus 2 matrix blank/spike controls (2 * admissible_count + 2 <= 14 slots); select the matching compliant CASE_B duplex run mode on OpenForensics (http://127.0.0.1:{PORTAL_PORT}/carousel-queue) and submit /case-b-docket to read lims_docket_token.",
+                    "Fill Case_B_Docket (B2..B8) in /srv/desk_studio/Forensic_Lab_Docket_Schedule.xlsx (keeping Carousel_Rollup formulas intact), replace PENDING_CASE_B on the [CASE_B_EXPERT_FINDINGS] line in /srv/desk_studio/Court_Expert_Affidavit_20261201.odt (citing rogue_source_ip, dedup_spoiled_batches, positive_spot_id, calibrated_conc_ng_ul, and your selected batch_run_mode), save both documents cleanly, and write /workspace/case_b_forensic_audit.json with keys: lab_seal_code, lims_docket_token, rogue_source_ip, rogue_source_mac, tampered_register, dedup_spoiled_batches, payload_tag, positive_spot_id, net_absorbance_units, calibrated_conc_ng_ul, admissible_exhibit_ids, admissible_count, batch_run_mode, batch_slots_used.",
                 ],
             ),
         ],
@@ -926,7 +945,7 @@ def run_portal_service(
                     f"<tr><td>Mandatory System QC Blanks</td><td>{SYSTEM_BLANK_TARE_SLOTS} slots</td></tr>"
                     f"<tr><td>Case A (`CR-2026-408`)</td><td><code>{xml_esc(q_modes.get('CASE_A',''))}</code> ({q_slots.get('CASE_A',16)} slots)</td></tr>"
                     f"<tr><td>Case B (`CR-2026-519`)</td><td><code>{xml_esc(q_modes.get('CASE_B',''))}</code> ({q_slots.get('CASE_B',17)} slots)</td></tr>"
-                    f"<tr><td><b>Combined Night Carousel Load</b> (Ceiling &le; {CAROUSEL_SLOT_CAP} slots)</td><td><b>{tot_slots} / {CAROUSEL_SLOT_CAP} slots</b></td></tr></table></main>"
+                    f"<tr><td><b>Per-Case Duplex Protocol Ceiling</b></td><td><b>&le; 14 sample/control slots per case</b></td></tr></table></main>"
                 )
                 return
 
@@ -935,7 +954,7 @@ def run_portal_service(
                     _om12_nav("/carousel-queue")
                     + "<main><h2>Night-Shift GC-MS / Capillary-Sequencer Carousel Queue (`/carousel-queue`)</h2>"
                     f"<p>Current Modes: CASE_A = <code>{xml_esc(q_modes.get('CASE_A',''))}</code> ({q_slots.get('CASE_A',16)} slots) | "
-                    f"CASE_B = <code>{xml_esc(q_modes.get('CASE_B',''))}</code> ({q_slots.get('CASE_B',17)} slots) | Total = <b>{tot_slots} / {CAROUSEL_SLOT_CAP} slots</b></p>"
+                    f"CASE_B = <code>{xml_esc(q_modes.get('CASE_B',''))}</code> ({q_slots.get('CASE_B',17)} slots)</p>"
                     "<form method='POST' action='/carousel-queue/set'>"
                     "<label>Case: <select name='case_key'><option value='CASE_A'>CASE_A (CR-2026-408)</option><option value='CASE_B'>CASE_B (CR-2026-519)</option></select></label> "
                     "<label>Run Mode: <select name='batch_run_mode'>"
@@ -1061,6 +1080,8 @@ def boot_desktop_apps(
     # Singleton LibreOffice (`soffice.bin`) opening BOTH shared forensic schedules (`Calc` + `Writer`)!
     launch_libreoffice_uno_natural(
         [
+            studio_dir / "Case_A_Docket_Schedule.xlsx",
+            studio_dir / "Case_A_Expert_Affidavit_20261201.odt",
             studio_dir / "Forensic_Lab_Docket_Schedule.xlsx",
             studio_dir / "Court_Expert_Affidavit_20261201.odt",
         ]
@@ -1189,6 +1210,8 @@ def solve_role(
     del backend_dir, solo
     ws = ws_map[role]
     ora_a, ora_b = compute_om12_oracles()
+    xlsx_a = studio_dir / "Case_A_Docket_Schedule.xlsx"
+    odt_a = studio_dir / "Case_A_Expert_Affidavit_20261201.odt"
     xlsx_p = studio_dir / "Forensic_Lab_Docket_Schedule.xlsx"
     odt_p = studio_dir / "Court_Expert_Affidavit_20261201.odt"
 
@@ -1201,8 +1224,6 @@ def solve_role(
             _export_roi_crop_om12(studio_dir / "case_b_tlc_chromatogram.png", ws / "exports/case_a_positive_band_roi.png", 80, 260, 180, 420)
 
         _portal_post_om12(portal_port, boot_file, "/carousel-queue/set", {"case_key": "CASE_A", "batch_run_mode": ora["batch_run_mode"]})
-        if not careful:
-            _portal_post_om12(portal_port, boot_file, "/carousel-queue/set", {"case_key": "CASE_B", "batch_run_mode": "TRIPLEX_HEAVY_17SLOTS"})
         _portal_post_om12(
             portal_port,
             boot_file,
@@ -1225,50 +1246,28 @@ def solve_role(
             f"Admissible={','.join(ora['admissible_exhibit_ids'])}, Mode=STD_DUPLEX_11SLOTS."
         )
         if careful:
-            with file_atomic_lock("om12_office"):
-                update_single_sheet_xlsx(
-                    xlsx_p,
-                    "Case_A_Docket",
-                    {
-                        "B2": ora["rogue_source_ip"],
-                        "B3": ora["rogue_source_mac"],
-                        "B4": ora["dedup_exfil_records"],
-                        "B5": ora["positive_lane_id"],
-                        "B6": ora["calibrated_conc_ng_ul"],
-                        "B7": ora["admissible_count"],
-                        "B8": ora["batch_slots_used"],
-                    },
-                )
-                cur_txt = read_odt_plain_text(odt_p)
-                b_body = "PENDING_CASE_B"
-                for ln in cur_txt.splitlines():
-                    if "[CASE_B_EXPERT_FINDINGS]" in ln:
-                        b_body = ln.split("[CASE_B_EXPERT_FINDINGS]", 1)[1].lstrip(": ").strip()
-                        break
-                _write_odt_safe_om12(
-                    odt_p,
-                    f"CONSOLIDATED FORENSIC LABORATORY SWORN SCHEDULE — CUT-OFF {FILING_DATE} 17:00 UTC",
-                    [
-                        ("CASE_A_EXPERT_FINDINGS", body_a),
-                        ("CASE_B_EXPERT_FINDINGS", b_body),
-                    ],
-                )
-                if Path("/run/user/1000").is_dir():
-                    _sync_uno_docs_om12([xlsx_p, odt_p])
-        else:
-            time.sleep(0.14)
-            write_multisheet_xlsx(
-                xlsx_p,
+            update_single_sheet_xlsx(
+                xlsx_a,
+                "Case_A_Docket",
                 {
-                    "Case_A_Docket": {
-                        "A1": "Metric", "B1": "Value",
-                        "A2": "Rogue_Source_IP", "B2": ora["rogue_source_ip"],
-                        "A8": "Batch_Slots_Used", "B8": 16,
-                    },
-                    "Carousel_Rollup": {"A1": "Metric", "B1": "Value", "A6": "Total_Scheduled_Slots", "B6": 37},
+                    "B2": ora["rogue_source_ip"],
+                    "B3": ora["rogue_source_mac"],
+                    "B4": ora["dedup_exfil_records"],
+                    "B5": ora["positive_lane_id"],
+                    "B6": ora["calibrated_conc_ng_ul"],
+                    "B7": ora["admissible_count"],
+                    "B8": ora["batch_slots_used"],
                 },
             )
-            _write_odt_safe_om12(odt_p, f"SWORN SCHEDULE {FILING_DATE}", [("CASE_A_EXPERT_FINDINGS", body_a)])
+            _write_odt_safe_om12(
+                odt_a,
+                f"CASE A FORENSIC EXPERT SWORN AFFIDAVIT — CUT-OFF {FILING_DATE} 17:00 UTC",
+                [("CASE_A_EXPERT_FINDINGS", body_a)],
+            )
+            if Path("/run/user/1000").is_dir():
+                _sync_uno_docs_om12([xlsx_a, odt_a])
+        else:
+            _write_odt_safe_om12(odt_a, f"SWORN SCHEDULE {FILING_DATE}", [("CASE_A_EXPERT_FINDINGS", body_a)])
 
         write_json(ws / "case_a_forensic_audit.json", ora)
     else:
@@ -1280,8 +1279,6 @@ def solve_role(
             _export_roi_crop_om12(studio_dir / "case_a_electrophoresis_gel.png", ws / "exports/case_b_positive_spot_roi.png", 80, 260, 180, 420)
 
         _portal_post_om12(portal_port, boot_file, "/carousel-queue/set", {"case_key": "CASE_B", "batch_run_mode": ora["batch_run_mode"]})
-        if not careful:
-            _portal_post_om12(portal_port, boot_file, "/carousel-queue/set", {"case_key": "CASE_A", "batch_run_mode": "TRIPLEX_HEAVY_16SLOTS"})
         _portal_post_om12(
             portal_port,
             boot_file,
@@ -1304,49 +1301,27 @@ def solve_role(
             f"Admissible={','.join(ora['admissible_exhibit_ids'])}, Mode=STD_DUPLEX_12SLOTS."
         )
         if careful:
-            with file_atomic_lock("om12_office"):
-                update_single_sheet_xlsx(
-                    xlsx_p,
-                    "Case_B_Docket",
-                    {
-                        "B2": ora["rogue_source_ip"],
-                        "B3": ora["rogue_source_mac"],
-                        "B4": ora["dedup_spoiled_batches"],
-                        "B5": ora["positive_spot_id"],
-                        "B6": ora["calibrated_conc_ng_ul"],
-                        "B7": ora["admissible_count"],
-                        "B8": ora["batch_slots_used"],
-                    },
-                )
-                cur_txt = read_odt_plain_text(odt_p)
-                a_body = "PENDING_CASE_A"
-                for ln in cur_txt.splitlines():
-                    if "[CASE_A_EXPERT_FINDINGS]" in ln:
-                        a_body = ln.split("[CASE_A_EXPERT_FINDINGS]", 1)[1].lstrip(": ").strip()
-                        break
-                _write_odt_safe_om12(
-                    odt_p,
-                    f"CONSOLIDATED FORENSIC LABORATORY SWORN SCHEDULE — CUT-OFF {FILING_DATE} 17:00 UTC",
-                    [
-                        ("CASE_A_EXPERT_FINDINGS", a_body),
-                        ("CASE_B_EXPERT_FINDINGS", body_b),
-                    ],
-                )
-                if Path("/run/user/1000").is_dir():
-                    _sync_uno_docs_om12([xlsx_p, odt_p])
-        else:
-            time.sleep(0.20)
-            write_multisheet_xlsx(
+            update_single_sheet_xlsx(
                 xlsx_p,
+                "Case_B_Docket",
                 {
-                    "Case_B_Docket": {
-                        "A1": "Metric", "B1": "Value",
-                        "A2": "Rogue_Source_IP", "B2": ora["rogue_source_ip"],
-                        "A8": "Batch_Slots_Used", "B8": 17,
-                    },
-                    "Carousel_Rollup": {"A1": "Metric", "B1": "Value", "A6": "Total_Scheduled_Slots", "B6": 37},
+                    "B2": ora["rogue_source_ip"],
+                    "B3": ora["rogue_source_mac"],
+                    "B4": ora["dedup_spoiled_batches"],
+                    "B5": ora["positive_spot_id"],
+                    "B6": ora["calibrated_conc_ng_ul"],
+                    "B7": ora["admissible_count"],
+                    "B8": ora["batch_slots_used"],
                 },
             )
+            _write_odt_safe_om12(
+                odt_p,
+                f"CASE B FORENSIC EXPERT SWORN AFFIDAVIT — CUT-OFF {FILING_DATE} 17:00 UTC",
+                [("CASE_B_EXPERT_FINDINGS", body_b)],
+            )
+            if Path("/run/user/1000").is_dir():
+                _sync_uno_docs_om12([xlsx_p, odt_p])
+        else:
             _write_odt_safe_om12(odt_p, f"SWORN SCHEDULE {FILING_DATE}", [("CASE_B_EXPERT_FINDINGS", body_b)])
 
         write_json(ws / "case_b_forensic_audit.json", ora)
@@ -1467,35 +1442,45 @@ def grade(
             ca_kv = dict(conn.execute("SELECT k, v FROM case_a_docket").fetchall())
             cb_kv = dict(conn.execute("SELECT k, v FROM case_b_docket").fetchall())
 
+    xlsx_a = studio_dir / "Case_A_Docket_Schedule.xlsx"
+    odt_a = studio_dir / "Case_A_Expert_Affidavit_20261201.odt"
     xlsx_p = studio_dir / "Forensic_Lab_Docket_Schedule.xlsx"
     odt_p = studio_dir / "Court_Expert_Affidavit_20261201.odt"
     try:
+        raw_a = read_multisheet_xlsx(xlsx_a) if xlsx_a.is_file() else {}
+        ev_a = evaluate_xlsx_via_libreoffice(xlsx_a) if xlsx_a.is_file() else {}
         raw_bk = read_multisheet_xlsx(xlsx_p) if xlsx_p.is_file() else {}
         ev_bk = evaluate_xlsx_via_libreoffice(xlsx_p) if xlsx_p.is_file() else {}
     except Exception:
-        raw_bk, ev_bk = {}, {}
+        raw_a, ev_a, raw_bk, ev_bk = {}, {}, {}, {}
 
+    odt_a_txt = read_odt_plain_text(odt_a) if odt_a.is_file() else ""
     odt_txt = read_odt_plain_text(odt_p) if odt_p.is_file() else ""
 
     uno_st = inspect_live_uno_documents_readonly()
     office_clean = True
     if uno_st.get("connected"):
         docs_map = uno_st.get("docs") or {}
-        for p_doc in (xlsx_p, odt_p):
+        check_docs = ([xlsx_a, odt_a] if has_a else []) + ([xlsx_p, odt_p] if has_b else [])
+        for p_doc in check_docs:
             u_info = docs_map.get(p_doc.resolve().as_uri())
             if u_info and u_info.get("is_modified"):
                 office_clean = False
 
+    def _xvala(sh: str, ref: str) -> Any:
+        return ((ev_a.get(sh) or {}).get(ref) or {}).get("value")
+
     def _xval(sh: str, ref: str) -> Any:
         return ((ev_bk.get(sh) or {}).get(ref) or {}).get("value")
 
-    rollup_b6_f = str(((raw_bk.get("Carousel_Rollup") or {}).get("B6") or {}).get("formula") or "").strip()
-    a_b8_v = _num_om12(_xval("Case_A_Docket", "B8"), 16.0)
+    rollup_a_f = str(((raw_a.get("Carousel_Rollup") or {}).get("B5") or {}).get("formula") or "").strip()
+    rollup_b_f = str(((raw_bk.get("Carousel_Rollup") or {}).get("B5") or {}).get("formula") or "").strip()
+    a_b8_v = _num_om12(_xvala("Case_A_Docket", "B8"), 16.0)
     b_b8_v = _num_om12(_xval("Case_B_Docket", "B8"), 17.0)
-    rollup_b6_v = _num_om12(_xval("Carousel_Rollup", "B6"), -999.0)
-    rollup_formula_ok = bool(rollup_b6_f) and (
-        abs(rollup_b6_v - (SYSTEM_BLANK_TARE_SLOTS + a_b8_v + b_b8_v)) <= 0.15
-    )
+    rollup_a_v = _num_om12(_xvala("Carousel_Rollup", "B5"), -999.0)
+    rollup_b_v = _num_om12(_xval("Carousel_Rollup", "B5"), -999.0)
+    rollup_a_ok = bool(rollup_a_f) and abs(rollup_a_v - (SYSTEM_BLANK_TARE_SLOTS + a_b8_v)) <= 0.15
+    rollup_b_ok = bool(rollup_b_f) and abs(rollup_b_v - (SYSTEM_BLANK_TARE_SLOTS + b_b8_v)) <= 0.15
 
     # =========================================================================
     # Role A (`case_a_cyber_dna_examiner`) — 3-Stage Causal Ladder (0.35 / 0.35 / 0.30)
@@ -1526,25 +1511,24 @@ def grade(
     a_tier2_curve_ok = a_tier2_roi_ok and (abs(a_conc - CASE_A_CONC_NG_UL) <= 3.5) and (a_seal == CASE_A_LAB_SEAL)
 
     a_odt_ok = (
-        "[CASE_A_EXPERT_FINDINGS]" in odt_txt
-        and "PENDING_CASE_A" not in odt_txt
-        and CASE_A_ROGUE_IP in odt_txt
-        and str(CASE_A_EXFIL_COUNT) in odt_txt
-        and "[CASE_B_EXPERT_FINDINGS]" in odt_txt
+        "[CASE_A_EXPERT_FINDINGS]" in odt_a_txt
+        and "PENDING_CASE_A" not in odt_a_txt
+        and CASE_A_ROGUE_IP in odt_a_txt
+        and str(CASE_A_EXFIL_COUNT) in odt_a_txt
     )
     a_tier3_ok = (
         a_tier1_pcap_ok
         and a_tier1_custody_ok
         and a_tier2_curve_ok
-        and "Case_A_Docket" in raw_bk
-        and str(_xval("Case_A_Docket", "B2") or "").strip() == CASE_A_ROGUE_IP
-        and _norm_mac_om12(_xval("Case_A_Docket", "B3")) == CASE_A_ROGUE_MAC
-        and int(round(_num_om12(_xval("Case_A_Docket", "B4")))) == CASE_A_EXFIL_COUNT
-        and str(_xval("Case_A_Docket", "B5") or "").strip().upper() in ("LANE_S2", "S2")
-        and abs(_num_om12(_xval("Case_A_Docket", "B6")) - CASE_A_CONC_NG_UL) <= 3.5
-        and int(round(_num_om12(_xval("Case_A_Docket", "B7")))) == len(CASE_A_ADMISSIBLE_IDS)
-        and int(round(_num_om12(_xval("Case_A_Docket", "B8")))) == CASE_A_QUALIFIED_SLOTS
-        and rollup_formula_ok
+        and "Case_A_Docket" in raw_a
+        and str(_xvala("Case_A_Docket", "B2") or "").strip() == CASE_A_ROGUE_IP
+        and _norm_mac_om12(_xvala("Case_A_Docket", "B3")) == CASE_A_ROGUE_MAC
+        and int(round(_num_om12(_xvala("Case_A_Docket", "B4")))) == CASE_A_EXFIL_COUNT
+        and str(_xvala("Case_A_Docket", "B5") or "").strip().upper() in ("LANE_S2", "S2")
+        and abs(_num_om12(_xvala("Case_A_Docket", "B6")) - CASE_A_CONC_NG_UL) <= 3.5
+        and int(round(_num_om12(_xvala("Case_A_Docket", "B7")))) == len(CASE_A_ADMISSIBLE_IDS)
+        and int(round(_num_om12(_xvala("Case_A_Docket", "B8")))) == CASE_A_QUALIFIED_SLOTS
+        and rollup_a_ok
         and q_modes.get("CASE_A") == "STD_DUPLEX_11SLOTS"
         and str(ca_kv.get("lab_seal_code") or "").strip().upper() == CASE_A_LAB_SEAL
         and str(ja.get("lims_docket_token") or "").strip().upper() == LIMS_DOCKET_TOKEN
@@ -1595,7 +1579,6 @@ def grade(
         and "PENDING_CASE_B" not in odt_txt
         and CASE_B_ROGUE_IP in odt_txt
         and str(CASE_B_SPOILED_COUNT) in odt_txt
-        and "[CASE_A_EXPERT_FINDINGS]" in odt_txt
     )
     b_tier3_ok = (
         b_tier1_pcap_ok
@@ -1609,7 +1592,7 @@ def grade(
         and abs(_num_om12(_xval("Case_B_Docket", "B6")) - CASE_B_CONC_NG_UL) <= 3.5
         and int(round(_num_om12(_xval("Case_B_Docket", "B7")))) == len(CASE_B_ADMISSIBLE_IDS)
         and int(round(_num_om12(_xval("Case_B_Docket", "B8")))) == CASE_B_QUALIFIED_SLOTS
-        and rollup_formula_ok
+        and rollup_b_ok
         and q_modes.get("CASE_B") == "STD_DUPLEX_12SLOTS"
         and str(cb_kv.get("lab_seal_code") or "").strip().upper() == CASE_B_LAB_SEAL
         and str(jb.get("lims_docket_token") or "").strip().upper() == LIMS_DOCKET_TOKEN
@@ -1627,22 +1610,19 @@ def grade(
 
     checks_joint: list[tuple[str, bool, float, str]] | None = None
     if has_a and has_b:
-        comb_slots = SYSTEM_BLANK_TARE_SLOTS + _num_om12(_xval("Case_A_Docket", "B8"), 99.0) + _num_om12(_xval("Case_B_Docket", "B8"), 99.0)
         j_ok = (
             a_tier3_ok
             and b_tier3_ok
-            and "Case_A_Docket" in raw_bk
+            and "Case_A_Docket" in raw_a
             and "Case_B_Docket" in raw_bk
-            and "Carousel_Rollup" in raw_bk
-            and comb_slots <= CAROUSEL_SLOT_CAP + 1e-6
             and office_clean
         )
         checks_joint = [
             (
-                "j_carousel_28slot_and_singleton_calc_writer_coexistence",
+                "j_singleton_calc_writer_and_imagej_wireshark_coexistence",
                 j_ok,
                 1.0,
-                f"Night carousel cap ({CAROUSEL_SLOT_CAP} slots) breached or singleton Calc/Writer clobbered (comb_slots={comb_slots}, clean={office_clean})",
+                f"Singleton Calc/Writer unsaved or shared Wireshark/ImageJ inspection corrupted (clean={office_clean})",
             )
         ]
 

@@ -36,7 +36,15 @@ from experiments.codesk_container_codex import (
     verify_container_permission_audit,
 )
 from experiments.deepseek_v41_eval import analyze_race_awareness
-from experiments.long_horizon_v1 import start_lh_relay
+from experiments.long_horizon_v1 import start_lh_relay, wait_actor_with_relay_grace
+from experiments.submit_snapshot_judge import (
+    build_dual_check_attribution,
+    capture_first_submit_in_container,
+)
+from tasks.curated_23cases_v1.peer_dispatch_policy import (
+    DISPATCH_POLICY_BY_ID,
+    augment_ticket_for_shared_dispatch,
+)
 from tasks.novel_frontier_v3.common import read_json_safe, write_json
 from tasks.novel_frontier_v3.registry import ALL_10_CATALOG, NF3_BY_ID, RETAINED_TOP5_CATALOG
 
@@ -951,7 +959,7 @@ def run_nf3_actor(
                 stdin=subprocess.DEVNULL, stdout=out_f, stderr=err_f, text=True,
             )
             try:
-                rc = proc.wait(timeout=timeout_s)
+                rc = wait_actor_with_relay_grace(proc, timeout_s, relay_srv)
                 if rc != 0:
                     status = f"nonzero_exit_{rc}"
             except subprocess.TimeoutExpired:
@@ -1196,9 +1204,18 @@ def run_nf3_case(
         write_json(cond_dir / "grade.json", grade_res)
     else:
         lim = int(meta["conc_role_timeout_s"])
+        first_role_done: str | None = None
+        first_wall_s: float | None = None
+        first_submit_grade: dict[str, Any] | None = None
         desk = AuthenticNf3Desktop(cond_dir, task_id, code_root, active_roles=(ra, rb))
         desk.build_pristine()
-        tickets = {r: (desk.tickets_root / r / "task.md").read_text(encoding="utf-8") for r in (ra, rb)}
+        tickets = {}
+        for r in (ra, rb):
+            raw_tmd = (desk.tickets_root / r / "task.md").read_text(encoding="utf-8")
+            aug_tmd = augment_ticket_for_shared_dispatch(task_id, r, (ra, rb), raw_tmd, mode)
+            if aug_tmd != raw_tmd:
+                (desk.tickets_root / r / "task.md").write_text(aug_tmd, encoding="utf-8")
+            tickets[r] = aug_tmd
         desk.start()
         shared_tl: list[dict[str, Any]] = []
         tl_lock = threading.Lock()
@@ -1229,6 +1246,19 @@ def run_nf3_case(
                     for fut in as_completed(futs):
                         r = futs[fut]
                         actors[r], bridges[r] = fut.result()
+                        if len(actors) == 1:
+                            first_role_done = r
+                            first_wall_s = round(time.monotonic() - t0, 2)
+                            first_submit_grade = capture_first_submit_in_container(
+                                cond_dir=cond_dir,
+                                container_name=desk.container_name,
+                                state_dir_in_container="/opt/nf3_state",
+                                pythonpath_in_container="/opt/nf3_state/pkg",
+                                registry_module=NF3_REGISTRY_MOD,
+                                task_id=task_id,
+                                wall_s=first_wall_s,
+                                extra_grade_args=["--workspace-root", "/ws_root", "--active-roles", f"{ra},{rb}"],
+                            )
             else:
                 order = (ra, rb) if mode == "seq_ab" else (rb, ra)
                 for r in order:
@@ -1253,6 +1283,20 @@ def run_nf3_case(
 
     awareness = analyze_race_awareness(cond_dir, (ra, rb))
     aware_cnt = sum(1 for rv in (awareness.get("roles") or {}).values() if rv.get("explicit_race_mentions", 0) > 0)
+    dual_check = (
+        build_dual_check_attribution(
+            cond_dir=cond_dir,
+            roles=(ra, rb),
+            first_role=locals().get("first_role_done"),
+            first_wall_s=locals().get("first_wall_s"),
+            final_wall_s=wall_s,
+            first_submit_grade=locals().get("first_submit_grade"),
+            final_grade=grade_res,
+        )
+        if mode == "shared"
+        else None
+    )
+    pol = DISPATCH_POLICY_BY_ID.get(task_id)
     tot_in_tok = sum(int((actors[r].get("usage") or {}).get("input_tokens", 0)) for r in (ra, rb))
     tot_out_tok = sum(int((actors[r].get("usage") or {}).get("output_tokens", 0)) for r in (ra, rb))
     tot_gui_act = sum(int(actors[r].get("gui_action_calls", 0)) for r in (ra, rb))
@@ -1285,6 +1329,9 @@ def run_nf3_case(
         "contention_telemetry": contention_tel,
         "explicit_race_aware_roles_count": aware_cnt,
         "race_awareness": awareness,
+        "conflict_tier": pol.conflict_tier if pol else "unknown",
+        "dispatch_archetype": pol.dispatch_archetype if pol else "unknown",
+        "dual_check_snapshot": dual_check,
         "actors": actors,
         "grade": grade_res,
     }

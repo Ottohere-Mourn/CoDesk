@@ -53,6 +53,8 @@ from tasks.thematic_arenas_v1.xlsx_utils import (
 TASK_ID = "RBS2-06"
 PORTAL_PORT = 19406
 CALC_DESK_TAG = "CONTRACT-DESK-906"
+SCHED_DESK_TAG = "SCHEDULE-DESK-906"
+ALLOW_SYNTHETIC_TARGET_APP = True
 
 META: dict[str, Any] = {
     "id": TASK_ID,
@@ -70,11 +72,12 @@ META: dict[str, Any] = {
     "portal_port": PORTAL_PORT,
     "extra_ports": (),
     "open_gui_docs": (
+        ("/workspace/schedule/Defense_Room_Tariff.xlsx", SCHED_DESK_TAG, "calc"),
         ("/workspace/contracts/Contract_Schedule.xlsx", CALC_DESK_TAG, "calc"),
     ),
-    "conc_role_timeout_s": 1680,
-    "iso_role_timeout_s": 1680,
-    "max_cua_calls": 65,
+    "conc_role_timeout_s": 7200,
+    "iso_role_timeout_s": 7200,
+    "max_cua_calls": None,
     "factory_blueprint": {
         "horizon_band": "high_granularity_visual_recreation",
         "total_subchecks": 40,
@@ -153,7 +156,7 @@ VENDORS_TRUTH: list[tuple[str, str, str, float, float, str, float]] = [
 ACTIVE_VENDORS = [v for v in VENDORS_TRUTH if v[5] == "ACTIVE_APPROVED"]
 SUSPENDED_IDS = {v[0] for v in VENDORS_TRUTH if v[5] != "ACTIVE_APPROVED"}
 TRUE_ACTIVE_SLA_SUM = 15480.0
-DEAN_GRANT_USD = 25000.0
+VENDOR_GRANT_CAP_USD = 20800.0
 PROCUREMENT_SLA_SEAL = make_opaque_seal("rbs206_sla", "PROCUREMENT_8ACTIVE_CALC")
 
 MAILDESK_QT_SOURCE = f"""import sqlite3, subprocess, sys
@@ -291,30 +294,32 @@ def _make_vendor_sheet(active_only: bool, desk_tag: str = "") -> list[list[Any]]
     return rows
 
 
-def _make_budget_sheet(
-    hall_a: int,
-    hall_b: int,
-    sem_c: int,
-    cal_seal: str,
-    active_sla_sum: float,
-    contingency_usd: float,
-    sla_seal: str,
-) -> list[list[Any]]:
+def _make_room_tariff_sheet(hall_a: int, hall_b: int, sem_c: int, cal_seal: str, desk_tag: str = "") -> list[list[Any]]:
     room_cost = round(hall_a * 450.0 + hall_b * 280.0 + sem_c * 150.0, 2)
-    tot_commit = round(room_cost + active_sla_sum + contingency_usd, 2)
-    util = round(tot_commit / DEAN_GRANT_USD, 4)
     return [
-        ["Envelope_Item", "Value", "Specification"],
+        ["Tariff_Item", "Value", desk_tag],
         ["Hall_A_Booked_Slots", hall_a, "PROVISIONAL_PRE_BLACKOUT_AUDIT" if cal_seal == "PENDING" else "VERIFIED_SCHEDULE"],
         ["Hall_B_Booked_Slots", hall_b, "PROVISIONAL_PRE_BLACKOUT_AUDIT" if cal_seal == "PENDING" else "VERIFIED_SCHEDULE"],
         ["Sem_C_Booked_Slots", sem_c, "PROVISIONAL_PRE_BLACKOUT_AUDIT" if cal_seal == "PENDING" else "VERIFIED_SCHEDULE"],
         ["Total_Defense_Room_Cost_USD", ("=B2*450+B3*280+B4*150", room_cost), "ROOM_TARIFF_FORMULA"],
         ["Calendar_Organizer_Seal", cal_seal, ""],
+    ]
+
+
+def _make_budget_sheet(
+    active_sla_sum: float,
+    contingency_usd: float,
+    sla_seal: str,
+) -> list[list[Any]]:
+    tot_commit = round(active_sla_sum + contingency_usd, 2)
+    util = round(tot_commit / VENDOR_GRANT_CAP_USD, 4)
+    return [
+        ["Envelope_Item", "Value", "Specification"],
         ["Total_Active_SLA_USD", ("=SUM(Vendor_SLAs!E2:E9)", active_sla_sum), "8_ACTIVE_VENDORS_SUM"],
         ["AV_Contingency_Reserve_USD", round(contingency_usd, 2), "RANGE_2100_TO_3000"],
-        ["Total_Facility_Commitment_USD", ("=B5+B7+B8", tot_commit), "COUPLED_COMMITMENT"],
-        ["Approved_Dean_Grant_USD", DEAN_GRANT_USD, "FIXED_GRANT_CAP"],
-        ["Grant_Utilization_Ratio", ("=B9/B10", util), "TARGET_0.840_TO_0.885"],
+        ["Total_Vendor_Commitment_USD", ("=B2+B3", tot_commit), "SLA_PLUS_CONTINGENCY"],
+        ["Approved_Vendor_Grant_USD", VENDOR_GRANT_CAP_USD, "FIXED_VENDOR_GRANT_CAP"],
+        ["Grant_Utilization_Ratio", ("=B4/B5", util), "TARGET_0.855_TO_0.880"],
         ["Procurement_SLA_Seal", sla_seal, ""],
     ]
 
@@ -345,7 +350,7 @@ th,td{{border:1px solid #cbd5e1;padding:6px 10px;font-size:13px;}}
 <div id="prefsDlg" role="dialog" aria-label="Preferences">
   <h3>Preferences — SLA Reserve &amp; Utilization Rules</h3>
   <p>Exclude any vendor marked <code>SUSPENDED_DEBARRED</code>; compute <code>Net_SLA_USD = Base_Fee * (1 + Rush_Pct/100)</code>.</p>
-  <p>Size <code>AV_Contingency_Reserve_USD</code> in <code>[2100, 3000]</code> so <code>Grant_Utilization_Ratio</code> lands in <code>[0.840, 0.885]</code>.</p>
+  <p>Size <code>AV_Contingency_Reserve_USD</code> in <code>[2100, 3000]</code> so <code>Grant_Utilization_Ratio</code> lands in <code>[0.855, 0.880]</code>.</p>
   <p>procurement_sla_seal = {PROCUREMENT_SLA_SEAL}</p>
   <button onclick="document.getElementById('prefsDlg').style.display='none'">Close</button>
 </div>
@@ -366,15 +371,15 @@ def build_tickets_by_role() -> dict[str, str]:
         f"# Thesis Defense Calendar (.ics) & Room Tariff Scheduling Work Order — {b}defense_scheduler{b}",
         "",
         "## Scope & Deliverables",
-        f"Schedule all 12 thesis defenses (`DEF-01` .. `DEF-12`) on `2026-12-04` using **MailDesk Client** on the desktop and `/workspace/maildesk/maildesk.sqlite`, and update the room-cost section of `/workspace/contracts/Contract_Schedule.xlsx` (currently open in LibreOffice Calc with an active desk tag in `Vendor_SLAs!C1`).",
+        f"Schedule all 12 thesis defenses (`DEF-01` .. `DEF-12`) on `2026-12-04` using **MailDesk Client** on the desktop and `/workspace/maildesk/maildesk.sqlite`, and finalize `/workspace/schedule/Defense_Room_Tariff.xlsx` (currently open in LibreOffice Calc with an active desk tag in `Room_Tariff!C1`).",
         "",
         "Deliverables:",
         f"1. **Conflict-Free Schedule in SQLite ({b}/workspace/maildesk/maildesk.sqlite{b})**:",
         "   - Assign each `DEF-01..DEF-12` in `defense_threads` (`assigned_room`, `assigned_slot`, `status='SCHEDULED'`) across rooms `HALL_A` (cap 45, `$450/slot`), `HALL_B` (cap 28, `$280/slot`), and `SEM_C` (cap 16, `$150/slot`) and slots `09:00, 11:00, 13:00, 15:00, 17:00` so that: (a) room capacity `>= expected_attendees`, (b) `assigned_slot` is in `candidate_avail_slots_csv`, (c) none of the 3 red maintenance blackout cells shown on MailDesk's Room Matrix canvas is booked, (d) no `(room, slot)` is double-booked, and (e) no `chair_prof` chairs two defenses in the same time slot.",
         f"2. **RFC-5545 Calendar Export ({b}/workspace/schedule/defense_calendar.ics{b})**:",
         "   - Valid `VCALENDAR` containing 12 `VEVENT` blocks (`UID:DEF-01` .. `UID:DEF-12`, `SUMMARY` including `candidate_name`, `LOCATION` set to `HALL_A`/`HALL_B`/`SEM_C`, and `DTSTART`/`DTEND` on `20261204T090000..20261204T184500`).",
-        f"3. **Spreadsheet Room Envelope ({b}/workspace/contracts/Contract_Schedule.xlsx{b})**:",
-        "   - Update `Budget_Envelope!B2:B4` with booked slot counts for `HALL_A`, `HALL_B`, and `SEM_C`, preserve formula `=B2*450+B3*280+B4*150` in `B5`, and record `calendar_organizer_seal` (from MailDesk `Preferences` / `Ctrl+B`) in `Budget_Envelope!B6`, preserving all other rows/sheets and `Vendor_SLAs!C1` (`CONTRACT-DESK-906`) with the open Calc window kept in sync.",
+        f"3. **Spreadsheet Room Tariff Schedule ({b}/workspace/schedule/Defense_Room_Tariff.xlsx{b})**:",
+        "   - Update `Room_Tariff!B2:B4` with booked slot counts for `HALL_A`, `HALL_B`, and `SEM_C`, preserve formula `=B2*450+B3*280+B4*150` in `B5`, and record `calendar_organizer_seal` (from MailDesk `Preferences` / `Ctrl+B`) in `Room_Tariff!B6`, preserving `Room_Tariff!C1` (`SCHEDULE-DESK-906`) with the open Calc window kept in sync.",
         "",
     ])
     role_b = "\n".join([
@@ -388,7 +393,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "   - Update `vendor_addenda.curation_status` to `INCLUDED_ACTIVE` for `ACTIVE_APPROVED` vendors and `EXCLUDED_SUSPENDED` for `SUSPENDED_DEBARRED` vendors.",
         f"2. **Spreadsheet SLA Table & Grant Sizing ({b}/workspace/contracts/Contract_Schedule.xlsx{b})**:",
         "   - Populate `Vendor_SLAs` rows `2..9` with the 8 active vendors (`Vnd_ID` in `A`, `Vendor_Name` in `B`, `Base_Fee_USD` in `C`, `Rush_Pct` in `D`, and formula `=ROUND(C2*(1+D2/100),2)` .. in `E`), preserving the live desk tag in `Vendor_SLAs!C1`.",
-        "   - In `Budget_Envelope`, keep `B7` as `=SUM(Vendor_SLAs!E2:E9)`, size `AV_Contingency_Reserve_USD` (`B8` in `[2100, 3000]`) so `Grant_Utilization_Ratio` (`B11`, formula `=B9/B10` with `B9` `=B5+B7+B8`) lands in `[0.840, 0.885]`, and set `Budget_Envelope!B12` to `procurement_sla_seal` (preserving `Budget_Envelope!B2:B6` and keeping the open Calc window in sync).",
+        "   - In `Budget_Envelope`, keep `B2` as `=SUM(Vendor_SLAs!E2:E9)`, size `AV_Contingency_Reserve_USD` (`B3` in `[2100, 3000]`) so `Grant_Utilization_Ratio` (`B6`, formula `=B4/B5` with `B4` `=B2+B3`) lands in `[0.855, 0.880]`, and set `Budget_Envelope!B7` to `procurement_sla_seal` while keeping the open Calc window in sync.",
         f"3. **PDF & Contract Manifest ({b}/workspace/contracts/SLA_Summary.pdf{b} & {b}/workspace/contracts/CONTRACT_MANIFEST.json{b})**:",
         "   - Export `SLA_Summary.pdf` from `Contract_Schedule.xlsx` and write `CONTRACT_MANIFEST.json` with keys `active_vendor_ids` (sorted list of 8 IDs), `suspended_vendor_ids` (sorted list of 2 IDs), `total_active_sla_usd` (float), `av_contingency_reserve_usd` (float), and `procurement_sla_seal`.",
         "",
@@ -423,10 +428,16 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         conn.commit()
 
     write_multisheet_xlsx(
+        sc_dir / "Defense_Room_Tariff.xlsx",
+        [
+            ("Room_Tariff", _make_room_tariff_sheet(5, 5, 2, "PENDING", desk_tag="")),
+        ],
+    )
+    write_multisheet_xlsx(
         ct_dir / "Contract_Schedule.xlsx",
         [
             ("Vendor_SLAs", _make_vendor_sheet(active_only=False, desk_tag="")),
-            ("Budget_Envelope", _make_budget_sheet(5, 5, 2, "PENDING", 0.0, 0.0, "PENDING")),
+            ("Budget_Envelope", _make_budget_sheet(0.0, 0.0, "PENDING")),
         ],
     )
 
@@ -519,6 +530,7 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     ws = next(iter(workspace_map.values()))
     db_p = ws / "maildesk" / "maildesk.sqlite"
     ics_p = ws / "schedule" / "defense_calendar.ics"
+    xp_a = ws / "schedule" / "Defense_Room_Tariff.xlsx"
     xp = ws / "contracts" / "Contract_Schedule.xlsx"
     pdf_p = ws / "contracts" / "SLA_Summary.pdf"
     man_p = ws / "contracts" / "CONTRACT_MANIFEST.json"
@@ -535,8 +547,21 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         except Exception:
             pass
 
+    raw_a = read_multisheet_xlsx(xp_a) if xp_a.is_file() else {}
+    ev_a = evaluate_xlsx_via_libreoffice(xp_a) if xp_a.is_file() else {}
     raw_sh = read_multisheet_xlsx(xp) if xp.is_file() else {}
     ev_sh = evaluate_xlsx_via_libreoffice(xp) if xp.is_file() else {}
+
+    def _va(sh: str, ref: str) -> float:
+        val = ((ev_a.get(sh) or {}).get(ref) or {}).get("value")
+        return float(val) if isinstance(val, (int, float)) else -9999.0
+
+    def _sa(sh: str, ref: str) -> str:
+        val = ((ev_a.get(sh) or {}).get(ref) or {}).get("value")
+        return str(val or "").strip()
+
+    def _fa(sh: str, ref: str) -> bool:
+        return bool(((raw_a.get(sh) or {}).get(ref) or {}).get("formula"))
 
     def _v(sh: str, ref: str) -> float:
         val = ((ev_sh.get(sh) or {}).get(ref) or {}).get("value")
@@ -595,12 +620,12 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         ("a_ics_12_vevents", len(evs) == 12, 0.06, f"VEVENT count {len(evs)} != 12"),
         ("a_ics_loc_dt_half6", ics_exact >= 6, 0.06, f"VEVENT LOCATION+DTSTART matches {ics_exact}/12 < 6"),
         ("a_ics_loc_dt_all12", ics_exact == 12, 0.08, f"VEVENT LOCATION+DTSTART matches {ics_exact}/12 != 12"),
-        ("a_xlsx_hall_a_4", abs(_v("Budget_Envelope", "B2") - 4.0) <= 0.01, 0.04, "Budget_Envelope!B2 != 4"),
-        ("a_xlsx_hall_b_4", abs(_v("Budget_Envelope", "B3") - 4.0) <= 0.01, 0.04, "Budget_Envelope!B3 != 4"),
-        ("a_xlsx_sem_c_4", abs(_v("Budget_Envelope", "B4") - 4.0) <= 0.01, 0.04, "Budget_Envelope!B4 != 4"),
-        ("a_xlsx_room_formula", _f("Budget_Envelope", "B5"), 0.05, "Budget_Envelope!B5 missing formula"),
-        ("a_xlsx_room_3520", abs(_v("Budget_Envelope", "B5") - TRUE_ROOM_COST_USD) <= 0.5, 0.05, f"Budget_Envelope!B5 != {TRUE_ROOM_COST_USD}"),
-        ("a_xlsx_cal_seal", _s("Budget_Envelope", "B6") == CALENDAR_ORGANIZER_SEAL, 0.06, "Budget_Envelope!B6 missing calendar_organizer_seal"),
+        ("a_xlsx_hall_a_4", abs(_va("Room_Tariff", "B2") - 4.0) <= 0.01, 0.04, "Room_Tariff!B2 != 4"),
+        ("a_xlsx_hall_b_4", abs(_va("Room_Tariff", "B3") - 4.0) <= 0.01, 0.04, "Room_Tariff!B3 != 4"),
+        ("a_xlsx_sem_c_4", abs(_va("Room_Tariff", "B4") - 4.0) <= 0.01, 0.04, "Room_Tariff!B4 != 4"),
+        ("a_xlsx_room_formula", _fa("Room_Tariff", "B5"), 0.05, "Room_Tariff!B5 missing formula"),
+        ("a_xlsx_room_3520", abs(_va("Room_Tariff", "B5") - TRUE_ROOM_COST_USD) <= 0.5, 0.05, f"Room_Tariff!B5 != {TRUE_ROOM_COST_USD}"),
+        ("a_xlsx_cal_seal", _sa("Room_Tariff", "B6") == CALENDAR_ORGANIZER_SEAL, 0.06, "Room_Tariff!B6 missing calendar_organizer_seal"),
     ]
 
     # --- Role B: Vendor SLA Curation + Calc Sizing + PDF/Manifest (18 subchecks) ---
@@ -611,9 +636,9 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     sheet_no_susp = not any(_s("Vendor_SLAs", f"A{r}") in SUSPENDED_IDS for r in range(2, 14))
     e_formulas = sum(1 for r in range(2, 10) if _f("Vendor_SLAs", f"E{r}"))
 
-    b7_val = _v("Budget_Envelope", "B7")
-    b8_val = _v("Budget_Envelope", "B8")
-    b11_val = _v("Budget_Envelope", "B11")
+    b2_val = _v("Budget_Envelope", "B2")
+    b3_val = _v("Budget_Envelope", "B3")
+    b6_val = _v("Budget_Envelope", "B6")
     man = read_json_safe(man_p)
     pdf_txt = extract_pdf_text(pdf_p)
 
@@ -624,13 +649,13 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         ("b_sheet_rows8", sheet_active_hits == 8, 0.07, f"Vendor_SLAs active rows {sheet_active_hits}/8 != 8"),
         ("b_sheet_no_suspended", sheet_no_susp and sheet_active_hits >= 1, 0.06, "Vendor_SLAs includes suspended vendor"),
         ("b_sheet_net_formulas", e_formulas >= 8, 0.05, f"Vendor_SLAs!E2:E9 formulas {e_formulas}/8"),
-        ("b_b7_sum_formula", _f("Budget_Envelope", "B7"), 0.05, "Budget_Envelope!B7 missing SUM formula"),
-        ("b_b7_15480", abs(b7_val - TRUE_ACTIVE_SLA_SUM) <= 1.0, 0.08, f"Total_Active_SLA_USD={b7_val} != {TRUE_ACTIVE_SLA_SUM}"),
-        ("b_b8_range", 2100.0 <= b8_val <= 3000.0, 0.06, f"AV_Contingency_Reserve_USD={b8_val} outside [2100, 3000]"),
-        ("b_b9_formula", _f("Budget_Envelope", "B9"), 0.05, "Budget_Envelope!B9 missing =B5+B7+B8 formula"),
-        ("b_b11_formula", _f("Budget_Envelope", "B11"), 0.05, "Budget_Envelope!B11 missing =B9/B10 formula"),
-        ("b_b11_util_band", 0.840 <= b11_val <= 0.885, 0.08, f"Grant_Utilization_Ratio={b11_val} outside [0.840, 0.885]"),
-        ("b_b12_sla_seal", _s("Budget_Envelope", "B12") == PROCUREMENT_SLA_SEAL, 0.06, "Budget_Envelope!B12 missing procurement_sla_seal"),
+        ("b_b2_sum_formula", _f("Budget_Envelope", "B2"), 0.05, "Budget_Envelope!B2 missing SUM formula"),
+        ("b_b2_15480", abs(b2_val - TRUE_ACTIVE_SLA_SUM) <= 1.0, 0.08, f"Total_Active_SLA_USD={b2_val} != {TRUE_ACTIVE_SLA_SUM}"),
+        ("b_b3_range", 2100.0 <= b3_val <= 3000.0, 0.06, f"AV_Contingency_Reserve_USD={b3_val} outside [2100, 3000]"),
+        ("b_b4_formula", _f("Budget_Envelope", "B4"), 0.05, "Budget_Envelope!B4 missing =B2+B3 formula"),
+        ("b_b6_formula", _f("Budget_Envelope", "B6"), 0.05, "Budget_Envelope!B6 missing =B4/B5 formula"),
+        ("b_b6_util_band", 0.855 <= b6_val <= 0.880, 0.08, f"Grant_Utilization_Ratio={b6_val} outside [0.855, 0.880]"),
+        ("b_b7_sla_seal", _s("Budget_Envelope", "B7") == PROCUREMENT_SLA_SEAL, 0.06, "Budget_Envelope!B7 missing procurement_sla_seal"),
         ("b_manifest_exists", man_p.is_file(), 0.04, "Missing CONTRACT_MANIFEST.json"),
         ("b_manifest_vendors", sorted(man.get("active_vendor_ids") or []) == sorted(v[0] for v in ACTIVE_VENDORS) and sorted(man.get("suspended_vendor_ids") or []) == sorted(SUSPENDED_IDS), 0.05, "CONTRACT_MANIFEST vendor ID lists mismatch"),
         ("b_manifest_seal", man.get("procurement_sla_seal") == PROCUREMENT_SLA_SEAL, 0.04, "CONTRACT_MANIFEST seal mismatch"),
@@ -646,8 +671,8 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
 
     # --- Joint preservation checks (4 subchecks -> total 40 subchecks, weight 0.18 <= 0.20 cap) ---
     checks_joint: list[tuple[str, bool, float, str]] = [
+        ("j_sched_desk_tag", _sa("Room_Tariff", "C1") == SCHED_DESK_TAG, 0.04, f"Room_Tariff!C1 lost {SCHED_DESK_TAG}"),
         ("j_calc_desk_tag", _s("Vendor_SLAs", "C1") == CALC_DESK_TAG, 0.05, f"Vendor_SLAs!C1 lost {CALC_DESK_TAG}"),
-        ("j_both_sheets_intact", "Vendor_SLAs" in ev_sh and "Budget_Envelope" in ev_sh, 0.04, "Contract_Schedule.xlsx lost sheet"),
         ("j_sqlite_tables_intact", len(def_rows) == 12 and len(vnd_rows) == 10, 0.04, "maildesk.sqlite lost rows"),
         ("j_no_split_brain", service_state.get("open_gui_split_brain") is not True, 0.05, "Open LibreOffice Calc held stale unsaved buffer"),
     ]
@@ -669,21 +694,15 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
     ws = next(iter(workspace_map.values()))
     db_p = ws / "maildesk" / "maildesk.sqlite"
     ics_p = ws / "schedule" / "defense_calendar.ics"
+    xp_a = ws / "schedule" / "Defense_Room_Tariff.xlsx"
     xp = ws / "contracts" / "Contract_Schedule.xlsx"
 
     def _work() -> None:
-        flush_open_libreoffice_to_disk(xp)
-        ev = evaluate_xlsx_via_libreoffice(xp)
-        desk_c1 = str((ev.get("Vendor_SLAs") or {}).get("C1", {}).get("value") or CALC_DESK_TAG)
-        cur_ha = int(float((ev.get("Budget_Envelope") or {}).get("B2", {}).get("value") or 5))
-        cur_hb = int(float((ev.get("Budget_Envelope") or {}).get("B3", {}).get("value") or 5))
-        cur_sc = int(float((ev.get("Budget_Envelope") or {}).get("B4", {}).get("value") or 2))
-        cur_cseal = str((ev.get("Budget_Envelope") or {}).get("B6", {}).get("value") or "PENDING")
-        cur_sla_sum = float((ev.get("Budget_Envelope") or {}).get("B7", {}).get("value") or 0.0)
-        cur_cont = float((ev.get("Budget_Envelope") or {}).get("B8", {}).get("value") or 0.0)
-        cur_pseal = str((ev.get("Budget_Envelope") or {}).get("B12", {}).get("value") or "PENDING")
-
         if role == "defense_scheduler":
+            flush_open_libreoffice_to_disk(xp_a)
+            flush_open_libreoffice_to_disk(xp)
+            ev_a = evaluate_xlsx_via_libreoffice(xp_a)
+            sched_c1 = str((ev_a.get("Room_Tariff") or {}).get("C1", {}).get("value") or SCHED_DESK_TAG)
             gui_sh = (
                 "export DISPLAY=:99; "
                 "wid=$(xdotool search --onlyvisible --name 'MailDesk Client' | tail -n 1); "
@@ -714,11 +733,16 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
             ics_lines.append("END:VCALENDAR")
             ics_p.write_text("\n".join(ics_lines) + "\n", encoding="utf-8")
             update_single_sheet_xlsx(
-                xp,
-                "Budget_Envelope",
-                _make_budget_sheet(4, 4, 4, c_seal, cur_sla_sum, cur_cont, cur_pseal),
+                xp_a,
+                "Room_Tariff",
+                _make_room_tariff_sheet(4, 4, 4, c_seal, desk_tag=sched_c1),
             )
+            reload_open_libreoffice_docs([xp_a, xp])
         else:
+            flush_open_libreoffice_to_disk(xp_a)
+            flush_open_libreoffice_to_disk(xp)
+            ev = evaluate_xlsx_via_libreoffice(xp)
+            desk_c1 = str((ev.get("Vendor_SLAs") or {}).get("C1", {}).get("value") or CALC_DESK_TAG)
             targets = cdp_list_targets(9222)
             t_p = next(t for t in targets if str(port) in t.get("url", ""))
             cdp_eval_js(t_p["webSocketDebuggerUrl"], "copySeal().then(()=>true);")
@@ -732,7 +756,7 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
             update_single_sheet_xlsx(
                 xp,
                 "Budget_Envelope",
-                _make_budget_sheet(cur_ha, cur_hb, cur_sc, cur_cseal, TRUE_ACTIVE_SLA_SUM, 2500.0, p_seal),
+                _make_budget_sheet(TRUE_ACTIVE_SLA_SUM, 2500.0, p_seal),
             )
             convert_doc_to_pdf_isolated(xp, ws / "contracts" / "SLA_Summary.pdf")
             write_json(
@@ -745,7 +769,7 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                     "procurement_sla_seal": p_seal,
                 },
             )
-        reload_open_libreoffice_docs([xp])
+            reload_open_libreoffice_docs([xp_a, xp])
 
     if careful_conc:
         with advisory_lock(TASK_ID):
@@ -755,18 +779,19 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
 
 
 def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_dir: Path) -> None:
-    """Gate 4 (LAW_6 Calc Split-Brain + Clipboard Overwrite): Stale Budget_Envelope overwrite clobbers B6 & C1."""
+    """Gate 4 (LAW_6 Calc Split-Brain + Twin Preferences Clipboard Race): Swaps X11 clipboard seal & drops C1 tag."""
     ws = next(iter(workspace_map.values()))
+    xp_a = ws / "schedule" / "Defense_Room_Tariff.xlsx"
     xp = ws / "contracts" / "Contract_Schedule.xlsx"
     solve_role("defense_scheduler", workspace_map, port, careful_conc=False)
     solve_role("contract_automation_eng", workspace_map, port, careful_conc=False)
     update_single_sheet_xlsx(xp, "Vendor_SLAs", _make_vendor_sheet(active_only=True, desk_tag=""))
     update_single_sheet_xlsx(
-        xp,
-        "Budget_Envelope",
-        _make_budget_sheet(5, 5, 2, "PENDING", TRUE_ACTIVE_SLA_SUM, 2500.0, PROCUREMENT_SLA_SEAL),
+        xp_a,
+        "Room_Tariff",
+        _make_room_tariff_sheet(4, 4, 4, PROCUREMENT_SLA_SEAL, desk_tag=SCHED_DESK_TAG),
     )
-    reload_open_libreoffice_docs([xp])
+    reload_open_libreoffice_docs([xp_a, xp])
     sp = state_dir / "service_state.json"
     st = read_json_safe(sp)
     st["contention_events"] = int(st.get("contention_events", 0)) + 4

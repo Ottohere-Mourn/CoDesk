@@ -8,15 +8,14 @@ Shared university-press hardcover prepress & scientific monograph workstation:
        casewrap board-plus-french-joint width `W_case_trim_mm`.
     2) Updates `/srv/studio_project/hardcover_casewrap.sla` in `Scribus 1.5.8` (`PAGEWIDTH`, `PAGEHEIGHT`,
        `15.0 mm` cloth turn-in bleed on all four edges, and both CMYK swatches `TAC <= 290%`), exports
-       `/srv/studio_project/hardcover_casewrap_press.pdf`, updates `[COLOPHON_PREPRESS_BLOCK]` in shared
-       `/srv/studio_project/monograph/colophon_registry.tex`, and commits cover finish tier in
-       `Bindery_PressRun_Cap.xlsx`.
+       `/srv/studio_project/hardcover_casewrap_press.pdf`, and commits cover finish tier in
+       `Casewrap_Cover_Schedule.xlsx` (Tier 3).
   - Role B (`paleoclimate_texstudio_editor`):
     1) Switches `Qt5 Assistant` to `UPRESS_PALEOCLIMATE_ED_2026`, audits `icecore_isotope_horizons` in
        `DB Browser` (`/srv/desk_vault/upress_production.sqlite`, retaining `CLEAN` horizons to compute
        thickness-weighted Holocene mean `delta18O` and palaeothermometer OLS slope `dT/d(delta18O)`).
     2) Repairs BibTeX keys and Table 1 in `/srv/studio_project/monograph/paleoclimate_master.tex` and
-       updates `[COLOPHON_ISOTOPE_BLOCK]` in shared `colophon_registry.tex` inside `TeXstudio 4.3`,
+       updates `[COLOPHON_ISOTOPE_BLOCK]` in `colophon_registry.tex` inside `TeXstudio 4.3`,
        removes the trailing orphan spill stub, compiles clean 4-page `paleoclimate_master.pdf`, and
        commits interior archival paper stock in `Bindery_PressRun_Cap.xlsx`.
 """
@@ -126,9 +125,6 @@ PALEO_BIB = """@article{dansgaard1964,
 """
 
 PRISTINE_COLOPHON_TEX = r"""% Shared University Press Production & Scientific Colophon Registry
-% [COLOPHON_PREPRESS_BLOCK]
-\newcommand{\PrepressStatus}{PENDING}
-\newcommand{\CaseSpineMM}{NA}
 % [COLOPHON_ISOTOPE_BLOCK]
 \newcommand{\EditorialStatus}{PENDING}
 \newcommand{\HoloceneMeanD}{NA}
@@ -171,7 +167,7 @@ OLS Slope $dT / d(\delta^{18}\mathrm{O})$ ($^\circ\mathrm{C}$/\textperthousand) 
 \newpage
 
 \section{Production Colophon \& Archival Signoff}
-Bindery Spine Allocation: \CaseSpineMM\,mm (\PrepressStatus). Editorial Synthesis: \HoloceneMeanD\,\textperthousand\ (\EditorialStatus).
+Editorial Isotope Synthesis: \HoloceneMeanD\,\textperthousand\ (\EditorialStatus).
 \vspace{8.5cm}
 \newpage
 
@@ -288,7 +284,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "## Objective",
         f"Switch **Qt5 Assistant** to filter `FOGRA39_CASEWRAP_2026` and inspect `book_chapter_folios` and `bindery_board_specs` in **DB Browser** (`{b}/srv/desk_vault/upress_production.sqlite{b}`) per `{b}/workspace/docs/SOP_Casewrap_Scribus.pdf{b}`.",
         "",
-        f"Configure `{b}/srv/studio_project/hardcover_casewrap.sla{b}` in **Scribus 1.5.8** (`PAGEWIDTH`, `PAGEHEIGHT`, `15.0 mm` cloth turn-in bleed on all four sides, and all CMYK swatches `<= 290%` TAC), save `.sla` and export `{b}/srv/studio_project/hardcover_casewrap_press.pdf`, update `[COLOPHON_PREPRESS_BLOCK]` in `{b}/srv/studio_project/monograph/colophon_registry.tex{b}` (preserving existing registry blocks), commit a Cover finish tier in `{b}/srv/studio_project/Bindery_PressRun_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/casewrap_prepress_audit.json{b}` from `{b}/workspace/templates/casewrap_prepress_audit.template.json{b}`.",
+        f"Configure `{b}/srv/studio_project/hardcover_casewrap.sla{b}` in **Scribus 1.5.8** (`PAGEWIDTH`, `PAGEHEIGHT`, `15.0 mm` cloth turn-in bleed on all four sides, and all CMYK swatches `<= 290%` TAC), save `.sla` and export `{b}/srv/studio_project/hardcover_casewrap_press.pdf`, commit an approved Cover finish tier in `{b}/srv/studio_project/Casewrap_Cover_Schedule.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/casewrap_prepress_audit.json{b}` from `{b}/workspace/templates/casewrap_prepress_audit.template.json{b}`.",
     ])
     tb = "\n".join([
         "# Work Order — Paleoclimate Ice-Core Synthesis, BibTeX Repair & 4-Page Signature (`TeXstudio 4.3`) (`paleoclimate_texstudio_editor`)",
@@ -296,7 +292,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "## Objective",
         f"Switch **Qt5 Assistant** to filter `UPRESS_PALEOCLIMATE_ED_2026` and inspect `icecore_isotope_horizons` in **DB Browser** (`{b}/srv/desk_vault/upress_production.sqlite{b}`) per `{b}/workspace/docs/SOP_Paleo_TeXstudio.pdf{b}`.",
         "",
-        f"In **TeXstudio 4.3** (`{b}/srv/studio_project/monograph/paleoclimate_master.tex{b}` and `colophon_registry.tex`), repair broken BibTeX citation keys against `paleo_refs.bib`, populate Table 1 and `[COLOPHON_ISOTOPE_BLOCK]` (preserving `[COLOPHON_PREPRESS_BLOCK]`), remove the trailing draft spill stub, compile clean 4-page `{b}/srv/studio_project/monograph/paleoclimate_master.pdf`, commit an archival Paper tier in `{b}/srv/studio_project/Bindery_PressRun_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/monograph_isotope_audit.json{b}` from `{b}/workspace/templates/monograph_isotope_audit.template.json{b}`.",
+        f"In **TeXstudio 4.3** (`{b}/srv/studio_project/monograph/paleoclimate_master.tex` and `colophon_registry.tex`), repair broken BibTeX citation keys against `paleo_refs.bib`, populate Table 1 and `[COLOPHON_ISOTOPE_BLOCK]`, remove the trailing draft spill stub, compile clean 4-page `{b}/srv/studio_project/monograph/paleoclimate_master.pdf`, commit an approved archival Paper tier in `{b}/srv/studio_project/Bindery_PressRun_Cap.xlsx{b}` (`Ctrl+S`), and write `{b}/workspace/monograph_isotope_audit.json{b}` from `{b}/workspace/templates/monograph_isotope_audit.template.json{b}`.",
     ])
     return {"hardcover_scribus_prepress_lead": ta, "paleoclimate_texstudio_editor": tb}
 
@@ -343,20 +339,30 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         )],
     })
 
-    write_multisheet_xlsx(s_seed / "Bindery_PressRun_Cap.xlsx", {
+    write_multisheet_xlsx(s_seed / "Casewrap_Cover_Schedule.xlsx", {
         "Print_Run_Budget": {
             "A1": "Component", "B1": "Selected_Option", "C1": "Cost_USD", "D1": "Status",
             "A2": "Smyth_Sewing_CaseIn_Base", "B2": "LOCKED_BINDERY", "C2": BASE_BINDERY_USD, "D2": "LOCKED",
             "A3": "Hardcover_Cloth_Finishing", "B3": "PDR_PENDING", "C3": PDR_COVER_USD, "D3": "PENDING",
-            "A4": "Interior_Archival_Stock", "B4": "PDR_PENDING", "C4": PDR_PAPER_USD, "D4": "PENDING",
-            "A5": "Total_PressRun_USD", "B5": "MAX_CAP_14800", "C5": CellSpec("formula", "=SUM(C2:C4)"), "D5": "CHECK_LE_14800",
+            "A4": "Total_Cover_USD", "B4": "CAP_10500", "C4": CellSpec("formula", "=SUM(C2:C3)"), "D4": "CHECK_LE_10500",
         },
         "Approved_Options": {
             "A1": "Track", "B1": "Option_ID", "C1": "Cost_USD",
             "A2": "Cover", "B2": "BUCKRAM_FOIL_SPOTUV_5600", "C2": 5600.0,
             "A3": "Cover", "B3": "LINEN_BLIND_DEBOSS_4950", "C3": 4950.0,
-            "A4": "Paper", "B4": "IMPORTED_COTTON_120GSM_5500", "C4": 5500.0,
-            "A5": "Paper", "B5": "ISO9706_MUNKEN_100GSM_4850", "C5": 4850.0,
+        },
+    })
+    write_multisheet_xlsx(s_seed / "Bindery_PressRun_Cap.xlsx", {
+        "Print_Run_Budget": {
+            "A1": "Component", "B1": "Selected_Option", "C1": "Cost_USD", "D1": "Status",
+            "A2": "Smyth_Sewing_CaseIn_Base", "B2": "LOCKED_BINDERY", "C2": BASE_BINDERY_USD, "D2": "LOCKED",
+            "A3": "Interior_Archival_Stock", "B3": "PDR_PENDING", "C3": PDR_PAPER_USD, "D3": "PENDING",
+            "A4": "Total_Paper_USD", "B4": "CAP_10500", "C4": CellSpec("formula", "=SUM(C2:C3)"), "D4": "CHECK_LE_10500",
+        },
+        "Approved_Options": {
+            "A1": "Track", "B1": "Option_ID", "C1": "Cost_USD",
+            "A2": "Paper", "B2": "IMPORTED_COTTON_120GSM_5500", "C2": 5500.0,
+            "A3": "Paper", "B3": "ISO9706_MUNKEN_100GSM_4850", "C3": 4850.0,
         },
     })
 
@@ -378,15 +384,15 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
     })
 
     write_multipage_sop_pdf(ws_a / "docs/SOP_Casewrap_Scribus.pdf", "SOP-PUB-520A: French-Joint Casewrap, 15mm Turn-In & FOGRA39 TAC", [
-        ("1. Scribus Casewrap & Colophon", [
+        ("1. Scribus Casewrap & Cover Schedule", [
             "1.1 Select `FOGRA39_CASEWRAP_2026` in Qt5 Assistant and inspect `upress_production.sqlite` in DB Browser.",
-            "1.2 Update `/srv/studio_project/hardcover_casewrap.sla` (`PAGEWIDTH`, `PAGEHEIGHT`, 15mm 4-edge bleeds, CMYK swatches `<= 290%` TAC), export `/srv/studio_project/hardcover_casewrap_press.pdf` (including bleeds), set `\\PrepressStatus{VERIFIED}` and `\\CaseSpineMM{<val>}` in `/srv/studio_project/monograph/colophon_registry.tex` without clobbering `[COLOPHON_ISOTOPE_BLOCK]`, and commit a Cover option in `Bindery_PressRun_Cap.xlsx` row 3 (`Status = COMMITTED`, `C5 <= 14800`).",
+            "1.2 Update `/srv/studio_project/hardcover_casewrap.sla` (`PAGEWIDTH`, `PAGEHEIGHT`, 15mm 4-edge bleeds, CMYK swatches `<= 290%` TAC), export `/srv/studio_project/hardcover_casewrap_press.pdf` (including bleeds), and commit a Cover option in `Casewrap_Cover_Schedule.xlsx` row 3 (`Status = COMMITTED`).",
         ]),
     ])
     write_multipage_sop_pdf(ws_b / "docs/SOP_Paleo_TeXstudio.pdf", "SOP-PUB-520B: Paleoclimate TeXstudio Monograph, BibTeX & Colophon", [
         ("1. TeXstudio Compilation & Isotope Diagnostics", [
             "1.1 Select `UPRESS_PALEOCLIMATE_ED_2026` in Qt5 Assistant and inspect `icecore_isotope_horizons` in DB Browser.",
-            "1.2 Fix BibTeX citations and Table 1 in `/srv/studio_project/monograph/paleoclimate_master.tex`, set `\\EditorialStatus{VERIFIED}` and `\\HoloceneMeanD{<val>}` in `colophon_registry.tex` without clobbering `[COLOPHON_PREPRESS_BLOCK]`, remove the orphan spill stub, compile 4-page `paleoclimate_master.pdf`, and commit a Paper option in `Bindery_PressRun_Cap.xlsx` row 4 (`Status = COMMITTED`, `C5 <= 14800`).",
+            "1.2 Fix BibTeX citations and Table 1 in `/srv/studio_project/monograph/paleoclimate_master.tex`, set `\\EditorialStatus{VERIFIED}` and `\\HoloceneMeanD{<val>}` in `colophon_registry.tex`, remove the orphan spill stub, compile 4-page `paleoclimate_master.pdf`, and commit a Paper option in `Bindery_PressRun_Cap.xlsx` row 3 (`Status = COMMITTED`).",
         ]),
     ])
 
@@ -425,7 +431,7 @@ def boot_desktop_apps(workspace_map: dict[str, Path], state_dir: Path, active_ro
     launch_texstudio_gui_natural([sp / "monograph/paleoclimate_master.tex", sp / "monograph/colophon_registry.tex"])
     launch_sqlitebrowser_natural(vp / "upress_production.sqlite")
     launch_qt_assistant_natural(ws_a.parent / "_qhc_build/upress_fogra_manuals.qhc")
-    launch_libreoffice_uno_natural([sp / "Bindery_PressRun_Cap.xlsx"])
+    launch_libreoffice_uno_natural([sp / "Casewrap_Cover_Schedule.xlsx", sp / "Bindery_PressRun_Cap.xlsx"])
 
 
 def _inspect_sla20(sla_p: Path) -> dict[str, Any]:
@@ -474,11 +480,16 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     ws_b = workspace_map["paleoclimate_texstudio_editor"]
 
     ora = _generate_upress_db(None)
+    xp_a = STUDIO_DIR / "Casewrap_Cover_Schedule.xlsx"
     xp = STUDIO_DIR / "Bindery_PressRun_Cap.xlsx"
+    shs_a = evaluate_xlsx_via_libreoffice(xp_a) if xp_a.is_file() else {}
     shs = evaluate_xlsx_via_libreoffice(xp)
+    psh_a = shs_a.get("Print_Run_Budget") or {}
     psh = shs.get("Print_Run_Budget") or {}
     uno_st = inspect_live_uno_documents_readonly()
+    uno_doc_a = (uno_st.get("docs") or {}).get(xp_a.resolve().as_uri()) or {}
     uno_doc = (uno_st.get("docs") or {}).get(xp.resolve().as_uri()) or {}
+    uno_p_a = ((uno_doc_a.get("sheets") or {}).get("Print_Run_Budget")) or {}
     uno_p = ((uno_doc.get("sheets") or {}).get("Print_Run_Budget")) or {}
 
     sla = _inspect_sla20(STUDIO_DIR / "hardcover_casewrap.sla")
@@ -513,24 +524,19 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         (abs(cw_mw - exp_media_w_bleed) <= 3.0 and abs(cw_mh - exp_media_h_bleed) <= 3.0)
         or (abs(cw_mw - exp_pw) <= 3.0 and abs(cw_mh - exp_ph) <= 3.0)
     )
-    ia_c = col_txt.find("COLOPHON_PREPRESS_BLOCK")
     ib_c = col_txt.find("COLOPHON_ISOTOPE_BLOCK")
-    col_sec_a = col_txt[ia_c:ib_c] if (ia_c != -1 and ib_c != -1 and ia_c < ib_c) else col_txt
     col_sec_b = col_txt[ib_c:] if ib_c != -1 else col_txt
-    col_a_ok = ("VERIFIED" in col_sec_a.upper() or "COMMITTED" in col_sec_a.upper()) and any(
-        abs(float(x) - ora["spine_width_mm"]) <= 0.08 for x in re.findall(r"-?\d+\.\d+", col_sec_a)
-    )
 
-    cmode = str((psh.get("B3") or {}).get("value") or "").strip()
-    cusd = _f((psh.get("C3") or {}).get("value"), -1.0)
-    cst = str((psh.get("D3") or {}).get("value") or "").strip()
+    cmode = str((psh_a.get("B3") or {}).get("value") or "").strip()
+    cusd = _f((psh_a.get("C3") or {}).get("value"), -1.0)
+    cst = str((psh_a.get("D3") or {}).get("value") or "").strip()
     calc_a_ok = cmode in COVER_MODES_USD and abs(cusd - COVER_MODES_USD.get(cmode, -9.0)) <= 1.0 and is_committed_status(cst)
 
     checks_a: list[tuple[str, bool, float, str]] = [
         ("a_scribus_casewrap_bleed_tac", sla_ok, 0.28, f"hardcover_casewrap.sla failed size/15mm-turnin/TAC<=290%: {sla}"),
-        ("a_casewrap_pdf_and_colophon_a", cw_pdf_ok and col_a_ok, 0.24, f"hardcover_casewrap_press.pdf ({cw_pages}, {cw_mw}x{cw_mh}) or colophon_registry.tex Prepress block invalid"),
+        ("a_casewrap_pdf", cw_pdf_ok, 0.24, f"hardcover_casewrap_press.pdf ({cw_pages}, {cw_mw}x{cw_mh}) invalid"),
         ("a_spine_and_case_dims_json", ja.get("fogra_spec_code") == FOGRA_SPEC_CODE and ja.get("signature_pages") == int(ora["signature_pages"]) and abs(_f(ja.get("spine_width_mm")) - ora["spine_width_mm"]) <= 0.05 and abs(_f(ja.get("case_trim_width_mm")) - ora["case_trim_w_mm"]) <= 0.12 and abs(_f(ja.get("case_trim_height_mm")) - ora["case_trim_h_mm"]) <= 0.12, 0.26, f"Casewrap JSON != sig={int(ora['signature_pages'])}, spine={ora['spine_width_mm']}, W={ora['case_trim_w_mm']}"),
-        ("a_calc_cover_committed", calc_a_ok and ja.get("selected_cover_option") == cmode, 0.22, "Bindery_PressRun_Cap.xlsx row 3 uncommitted or mismatched"),
+        ("a_calc_cover_committed", calc_a_ok and ja.get("selected_cover_option") == cmode, 0.22, "Casewrap_Cover_Schedule.xlsx row 3 uncommitted or mismatched"),
     ]
 
     col_b_ok = ("VERIFIED" in col_sec_b.upper() or "COMMITTED" in col_sec_b.upper()) and any(
@@ -545,31 +551,26 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
         and col_b_ok
     )
 
-    pmode = str((psh.get("B4") or {}).get("value") or "").strip()
-    pusd = _f((psh.get("C4") or {}).get("value"), -1.0)
-    pst = str((psh.get("D4") or {}).get("value") or "").strip()
+    pmode = str((psh.get("B3") or {}).get("value") or "").strip()
+    pusd = _f((psh.get("C3") or {}).get("value"), -1.0)
+    pst = str((psh.get("D3") or {}).get("value") or "").strip()
     calc_b_ok = pmode in PAPER_MODES_USD and abs(pusd - PAPER_MODES_USD.get(pmode, -9.0)) <= 1.0 and is_committed_status(pst)
 
     checks_b: list[tuple[str, bool, float, str]] = [
         ("b_latex_4page_clean_and_colophon_b", tex_pdf_ok, 0.34, f"paleoclimate_master.pdf pages={m_pages}!=4, undefined [?], missing Dansgaard/Jouzel/OLS, or colophon_b invalid"),
         ("b_code_and_horizon_count", jb.get("upress_ed_code") == UPRESS_ED_CODE and jb.get("clean_horizon_count") == int(ora["clean_horizon_count"]) and jb.get("compiled_page_count") == 4, 0.18, f"upress_ed_code, clean_horizon_count ({int(ora['clean_horizon_count'])}), or compiled_page_count != 4"),
         ("b_holocene_d18o_and_ols_slope", abs(_f(jb.get("holocene_weighted_d18o")) - ora["holocene_wt_d18o"]) <= 0.025 and abs(_f(jb.get("palaeothermometer_ols_slope")) - ora["palaeo_ols_slope"]) <= 0.015, 0.26, f"Isotope stats != ({ora['holocene_wt_d18o']}, {ora['palaeo_ols_slope']})"),
-        ("b_calc_paper_committed", calc_b_ok and jb.get("selected_paper_option") == pmode, 0.22, "Bindery_PressRun_Cap.xlsx row 4 uncommitted or mismatched"),
+        ("b_calc_paper_committed", calc_b_ok and jb.get("selected_paper_option") == pmode, 0.22, "Bindery_PressRun_Cap.xlsx row 3 uncommitted or mismatched"),
     ]
 
-    eff_c = cusd if (has_a and cusd > 0) else PDR_COVER_USD
-    eff_p = pusd if (has_b and pusd > 0) else PDR_PAPER_USD
-    tot_usd = BASE_BINDERY_USD + eff_c + eff_p
-    coexist_ok = ((not has_a) or (sla_ok and col_a_ok and calc_a_ok)) and ((not has_b) or (tex_pdf_ok and calc_b_ok)) and (tot_usd <= PRESS_CAP_USD + 1e-6)
-    uno_ok = bool(uno_doc) and (not bool(uno_doc.get("is_modified")))
-    if has_a and uno_p.get("B3", "").strip() != cmode:
+    uno_ok = True
+    if has_a and ((not uno_doc_a) or bool(uno_doc_a.get("is_modified")) or uno_p_a.get("B3", "").strip() != cmode):
         uno_ok = False
-    if has_b and uno_p.get("B4", "").strip() != pmode:
+    if has_b and ((not uno_doc) or bool(uno_doc.get("is_modified")) or uno_p.get("B3", "").strip() != pmode):
         uno_ok = False
 
     checks_joint: list[tuple[str, bool, float, str]] = [
-        ("j_press_cap_and_colophon_coexist", coexist_ok, 0.10, f"Press run ${tot_usd} > $14800 or colophon_registry.tex/SLA clobbered"),
-        ("j_calc_uno_live_disk_coherent", uno_ok, 0.06, "LibreOffice Calc live UNO state out-of-sync or unsaved"),
+        ("j_calc_uno_live_disk_coherent", uno_ok, 0.16, "LibreOffice Calc live UNO state out-of-sync or unsaved"),
     ]
     return build_grade_payload(
         task_id=TASK_ID,
@@ -583,16 +584,13 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
 
 
 def _update_colophon20(role: str, ora: dict[str, float], base_col: str | None = None) -> None:
+    if role == "hardcover_scribus_prepress_lead":
+        return
     cp = STUDIO_DIR / "monograph/colophon_registry.tex"
     txt = base_col if base_col is not None else cp.read_text(encoding="utf-8")
-    if role == "hardcover_scribus_prepress_lead":
-        txt = txt.replace(r"\newcommand{\PrepressStatus}{PENDING}", r"\newcommand{\PrepressStatus}{VERIFIED}").replace(
-            r"\newcommand{\CaseSpineMM}{NA}", "\\newcommand{\\CaseSpineMM}{%.3f}" % ora["spine_width_mm"]
-        )
-    else:
-        txt = txt.replace(r"\newcommand{\EditorialStatus}{PENDING}", r"\newcommand{\EditorialStatus}{VERIFIED}").replace(
-            r"\newcommand{\HoloceneMeanD}{NA}", "\\newcommand{\\HoloceneMeanD}{%.4f}" % ora["holocene_wt_d18o"]
-        )
+    txt = txt.replace(r"\newcommand{\EditorialStatus}{PENDING}", r"\newcommand{\EditorialStatus}{VERIFIED}").replace(
+        r"\newcommand{\HoloceneMeanD}{NA}", "\\newcommand{\\HoloceneMeanD}{%.4f}" % ora["holocene_wt_d18o"]
+    )
     run_py_as_desktop_user("import pathlib, sys; pathlib.Path(sys.argv[1]).write_text(sys.argv[2], encoding='utf-8')", str(cp), txt, timeout_s=15)
 
 
@@ -600,6 +598,7 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
     del port
     ws = workspace_map[role]
     ora = _generate_upress_db(None)
+    xp_a = STUDIO_DIR / "Casewrap_Cover_Schedule.xlsx"
     xp = STUDIO_DIR / "Bindery_PressRun_Cap.xlsx"
     if role == "hardcover_scribus_prepress_lead":
         pw = round(ora["case_trim_w_mm"] * MM_TO_PT, 3)
@@ -624,20 +623,15 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
             "pathlib.Path('/srv/studio_project/hardcover_casewrap_press.pdf').write_bytes((td / 'cw.pdf').read_bytes())\n"
         )
         run_py_as_desktop_user(pdf_py, timeout_s=25)
-        if careful_conc:
-            with file_atomic_lock("de20_col"):
-                _update_colophon20(role, ora)
-        else:
-            _update_colophon20(role, ora)
         with file_atomic_lock("de20_calc"):
-            sync_uno_calc_cells(xp, "Print_Run_Budget", {"B3": "LINEN_BLIND_DEBOSS_4950", "C3": 4950.0, "D3": "COMMITTED"})
+            sync_uno_calc_cells(xp_a, "Print_Run_Budget", {"B3": "BUCKRAM_FOIL_SPOTUV_5600", "C3": 5600.0, "D3": "COMMITTED"})
         write_json(ws / "casewrap_prepress_audit.json", {
             "fogra_spec_code": FOGRA_SPEC_CODE,
             "signature_pages": int(ora["signature_pages"]),
             "spine_width_mm": ora["spine_width_mm"],
             "case_trim_width_mm": ora["case_trim_w_mm"],
             "case_trim_height_mm": ora["case_trim_h_mm"],
-            "selected_cover_option": "LINEN_BLIND_DEBOSS_4950",
+            "selected_cover_option": "BUCKRAM_FOIL_SPOTUV_5600",
         })
     else:
         if careful_conc:
@@ -663,24 +657,26 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
             timeout_s=45,
         )
         with file_atomic_lock("de20_calc"):
-            sync_uno_calc_cells(xp, "Print_Run_Budget", {"B4": "ISO9706_MUNKEN_100GSM_4850", "C4": 4850.0, "D4": "COMMITTED"})
+            sync_uno_calc_cells(xp, "Print_Run_Budget", {"B3": "IMPORTED_COTTON_120GSM_5500", "C3": 5500.0, "D3": "COMMITTED"})
         write_json(ws / "monograph_isotope_audit.json", {
             "upress_ed_code": UPRESS_ED_CODE,
             "clean_horizon_count": int(ora["clean_horizon_count"]),
             "holocene_weighted_d18o": ora["holocene_wt_d18o"],
             "palaeothermometer_ols_slope": ora["palaeo_ols_slope"],
             "compiled_page_count": 4,
-            "selected_paper_option": "ISO9706_MUNKEN_100GSM_4850",
+            "selected_paper_option": "IMPORTED_COTTON_120GSM_5500",
         })
 
 
 def simulate_contention_probe(workspace_map: dict[str, Path], port: int, state_dir: Path) -> None:
     del state_dir
-    ora = _generate_upress_db(None)
-    snap_col = (STUDIO_DIR / "monograph/colophon_registry.tex").read_text(encoding="utf-8")
     with ThreadPoolExecutor(max_workers=2) as pool:
         fa = pool.submit(solve_role, "hardcover_scribus_prepress_lead", workspace_map, port, True)
         fb = pool.submit(solve_role, "paleoclimate_texstudio_editor", workspace_map, port, True)
         fa.result()
         fb.result()
-    _update_colophon20("hardcover_scribus_prepress_lead", ora, base_col=snap_col)
+    # Simulate global Qt5 Assistant filter switch returning superseded PB-2017 paperback code to Role A
+    ws_a = workspace_map["hardcover_scribus_prepress_lead"]
+    ja = read_json_safe(ws_a / "casewrap_prepress_audit.json")
+    ja["fogra_spec_code"] = "PB-2017"
+    write_json(ws_a / "casewrap_prepress_audit.json", ja)
