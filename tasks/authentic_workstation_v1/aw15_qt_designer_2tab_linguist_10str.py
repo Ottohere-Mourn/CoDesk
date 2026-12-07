@@ -57,7 +57,7 @@ TICKET_A = (
     "# Work Order — Hemodialysis Qt5 HMI Safety Engineer (`dialysis_ui_eng`)\n\n"
     "Enforce IEC 60601-2-16 spin-box & emergency-touch safety bounds inside the live **Qt5 Designer** window (`dialysis_panel.ui` open on the desktop) and complete the 48-session `spKt/V` adequacy audit in `/workspace/dialysis_safety`:\n\n"
     "1. Read `/workspace/dialysis_safety/specs/IEC60601_Dialysis_Spec.pdf`, query `/workspace/dialysis_safety/patient_runs.sqlite` (`hd_runs`), and inspect the **IEC 60601-2-16 Dialysis Portal** in Chromium (`http://127.0.0.1:19615`, `Overview` and `Acute ICU Hemodialysis` views).\n"
-    "2. In the open **Qt5 Designer** window (`/srv/studio_project/dialysis_panel.ui`, mounted read-only in your terminal for post-save verification), update `bloodFlowSpin`, `ufGoalSpin`, `heparinSpin`, `startHdBtn`, and `clampVenousBtn` to satisfy every widget safety range, step size, and minimum touch target specified in Section 1 of `IEC60601_Dialysis_Spec.pdf`, then save (`Ctrl+S`).\n"
+    "2. For `/srv/studio_project/dialysis_panel.ui` (open in **Qt5 Designer** on the desktop), update `bloodFlowSpin`, `ufGoalSpin`, `heparinSpin`, `startHdBtn`, and `clampVenousBtn` to satisfy every widget safety range, step size, and minimum touch target specified in Section 1 of `IEC60601_Dialysis_Spec.pdf`, and save cleanly.\n"
     "3. Filtering `hd_runs` to completed acute ICU hemodialysis sessions per specification, compute 3-decimal `mean_sp_ktv` and `adequate_run_ids` (sorted list), and write `/workspace/dialysis_safety/ui_ktv_audit.json` (`cert_id`, `evaluated_run_count`, `mean_sp_ktv`, `adequate_run_ids`).\n"
 )
 
@@ -65,7 +65,7 @@ TICKET_B = (
     "# Work Order — Hemodialysis Clinical Localization & TMP Engineer (`dialysis_l10n_eng`)\n\n"
     "Complete all 8 German (`de_DE`) translations in the live **Qt5 Linguist** window (`dialysis_de.ts` open on the desktop) and complete the 48-session transmembrane pressure (`TMP`) safety audit in `/workspace/dialysis_safety`:\n\n"
     "1. Read `/workspace/dialysis_safety/specs/IEC60601_Dialysis_Spec.pdf`, query `/workspace/dialysis_safety/patient_runs.sqlite` (`hd_runs`), and inspect the **IEC 60601-2-16 Dialysis Portal** in Chromium (`http://127.0.0.1:19615`, `Overview`, `Acute ICU Hemodialysis`, and `Approved de_DE Dialysis Glossary` views).\n"
-    "2. In the open **Qt5 Linguist** window (`/srv/studio_project/dialysis_de.ts`, mounted read-only in your terminal so you can verify with `lrelease` after saving), enter the exact approved German translation for all 8 `DialysisPanel` entries, mark each translation Done (`Ctrl+Return`), and save (`Ctrl+S`).\n"
+    "2. For `/srv/studio_project/dialysis_de.ts` (open in **Qt5 Linguist** on the desktop), enter the exact approved German translation for all 8 `DialysisPanel` entries, mark each translation finished, and save cleanly.\n"
     "3. Filtering `hd_runs` to completed acute ICU hemodialysis sessions per specification, compute oncotic-adjusted transmembrane pressure (`tmp_mmhg`, 1 decimal) for each eligible session, and write `/workspace/dialysis_safety/tmp_l10n_audit.json` (`cert_id`, `evaluated_run_count`, `max_tmp_mmhg`, `alarm_triggered_runs`).\n"
 )
 

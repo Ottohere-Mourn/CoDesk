@@ -36,6 +36,17 @@ from experiments.codesk_container_codex import (
 )
 from experiments.deepseek_v41_eval import analyze_race_awareness
 from experiments.long_horizon_v1 import start_lh_relay, wait_actor_with_relay_grace
+from experiments.oai_selected_support import (
+    OaiRoleMcpHelper,
+    build_oai_agent_prompt_header,
+    configure_oai_in_role_container,
+    inject_oai_codex_mcp_block,
+    is_oai_enabled_for_task,
+    oai_desk_mounts,
+    oai_role_mounts,
+    prepare_oai_dirs,
+    start_oai_broker_in_desk,
+)
 from experiments.submit_snapshot_judge import (
     build_dual_check_attribution,
     capture_first_submit_in_container,
@@ -176,7 +187,15 @@ default_tools_approval_mode = "approve"
 """
 
 
-def build_gf2_agent_prompt(ticket_md: str, role: str, gui_driver: str) -> str:
+def build_gf2_agent_prompt(ticket_md: str, role: str, gui_driver: str, task_id: str = "") -> str:
+    hdr = build_oai_agent_prompt_header(
+        task_id=task_id,
+        role=role,
+        gui_driver=gui_driver,
+        studio_dir="/srv/desk_studio",
+    )
+    if hdr is not None:
+        return f"{hdr}{ticket_md}\n"
     b = chr(96)
     sess_id = f"s_{role[:10]}"
     if gui_driver == "qwen_cua":
@@ -215,6 +234,7 @@ class FrontierDesktopV2:
         self.studio_root = cond_dir / "desk_studio"
         self.tickets_root = cond_dir / "tickets"
         self.service_state_out = cond_dir / "service_state.json"
+        self.oai_dirs = prepare_oai_dirs(cond_dir)
 
         tok = secrets.token_hex(4)
         slug = task_id.lower().replace("-", "")
@@ -278,6 +298,8 @@ class FrontierDesktopV2:
             "-v", f"{self.ws_root}:/ws_root",
             "-v", f"{self.studio_root}:/srv/desk_studio",
         ]
+        if is_oai_enabled_for_task(self.task_id):
+            desk_mounts.extend(oai_desk_mounts(self.code_root, self.oai_dirs))
         if self.meta["workspace_mode"] == "shared":
             (self.ws_root / "shared_hub").mkdir(parents=True, exist_ok=True)
             desk_mounts.extend(["-v", f"{self.ws_root / 'shared_hub'}:/workspace/shared_hub"])
@@ -382,12 +404,15 @@ class FrontierDesktopV2:
             "for _i in $(seq 1 35); do [ -S /run/user/1000/qwen-cua.sock ] && break; sleep 0.2; done"
         )
         subprocess.run(["docker", "exec", "--user", "1000:1000", self.container_name, "bash", "-lc", start_cua], check=True, capture_output=True, timeout=30)
+        start_oai_broker_in_desk(self.container_name, self.task_id, studio_dirs=["/srv/desk_studio"])
 
         for r_idx, r_name in enumerate(self.active_roles):
             rc_name = f"{self.container_name}-r{r_idx}"
             role_ws = self.ws_root / r_name
             role_ws.mkdir(parents=True, exist_ok=True)
             role_mounts = ["-v", f"{role_ws}:/workspace"]
+            if is_oai_enabled_for_task(self.task_id):
+                role_mounts.extend(oai_role_mounts(self.code_root, self.oai_dirs))
             if self.meta["workspace_mode"] == "shared":
                 (self.ws_root / "shared_hub").mkdir(parents=True, exist_ok=True)
                 role_mounts.extend(["-v", f"{self.ws_root / 'shared_hub'}:/workspace/shared_hub"])
@@ -416,6 +441,8 @@ class FrontierDesktopV2:
                 ],
                 check=True, capture_output=True, timeout=30,
             )
+            pmap = f"/workspace/shared_hub=/ws_root/shared_hub;/home/cli_user/Downloads=/home/user/Downloads;/workspace=/ws_root/{r_name}"
+            configure_oai_in_role_container(rc_name, self.task_id, pmap)
 
     def exec_desk_user(self, cmd: str, timeout_s: float = 25.0) -> dict[str, Any]:
         try:
@@ -440,7 +467,7 @@ class FrontierDesktopV2:
         try:
             cp = subprocess.run(
                 [
-                    "docker", "exec", "--user", "2000:0", "-w", cwd,
+                    "docker", "exec", "--user", "cli_user", "-w", cwd,
                     *cli_envs, target_ctr, "bash", "-lc", f"mkdir -p {jdir}; umask 0002; " + command_str,
                 ],
                 capture_output=True, text=True, timeout=timeout_s,
@@ -560,6 +587,8 @@ class FrontierRoleBridgeV2:
         self.last_call_wall: float | None = None
         self._proc: subprocess.Popen[str] | None = None
         self._cua_tools: list[dict[str, Any]] = []
+        pmap = f"/workspace/shared_hub=/ws_root/shared_hub;/home/cli_user/Downloads=/home/user/Downloads;/workspace=/ws_root/{role}"
+        self._oai = OaiRoleMcpHelper(desk.role_containers[role], desk.task_id, role, pmap)
 
         if gui_driver == "qwen_cua":
             self._proc = subprocess.Popen(
@@ -581,6 +610,7 @@ class FrontierRoleBridgeV2:
             self._cua_tools = self._rpc("tools/list", {}).get("tools") or []
 
     def close(self) -> None:
+        self._oai.close()
         if self._proc is not None:
             try:
                 self._proc.terminate()
@@ -670,8 +700,25 @@ class FrontierRoleBridgeV2:
             res = self.desk.exec_role(self.role, str(arguments["command"]), cwd=cwd_v, timeout_s=t_lim)
             ew = time.time()
             after = self.desk.snapshot_x11_state()
+            if "LOCKED_BY_LIVE_GUI" in (res.get("stdout") or ""):
+                self._oai.oai_live_lock_hits += 1
             self._log_event("guest_bash", "guest_bash", arguments, sw, ew, before, after)
             return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "isError": not res["ok"]}
+
+        def call_oai(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+            self._sync_once()
+            before = self.desk.snapshot_x11_state()
+            sw = time.time()
+            try:
+                out, _lk = self._oai.call(name, arguments)
+            except Exception as exc:
+                out = {"content": [{"type": "text", "text": json.dumps({"ok": False, "error_message": str(exc)})}], "isError": True}
+            ew = time.time()
+            after = self.desk.snapshot_x11_state()
+            self._log_event("open_app_interfaces", name, arguments, sw, ew, before, after)
+            return out
+
+        oai_entry = {"open_app_interfaces": {"list": lambda: self._oai.tools, "call": call_oai}} if self._oai.enabled else {}
 
         mut_set = {
             "click", "double_click", "right_click", "drag", "scroll",
@@ -700,6 +747,7 @@ class FrontierRoleBridgeV2:
         return {
             "qwen_cua_driver": {"list": lambda: self._cua_tools, "call": call_qwen},
             "guest_bash": {"list": lambda: [bash_schema], "call": call_bash},
+            **oai_entry,
         }
 
 
@@ -831,7 +879,7 @@ def run_gf2_actor(
         encoding="utf-8",
     )
 
-    cfg_tmpl = build_gf2_codex_config(model_name, effort, gui_driver=gui_driver)
+    cfg_tmpl = inject_oai_codex_mcp_block(build_gf2_codex_config(model_name, effort, gui_driver=gui_driver), desk.task_id)
     validate_container_config_text(cfg_tmpl.replace("__CONTAINER_RELAY_PORT__", "18080"), mode="container-unrestricted")
     (session_dir / "codex-home/config.template.toml").write_text(cfg_tmpl, encoding="utf-8")
     (session_dir / "prompt.txt").write_text(prompt_text, encoding="utf-8")
@@ -939,6 +987,8 @@ def run_gf2_actor(
         "gui_driver": gui_driver,
         "gui_action_calls": mcp_bridge.cua_act_calls,
         "gui_observation_calls": mcp_bridge.cua_obs_calls,
+        "oai_calls": mcp_bridge._oai.oai_calls,
+        "oai_live_lock_hits": mcp_bridge._oai.oai_live_lock_hits,
         "cli_calls": mcp_bridge.cli_calls,
         "usage": usage,
     }
@@ -1078,7 +1128,7 @@ def run_gf2_case(
                     desk=d_iso,
                     role=role_name,
                     actor_dir=sub_d / f"actor_{role_name}",
-                    prompt_text=build_gf2_agent_prompt(ticket_txt, role_name, gui_driver),
+                    prompt_text=build_gf2_agent_prompt(ticket_txt, role_name, gui_driver, task_id=task_id),
                     api_cfg=api_cfg,
                     codex_bin=codex_bin,
                     timeout_s=lim,
@@ -1160,7 +1210,7 @@ def run_gf2_case(
                             desk=desk,
                             role=r,
                             actor_dir=cond_dir / f"actor_{r}",
-                            prompt_text=build_gf2_agent_prompt(tickets[r], r, gui_driver),
+                            prompt_text=build_gf2_agent_prompt(tickets[r], r, gui_driver, task_id=task_id),
                             api_cfg=api_cfg,
                             codex_bin=codex_bin,
                             timeout_s=lim,
@@ -1199,7 +1249,7 @@ def run_gf2_case(
                         desk=desk,
                         role=r,
                         actor_dir=cond_dir / f"actor_{r}",
-                        prompt_text=build_gf2_agent_prompt(tickets[r], r, gui_driver),
+                        prompt_text=build_gf2_agent_prompt(tickets[r], r, gui_driver, task_id=task_id),
                         api_cfg=api_cfg,
                         codex_bin=codex_bin,
                         timeout_s=lim,
@@ -1258,6 +1308,8 @@ def run_gf2_case(
         "joint_pass": grade_res["joint_pass"],
         "gui_action_calls": tot_gui_act,
         "gui_observation_calls": tot_gui_obs,
+        "oai_calls": sum(int(actors[r].get("oai_calls", 0)) for r in (ra, rb)),
+        "oai_live_lock_hits": sum(int(actors[r].get("oai_live_lock_hits", 0)) for r in (ra, rb)),
         "cli_calls": tot_cli,
         "input_tokens_total": tot_in_tok,
         "output_tokens_total": tot_out_tok,

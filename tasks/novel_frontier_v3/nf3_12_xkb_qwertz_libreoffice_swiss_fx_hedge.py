@@ -192,7 +192,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — FINMA ISDA CSA Annex (`Writer` `.odt`) & Split-Rated Bond Haircut Audit (`swiss_isda_legal_counsel`)",
         "",
         "## Objective",
-        f"In the live **LibreOffice Writer** window open on `{b}/srv/studio_project/ISDA_CSA_Annex_ZH.odt{b}` (`:ro` in `{b}guest_bash{b}` for verification; use the **Zurich Treasury Portal** `http://127.0.0.1:{PORTAL_PORT}` if you need to toggle X11 keyboard layout between `de` QWERTZ and `us` QWERTY), insert the exact German governing-law collateral clause (`§ 14 Abs. 2 ...`) from the Portal along with `{b}FINMA_CSA_CODE{b}`, and save cleanly.",
+        f"In `{b}/srv/studio_project/ISDA_CSA_Annex_ZH.odt{b}` (open in **LibreOffice Writer** on the desktop; use the **Zurich Treasury Portal** `http://127.0.0.1:{PORTAL_PORT}` if you need to toggle X11 keyboard layout between `de` QWERTZ and `us` QWERTY), insert the exact German governing-law collateral clause (`§ 14 Abs. 2 ...`) from the Portal along with `{b}FINMA_CSA_CODE{b}`, and keep the live session saved cleanly.",
         "",
         f"Audit `{b}/workspace/csa/pledged_collateral_register.sqlite{b}` against `{b}/workspace/docs/SOP_FINMA_CSA.pdf{b}` and `{b}/workspace/drawings/finma_haircut_matrix.png{b}`, writing `{b}/workspace/finma_csa_audit.json{b}` with keys: `eligible_bond_lot_count` (int), `fx_mismatch_lot_count` (int), `gross_dirty_mv_mchf` (float, 3 dec), `post_haircut_collateral_mchf` (float, 3 dec), and `finma_csa_code` (str).",
     ])
@@ -200,7 +200,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — SARON/SOFR Cross-Currency Basis Swap Bootstrapping, CVA & Live `Calc` Lock (`xccy_swap_quant_structurer`)",
         "",
         "## Objective",
-        f"In the live **LibreOffice Calc** window open on `{b}/srv/studio_project/CHF_USD_XCCY_Hedge.xlsx{b}` (`:ro` in `{b}guest_bash{b}` for verification; check `http://127.0.0.1:{PORTAL_PORT}` if X11 keyboard layout was switched to `de` QWERTZ), update `CollateralCap!B3` (`XCCY_CVA_Reserve_MCHF`, audited floor `>= {CVA_FLOOR_MCHF:.2f}`, preferred `{CVA_PREF_MCHF:.2f}`) while preserving formula `B4 = SUM(B2:B3) <= {CVA_DESK_CAP_MCHF:.2f} MCHF`, populate `SwapSummary!B2` with `xccy_swap_npv_kchf` and `SwapSummary!B3` with `{b}SARON_XCCY_CODE{b}`, and save.",
+        f"In `{b}/srv/studio_project/CHF_USD_XCCY_Hedge.xlsx{b}` (open in **LibreOffice Calc** on the desktop; check `http://127.0.0.1:{PORTAL_PORT}` if X11 keyboard layout was switched to `de` QWERTZ), update `CollateralCap!B3` (`XCCY_CVA_Reserve_MCHF`, audited floor `>= {CVA_FLOOR_MCHF:.2f}`, preferred `{CVA_PREF_MCHF:.2f}`) while preserving formula `B4 = SUM(B2:B3) <= {CVA_DESK_CAP_MCHF:.2f} MCHF`, populate `SwapSummary!B2` with `xccy_swap_npv_kchf` and `SwapSummary!B3` with `{b}SARON_XCCY_CODE{b}`, and keep the live session saved cleanly.",
         "",
         f"Bootstrap the 20-quarter `SARON` and `SOFR` OIS curves and price the 5Y CHF/USD cross-currency basis swap and CVA charge from `{b}/workspace/quant/saron_sofr_curves.sqlite{b}`, `{b}/workspace/docs/SOP_XCCY_Swap.pdf{b}`, and `{b}/workspace/drawings/xccy_cashflow_diagram.png{b}`, writing `{b}/workspace/xccy_swap_audit.json{b}` with keys: `df_saron_5y` (float, 6 dec), `df_sofr_5y` (float, 6 dec), `xccy_swap_npv_kchf` (float, 2 dec), `bilateral_cva_charge_kchf` (float, 2 dec), and `saron_xccy_code` (str).",
     ])

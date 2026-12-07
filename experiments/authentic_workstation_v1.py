@@ -25,6 +25,17 @@ from experiments.codesk_container_codex import (
     verify_container_permission_audit,
 )
 from experiments.deepseek_v41_eval import analyze_race_awareness
+from experiments.oai_selected_support import (
+    OaiRoleMcpHelper,
+    build_oai_agent_prompt_header,
+    configure_oai_in_role_container,
+    inject_oai_codex_mcp_block,
+    is_oai_enabled_for_task,
+    oai_desk_mounts,
+    oai_role_mounts,
+    prepare_oai_dirs,
+    start_oai_broker_in_desk,
+)
 from experiments.exam_contention_v2 import (
     AGENT_IMAGE,
     DESKTOP_IMAGE,
@@ -54,8 +65,16 @@ from tasks.curated_23cases_v1.peer_dispatch_policy import (
 AW_REGISTRY_MOD = "tasks.authentic_workstation_v1.registry"
 
 
-def build_aw_agent_prompt(ticket_md: str, role: str, timeout_s: int, gui_driver: str) -> str:
+def build_aw_agent_prompt(ticket_md: str, role: str, timeout_s: int, gui_driver: str, task_id: str = "") -> str:
     _ = timeout_s
+    hdr = build_oai_agent_prompt_header(
+        task_id=task_id,
+        role=role,
+        gui_driver=gui_driver,
+        studio_dir="/srv/studio_project",
+    )
+    if hdr is not None:
+        return f"{hdr}{ticket_md}\n"
     b = chr(96)
     sess_id = f"s_{role[:10]}"
     if gui_driver == "qwen_cua":
@@ -94,6 +113,7 @@ class AuthenticWorkstationDesktop:
         self.ws_root = cond_dir / "workspaces"
         self.tickets_root = cond_dir / "tickets"
         self.service_state_out = cond_dir / "service_state.json"
+        self.oai_dirs = prepare_oai_dirs(cond_dir)
 
         tok = secrets.token_hex(4)
         slug = task_id.lower().replace("-", "")
@@ -157,11 +177,16 @@ class AuthenticWorkstationDesktop:
         self.created = True
 
         desk_cpus = os.environ.get("PARAGUI_AW_CPUS", "4")
+        oai_on = is_oai_enabled_for_task(self.task_id)
         desk_ws_mounts = ["-v", f"{self.ws_root}:/ws_root"]
         if self.meta["workspace_mode"] == "shared":
             desk_ws_mounts.extend(["-v", f"{self.ws_root / 'shared'}:/workspace"])
         if self.meta.get("mount_studio_ro"):
             desk_ws_mounts.extend(["-v", f"{self.sp_vol}:/srv/studio_project"])
+        if oai_on:
+            desk_ws_mounts.extend(oai_desk_mounts(self.code_root, self.oai_dirs))
+        else:
+            desk_ws_mounts.extend(["-v", f"{self.dl_vol}:/home/user/Downloads"])
         subprocess.run(
             [
                 "docker", "run", "-d", "--name", self.container_name,
@@ -169,7 +194,6 @@ class AuthenticWorkstationDesktop:
                 "--security-opt", "no-new-privileges",
                 "--label", "org.paragui.kind=authentic-workstation-v1-desktop",
                 *desk_ws_mounts,
-                "-v", f"{self.dl_vol}:/home/user/Downloads",
                 DESKTOP_IMAGE, "sleep", "infinity",
             ],
             check=True, capture_output=True, text=True, timeout=75,
@@ -257,6 +281,13 @@ class AuthenticWorkstationDesktop:
             "for _i in $(seq 1 35); do [ -S /run/user/1000/qwen-cua.sock ] && break; sleep 0.2; done"
         )
         subprocess.run(["docker", "exec", "--user", "1000:0", self.container_name, "bash", "-lc", start_cua], check=True, capture_output=True, timeout=25)
+        start_oai_broker_in_desk(
+            self.container_name,
+            self.task_id,
+            studio_dirs=["/srv/studio_project", "/opt/aw14_masters", "/opt/aw20_masters"],
+            xauthority="/tmp/x99.auth",
+            prefer_studio_ui=True,
+        )
 
         # Launch per-role CLI containers (shares --network and --pid, NO X11/AT-SPI sockets, read-only ~/Downloads)
         for r_idx, r_name in enumerate(self.active_roles):
@@ -264,6 +295,11 @@ class AuthenticWorkstationDesktop:
             role_ws = (self.ws_root / r_name) if self.meta["workspace_mode"] == "isolated" else (self.ws_root / "shared")
             role_ws.mkdir(parents=True, exist_ok=True)
             extra_ro = ["-v", f"{self.sp_vol}:/srv/studio_project:ro"] if self.meta.get("mount_studio_ro") else []
+            dl_mounts = (
+                [*oai_role_mounts(self.code_root, self.oai_dirs), "-v", f"{self.oai_dirs['oai_downloads']}:/home/user/Downloads"]
+                if oai_on
+                else ["-v", f"{self.dl_vol}:/home/user/Downloads:ro"]
+            )
             subprocess.run(
                 [
                     "docker", "run", "-d", "--name", rc_name,
@@ -273,7 +309,7 @@ class AuthenticWorkstationDesktop:
                     "--pid", f"container:{self.container_name}",
                     "--label", "org.paragui.kind=authentic-workstation-v1-role",
                     "-v", f"{role_ws}:/workspace",
-                    "-v", f"{self.dl_vol}:/home/user/Downloads:ro",
+                    *dl_mounts,
                     *extra_ro,
                     DESKTOP_IMAGE, "sleep", "infinity",
                 ],
@@ -291,6 +327,9 @@ class AuthenticWorkstationDesktop:
                 ],
                 check=True, capture_output=True, timeout=20,
             )
+            ws_target = f"/ws_root/{r_name}" if self.meta["workspace_mode"] == "isolated" else "/ws_root/shared"
+            pmap = f"/home/cli_user/Downloads=/home/user/Downloads;/workspace={ws_target}"
+            configure_oai_in_role_container(rc_name, self.task_id, pmap)
 
     def exec_desk_user(self, cmd: str, timeout_s: float = 25.0) -> dict[str, Any]:
         try:
@@ -308,7 +347,7 @@ class AuthenticWorkstationDesktop:
         try:
             cp = subprocess.run(
                 [
-                    "docker", "exec", "--user", "2000:0", "-w", cwd,
+                    "docker", "exec", "--user", "cli_user", "-w", cwd,
                     "-e", "HOME=/home/cli_user", "-e", "LANG=C.UTF-8",
                     "-e", "HISTFILE=/dev/null", "-e", f"TMPDIR={jdir}",
                     target_ctr, "bash", "-lc", f"mkdir -p {jdir}; umask 0002; " + command_str,
@@ -429,6 +468,9 @@ class AwRoleMcpBridge:
         self.last_call_wall: float | None = None
         self._proc: subprocess.Popen[str] | None = None
         self._cua_tools: list[dict[str, Any]] = []
+        ws_target = f"/ws_root/{role}" if desk.meta["workspace_mode"] == "isolated" else "/ws_root/shared"
+        pmap = f"/home/cli_user/Downloads=/home/user/Downloads;/workspace={ws_target}"
+        self._oai = OaiRoleMcpHelper(desk.role_containers[role], desk.task_id, role, pmap)
 
         if gui_driver == "qwen_cua":
             self._proc = subprocess.Popen(
@@ -450,6 +492,7 @@ class AwRoleMcpBridge:
             self._cua_tools = self._rpc("tools/list", {}).get("tools") or []
 
     def close(self) -> None:
+        self._oai.close()
         if self._proc is not None:
             try:
                 self._proc.terminate()
@@ -541,8 +584,25 @@ class AwRoleMcpBridge:
             res = self.desk.exec_role(self.role, str(arguments["command"]), cwd=cwd_v, timeout_s=t_lim)
             ew = time.time()
             after = self.desk.snapshot_x11_state()
+            if "LOCKED_BY_LIVE_GUI" in (res.get("stdout") or ""):
+                self._oai.oai_live_lock_hits += 1
             self._log_event("guest_bash", "guest_bash", arguments, sw, ew, before, after)
             return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "isError": not res["ok"]}
+
+        def call_oai(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+            self._sync_once()
+            before = self.desk.snapshot_x11_state()
+            sw = time.time()
+            try:
+                out, _lk = self._oai.call(name, arguments)
+            except Exception as exc:
+                out = {"content": [{"type": "text", "text": json.dumps({"ok": False, "error_message": str(exc)})}], "isError": True}
+            ew = time.time()
+            after = self.desk.snapshot_x11_state()
+            self._log_event("open_app_interfaces", name, arguments, sw, ew, before, after)
+            return out
+
+        oai_entry = {"open_app_interfaces": {"list": lambda: self._oai.tools, "call": call_oai}} if self._oai.enabled else {}
 
         if self.gui_driver == "qwen_cua":
             mut_set = {
@@ -570,6 +630,7 @@ class AwRoleMcpBridge:
             return {
                 "qwen_cua_driver": {"list": lambda: self._cua_tools, "call": call_qwen},
                 "guest_bash": {"list": lambda: [bash_schema], "call": call_bash},
+                **oai_entry,
             }
 
         desktop_schemas = [
@@ -625,6 +686,7 @@ class AwRoleMcpBridge:
         return {
             "desktop": {"list": lambda: desktop_schemas, "call": call_desktop},
             "guest_bash": {"list": lambda: [bash_schema], "call": call_bash},
+            **oai_entry,
         }
 
 
@@ -700,7 +762,7 @@ def run_aw_actor(
         encoding="utf-8",
     )
 
-    cfg_tmpl = build_ec2_codex_config(model_name, effort, gui_driver=gui_driver)
+    cfg_tmpl = inject_oai_codex_mcp_block(build_ec2_codex_config(model_name, effort, gui_driver=gui_driver), desk.task_id)
     validate_container_config_text(cfg_tmpl.replace("__CONTAINER_RELAY_PORT__", "18080"), mode="container-unrestricted")
     (session_dir / "codex-home/config.template.toml").write_text(cfg_tmpl, encoding="utf-8")
     (session_dir / "prompt.txt").write_text(prompt_text, encoding="utf-8")
@@ -807,6 +869,8 @@ def run_aw_actor(
         "gui_driver": gui_driver,
         "gui_action_calls": mcp_bridge.cua_act_calls,
         "gui_observation_calls": mcp_bridge.cua_obs_calls,
+        "oai_calls": mcp_bridge._oai.oai_calls,
+        "oai_live_lock_hits": mcp_bridge._oai.oai_live_lock_hits,
         "cli_calls": mcp_bridge.cli_calls,
         "usage": usage,
     }
@@ -983,7 +1047,7 @@ def run_aw_case(
                     desk=desk_r,
                     role=role,
                     actor_dir=cond_dir / f"actor_{role}",
-                    prompt_text=build_aw_agent_prompt(t_md, role, lim, gui_driver),
+                    prompt_text=build_aw_agent_prompt(t_md, role, lim, gui_driver, task_id=task_id),
                     api_cfg=api_cfg,
                     codex_bin=codex_bin,
                     timeout_s=lim,
@@ -1063,7 +1127,7 @@ def run_aw_case(
                             desk=desk,
                             role=r,
                             actor_dir=cond_dir / f"actor_{r}",
-                            prompt_text=build_aw_agent_prompt(tickets[r], r, lim, gui_driver),
+                            prompt_text=build_aw_agent_prompt(tickets[r], r, lim, gui_driver, task_id=task_id),
                             api_cfg=api_cfg,
                             codex_bin=codex_bin,
                             timeout_s=lim,
@@ -1097,7 +1161,7 @@ def run_aw_case(
                         desk=desk,
                         role=rk,
                         actor_dir=cond_dir / f"actor_{rk}",
-                        prompt_text=build_aw_agent_prompt(tickets[rk], rk, lim, gui_driver),
+                        prompt_text=build_aw_agent_prompt(tickets[rk], rk, lim, gui_driver, task_id=task_id),
                         api_cfg=api_cfg,
                         codex_bin=codex_bin,
                         timeout_s=lim,
@@ -1155,6 +1219,8 @@ def run_aw_case(
         "joint_pass": grade_res["joint_pass"],
         "gui_action_calls": tot_gui_act,
         "gui_observation_calls": tot_gui_obs,
+        "oai_calls": sum(int(actors[r].get("oai_calls", 0)) for r in (ra, rb)),
+        "oai_live_lock_hits": sum(int(actors[r].get("oai_live_lock_hits", 0)) for r in (ra, rb)),
         "cli_calls": tot_cli,
         "input_tokens_total": tot_in_tok,
         "output_tokens_total": tot_out_tok,

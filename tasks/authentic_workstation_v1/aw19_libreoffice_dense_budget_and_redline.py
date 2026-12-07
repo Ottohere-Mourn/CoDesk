@@ -85,7 +85,7 @@ LEASE_SITES = [
 
 TICKET_A = (
     "# Work Order — Datacenter Capex Controller (`dc_capex_controller`)\n\n"
-    "Finalize the FY26 hardware Capex valuation from the 32-line PO ledger in `/workspace/dc_deal`, complete the `Hardware_Capex` and `Deal_Rollup` schedules in the open **LibreOffice Calc** workbook (`/srv/studio_project/Global_Capex_Model.xlsx`, mounted read-only in your terminal for post-save verification), and execute all 5 Section 4 contract redlines in the open **LibreOffice Writer** addendum (`/srv/studio_project/Hardware_Supply_Addendum.odt`):\n\n"
+    "Finalize the FY26 hardware Capex valuation from the 32-line PO ledger in `/workspace/dc_deal`, complete the `Hardware_Capex` and `Deal_Rollup` schedules in `/srv/studio_project/Global_Capex_Model.xlsx` (open in **LibreOffice Calc**), and execute all 5 Section 4 contract redlines in `/srv/studio_project/Hardware_Supply_Addendum.odt` (open in **LibreOffice Writer**):\n\n"
     "1. Review `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`capex_po_lines`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`, `Overview` and `FX & Customs Tariff` views).\n"
     "2. Aggregating `APPROVED` PO lines per package and applying the OEM rebate threshold, CIF freight/insurance basis, and HS tariff rules from the policy and portal, compute 3-decimal MUSD `cif_musd` and `landed_musd` for `PKG-GPU-01`..`PKG-FIRE-08`, and write `/workspace/dc_deal/capex_audit.json` (`deal_stamp`, `cif_musd`, `landed_musd`, `total_cif_musd`, `total_landed_musd`, `mean_landed_musd`, `largest_landed_pkg_id`, `selected_capex_buffer_musd`).\n"
     "3. In the open **LibreOffice Calc** window (`Global_Capex_Model.xlsx`):\n"
@@ -96,7 +96,7 @@ TICKET_A = (
 
 TICKET_B = (
     "# Work Order — MSA Commercial & Colocation Lease Counsel (`msa_commercial_counsel`)\n\n"
-    "Finalize the Year-2 colocation lease & SLA exposure schedule from the 24-tranche lease ledger in `/workspace/dc_deal`, complete the `Colocation_Leases` and `Deal_Rollup` schedules in the open **LibreOffice Calc** workbook (`/srv/studio_project/Colocation_Lease_Model.xlsx`, mounted read-only in your terminal for post-save verification), and execute all 5 Section 9 contract redlines in the open **LibreOffice Writer** agreement (`/srv/studio_project/Master_Services_Agreement.odt`):\n\n"
+    "Finalize the Year-2 colocation lease & SLA exposure schedule from the 24-tranche lease ledger in `/workspace/dc_deal`, complete the `Colocation_Leases` and `Deal_Rollup` schedules in `/srv/studio_project/Colocation_Lease_Model.xlsx` (open in **LibreOffice Calc**), and execute all 5 Section 9 contract redlines in `/srv/studio_project/Master_Services_Agreement.odt` (open in **LibreOffice Writer**):\n\n"
     "1. Review `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`colocation_tranches`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`, `Overview` and `MSA Escalation & SLA` views).\n"
     "2. Aggregating `ACTIVE_EXECUTED` tranches per site and applying the CPI escalator collar, hyperscale MW anchor discount, and SLA tier exposure caps from the policy and portal, compute 3-decimal MUSD `yr2_rent_musd` and `sla_reserve_musd` for `SITE-FRA1`..`SITE-OSA8`, and write `/workspace/dc_deal/lease_msa_audit.json` (`deal_stamp`, `yr2_rent_musd`, `sla_reserve_musd`, `total_yr2_lease_musd`, `mean_yr2_lease_musd`, `total_sla_reserve_musd`, `largest_yr2_site_id`, `selected_lease_escrow_musd`).\n"
     "3. In the open **LibreOffice Calc** window (`Colocation_Lease_Model.xlsx`):\n"
@@ -426,7 +426,7 @@ def boot_apps(workspace_root: Path, state_dir: Path, active_roles: tuple[str, ..
         shutil.copy2(seed / fn, sp / fn)
     subprocess.run(["chmod", "-R", "a+rX", str(sp)], check=True, capture_output=True, timeout=10)
     launch_studio_app(
-        "nohup libreoffice --norestore --nologo --nofirststartwizard "
+        "nohup libreoffice --norestore --nologo --nofirststartwizard --accept='pipe,name=aw_uno_pipe;urp;' "
         "'/srv/studio_project/Global_Capex_Model.xlsx' '/srv/studio_project/Colocation_Lease_Model.xlsx' "
         "'/srv/studio_project/Hardware_Supply_Addendum.odt' '/srv/studio_project/Master_Services_Agreement.odt' "
         ">/tmp/aw19_lo.log 2>&1 </dev/null &",

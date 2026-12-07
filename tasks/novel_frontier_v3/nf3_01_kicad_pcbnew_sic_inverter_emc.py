@@ -238,7 +238,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — 800V SiC Half-Bridge PCB Placement & Coupled Electro-Thermal Qualification (`sic_power_stage_layout_eng`)",
         "",
         "## Objective",
-        f"In the live **KiCad PCB Editor (`pcbnew`)** window open on `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (mounted read-only in `{b}guest_bash{b}` for post-save DRC inspection), relocate and orient the HV power-stage footprints (`Q1`, `Q2`, `C_BUS1`) into the designated HV copper island per `{b}/workspace/docs/SOP_SiC_Power_Stage.pdf{b}`, `{b}/workspace/drawings/hv_stackup_mechanical.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), then save (`Ctrl+S`).",
+        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient the HV power-stage footprints (`Q1`, `Q2`, `C_BUS1`) into the designated HV copper island per `{b}/workspace/docs/SOP_SiC_Power_Stage.pdf{b}`, `{b}/workspace/drawings/hv_stackup_mechanical.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), ensuring the board is saved cleanly with no unsaved GUI modifications.",
         "",
         f"Reconcile `{b}/workspace/telemetry/sic_pwm_telemetry.sqlite{b}` to solve converged steady-state SiC junction temperatures across valid operating points and write `{b}/workspace/sic_power_audit.json{b}` with keys: `valid_operating_point_count` (int), `mean_converged_tj_c` (float, 2 dec), `max_converged_tj_c` (float, 2 dec), `derating_violation_count` (int), and `hv_layout_code` (str).",
     ])
@@ -246,7 +246,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — Isolated Gate-Drive LV PCB Placement, 3200m Creepage & CMTI Snubber Design (`gate_drive_emc_layout_eng`)",
         "",
         "## Objective",
-        f"In the live **KiCad PCB Editor (`pcbnew`)** window open on `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (mounted read-only in `{b}guest_bash{b}` for post-save DRC inspection), relocate and orient the LV gate-drive & telemetry footprints (`U1`, `U2`, `J_CAN1`) into the LV control zone while enforcing reinforced isolation clearance per `{b}/workspace/docs/SOP_LV_Isolation_EMC.pdf{b}`, `{b}/workspace/drawings/isolation_barrier_spec.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), then save (`Ctrl+S`).",
+        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient the LV gate-drive & telemetry footprints (`U1`, `U2`, `J_CAN1`) into the LV control zone while enforcing reinforced isolation clearance per `{b}/workspace/docs/SOP_LV_Isolation_EMC.pdf{b}`, `{b}/workspace/drawings/isolation_barrier_spec.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), ensuring the board is saved cleanly with no unsaved GUI modifications.",
         "",
         f"Analyze `{b}/workspace/emc/cmti_transients.sqlite{b}` to compute altitude-corrected reinforced creepage, peak common-mode barrier displacement current, and the optimal compliant RC snubber, writing `{b}/workspace/emc_isolation_audit.json{b}` with keys: `valid_transient_count` (int), `min_reinforced_creepage_mm` (float, 2 dec), `peak_barrier_cm_current_a` (float, 4 dec), `selected_snubber_id` (str), `worst_case_clamped_vpeak_v` (float, 2 dec), and `lv_emc_code` (str).",
     ])

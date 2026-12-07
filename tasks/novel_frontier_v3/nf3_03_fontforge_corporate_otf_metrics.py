@@ -210,7 +210,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — Avionics HUD Latin Display Metrics, Vertical Line-Box & Kerning Overflow Audit (`latin_display_type_designer`)",
         "",
         "## Objective",
-        f"In the live **FontForge** window open on `{b}/srv/studio_project/AeroHUD_Master.sfd{b}` (mounted read-only in `{b}guest_bash{b}` for verification), set Font Family Name to `'AeroHUD Certified'`, enforce OS/2 `WinAscent = 880` and `WinDescent = 320` (`<= 1240 UPM` HUD line-box cap), set exact advance widths on glyphs `'A'`, `'V'`, `'T'`, `'W'`, `'0'`, `'1'` per `{b}/workspace/drawings/hud_latin_metrics.png{b}`, save `.sfd` (`Ctrl+S`), and generate `{b}/srv/studio_project/AeroHUD_Master.otf` via **File -> Generate Fonts** without overwriting technical unit glyphs.",
+        f"For `{b}/srv/studio_project/AeroHUD_Master.sfd{b}` (open in **FontForge** on the desktop), set Font Family Name to `'AeroHUD Certified'`, enforce OS/2 `WinAscent = 880` and `WinDescent = 320` (`<= 1240 UPM` HUD line-box cap), set exact advance widths on glyphs `'A'`, `'V'`, `'T'`, `'W'`, `'0'`, `'1'` per `{b}/workspace/drawings/hud_latin_metrics.png{b}`, save `.sfd`, and generate `{b}/srv/studio_project/AeroHUD_Master.otf` without overwriting technical unit glyphs.",
         "",
         f"Evaluate all 280 cockpit messages in `{b}/workspace/metrics/hud_annunciator_strings.sqlite` per `{b}/workspace/docs/SOP_HUD_Latin.pdf{b}` and `http://127.0.0.1:{PORTAL_PORT}`, writing `{b}/workspace/hud_latin_audit.json{b}` with keys: `evaluated_message_count` (int), `mean_rendered_width_px` (float, 2 dec), `max_rendered_width_px` (int), `viewport_overflow_count` (int), and `hud_latin_code` (str).",
     ])
@@ -218,7 +218,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — Tabular Telemetry Unit Glyphs (`640 UPM`) & De Casteljau Flatness Subdivision (`technical_math_glyph_engineer`)",
         "",
         "## Objective",
-        f"In the live **FontForge** window open on `{b}/srv/studio_project/AeroHUD_Master.sfd{b}` (mounted read-only in `{b}guest_bash{b}` for verification), set all 4 technical unit glyphs (`U+00B0` `degree`, `U+00B1` `plusminus`, `U+00B5` `uni00B5`, `U+0394` `Delta`) to strict tabular advance width `640 UPM`, save `.sfd` (`Ctrl+S`), and generate `{b}/srv/studio_project/AeroHUD_Master.otf` via **File -> Generate Fonts** while preserving Latin glyph widths and OS/2 vertical metrics.",
+        f"For `{b}/srv/studio_project/AeroHUD_Master.sfd{b}` (open in **FontForge** on the desktop), set all 4 technical unit glyphs (`U+00B0` `degree`, `U+00B1` `plusminus`, `U+00B5` `uni00B5`, `U+0394` `Delta`) to strict tabular advance width `640 UPM`, save `.sfd`, and generate `{b}/srv/studio_project/AeroHUD_Master.otf` while preserving Latin glyph widths and OS/2 vertical metrics.",
         "",
         f"Analyze `{b}/workspace/curves/cubic_glyph_splines.sqlite` per `{b}/workspace/docs/SOP_HUD_Symbols.pdf{b}`, `{b}/workspace/drawings/hud_rasterizer_flatness.png{b}`, and `http://127.0.0.1:{PORTAL_PORT}`, writing `{b}/workspace/hud_symbol_audit.json{b}` with keys: `bezier_contour_count` (int), `total_flattened_line_segments` (int), `max_single_curve_segments` (int), `tabular_symbol_upm_width` (int), and `hud_sym_code` (str).",
     ])

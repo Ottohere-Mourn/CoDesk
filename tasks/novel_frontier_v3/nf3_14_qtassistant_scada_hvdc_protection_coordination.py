@@ -160,7 +160,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Objective",
         f"In the live **Qt5 Assistant** window (`hvdc_protection_manuals.qhc`), select the production filter **`AC_66KV_COLLECTOR_IEC60255_FW30`** in the Filter toolbar (do NOT use retired `FW_2_1_PROTOTYPE_BENCH` constants!) to retrieve the North Sea 66kV submarine XLPE sequence impedances, relay processing delay, and `IEC60255_FW30_CODE`.",
-        f"In **LibreOffice Calc** (`{b}/srv/studio_project/AC_Collector_Relay_Schedule.xlsx{b}`, `:ro` in `{b}guest_bash{b}`), set `Selectivity!B3` (`AC_Primary_Trip_Budget_ms`, floor `>= {AC_TRIP_FLOOR_MS:.1f}`, preferred `{AC_TRIP_PREF_MS:.1f}`) keeping `Selectivity!B4 = SUM(B2:B3) <= {AC_BAY_CLEARING_CAP_MS:.1f} ms`, and save.",
+        f"In **LibreOffice Calc** (`{b}/srv/studio_project/AC_Collector_Relay_Schedule.xlsx{b}`), set `Selectivity!B3` (`AC_Primary_Trip_Budget_ms`, floor `>= {AC_TRIP_FLOOR_MS:.1f}`, preferred `{AC_TRIP_PREF_MS:.1f}`) keeping `Selectivity!B4 = SUM(B2:B3) <= {AC_BAY_CLEARING_CAP_MS:.1f} ms`, and save cleanly.",
         "",
         f"Analyze `{b}/workspace/ac_prot/array_66kv_faults.sqlite{b}` per `{b}/workspace/docs/SOP_AC_Collector.pdf{b}` and `{b}/workspace/drawings/slg_sequence_network.png{b}`, writing `{b}/workspace/ac_relay_audit.json{b}` with keys: `valid_fault_case_count` (int), `mean_slg_fault_current_a` (float, 2 dec), `max_slg_fault_current_a` (float, 2 dec), `mean_idmt_trip_time_ms` (float, 2 dec), and `iec60255_fw30_code` (str).",
     ])
@@ -169,7 +169,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "",
         "## Objective",
         f"In the live **Qt5 Assistant** window (`hvdc_protection_manuals.qhc`), select the production filter **`HVDC_320KV_POLE_TWAVE_FW30`** in the Filter toolbar (do NOT use retired `FW_2_1_PROTOTYPE_BENCH` constants!) to retrieve the ±320kV coupled bipolar cable L/C matrices, hybrid breaker MOV clamping voltage `V_clamp`, and `HVDC_TW_FW30_CODE`.",
-        f"In **LibreOffice Calc** (`{b}/srv/studio_project/DC_Pole_Protection_Schedule.xlsx{b}`, `:ro` in `{b}guest_bash{b}`), set `Selectivity!B3` (`DC_Converter_Block_Buffer_ms`, audited floor `>= {DC_BUF_FLOOR_MS:.1f}`, preferred `{DC_BUF_PREF_MS:.1f}`) keeping `Selectivity!B4 = SUM(B2:B3) <= {DC_POLE_CLEARING_CAP_MS:.1f} ms`, and save.",
+        f"In **LibreOffice Calc** (`{b}/srv/studio_project/DC_Pole_Protection_Schedule.xlsx{b}`), set `Selectivity!B3` (`DC_Converter_Block_Buffer_ms`, audited floor `>= {DC_BUF_FLOOR_MS:.1f}`, preferred `{DC_BUF_PREF_MS:.1f}`) keeping `Selectivity!B4 = SUM(B2:B3) <= {DC_POLE_CLEARING_CAP_MS:.1f} ms`, and save cleanly.",
         "",
         f"Analyze `{b}/workspace/dc_prot/pole_twave_shots.sqlite{b}` per `{b}/workspace/docs/SOP_DC_Pole_MOV.pdf{b}` and `{b}/workspace/drawings/hybrid_breaker_mov.png{b}`, writing `{b}/workspace/dc_mov_audit.json{b}` with keys: `valid_tw_shot_count` (int), `aerial_mode_surge_z_ohm` (float, 3 dec), `ground_mode_surge_z_ohm` (float, 3 dec), `mean_mov_energy_mj` (float, 4 dec), `max_mov_energy_mj` (float, 4 dec), and `hvdc_tw_fw30_code` (str).",
     ])

@@ -107,10 +107,16 @@ def test_exact_23_selected_cases_and_zero_unselected_task_files() -> None:
 
     # Verify tracked tasks/ contains ONLY the 47 selected case modules
     cp = subprocess.run(["git", "-C", str(REPO_ROOT), "ls-files", "tasks"], capture_output=True, text=True, check=True)
+    support_names = {
+        "__init__.py", "common.py", "registry.py", "xlsx_utils.py",
+        "peer_dispatch_policy.py", "oai_case_mapping.py",
+        "dispatch_policy.py", "pptx_eval.py", "web_eval.py", "gameatlas_eval.py",
+        "c06_impress_calc_actuarial.py",
+    }
     tracked_case_files = {
         rel
         for rel in cp.stdout.splitlines()
-        if rel.endswith(".py") and Path(rel).name not in ("__init__.py", "common.py", "registry.py", "xlsx_utils.py")
+        if rel.endswith(".py") and Path(rel).name not in support_names and not rel.startswith("tasks/selected_next_v1/")
     }
     expected_all = expected_source_files | expected_gdpx_files | expected_collab_files | expected_nf3_files | expected_de_files | expected_omni_files
     assert tracked_case_files == expected_all

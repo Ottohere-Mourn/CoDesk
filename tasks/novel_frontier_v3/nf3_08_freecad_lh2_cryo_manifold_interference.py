@@ -183,7 +183,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — 20 K LH2 Valve Core Coaxial B-Rep Sizing in FreeCAD 0.20 & Lamé Bore Stress (`cryo_valve_body_cad_eng`)",
         "",
         "## Objective",
-        f"In the live **FreeCAD 0.20** window open on `{b}/srv/studio_project/lh2_manifold_assy.FCStd{b}` (mounted read-only in `{b}guest_bash{b}`), rebuild/recenter `LH2_Valve_Core` coaxially at `(0, 0, 0)` along `Z = 0..220 mm` with inner radius `30.0 mm` and outer radius `48.0 mm` (`Shape.Volume` around `970,124 mm^3`), preserving `MLI_Radiation_Shield` and saving cleanly (`Ctrl+S`).",
+        f"In `{b}/srv/studio_project/lh2_manifold_assy.FCStd{b}` (open in **FreeCAD 0.20** on the desktop), rebuild/recenter `LH2_Valve_Core` coaxially at `(0, 0, 0)` along `Z = 0..220 mm` with inner radius `30.0 mm` and outer radius `48.0 mm` (`Shape.Volume` around `970,124 mm^3`), preserving `MLI_Radiation_Shield` and ensuring no unsaved dirty FreeCAD state remains.",
         "",
         f"Analyze `{b}/workspace/stress/lh2_surge_tests.sqlite{b}` per `{b}/workspace/docs/SOP_LH2_Valve.pdf{b}`, `{b}/workspace/drawings/lh2_valve_section.png{b}`, and `http://127.0.0.1:{PORTAL_PORT}`, writing `{b}/workspace/lh2_valve_audit.json{b}` with keys: `valid_surge_shot_count` (int), `axial_contraction_293_to_20k_mm` (float, 3 dec), `max_bore_von_mises_mpa` (float, 2 dec), `mean_bore_von_mises_mpa` (float, 2 dec), and `asme_valve_code` (str).",
     ])
@@ -191,7 +191,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — Coaxial MLI Radiation Shield Sizing in FreeCAD 0.20 & Nonlinear Shield Equilibrium (`vacuum_jacket_bellows_eng`)",
         "",
         "## Objective",
-        f"In the live **FreeCAD 0.20** window open on `{b}/srv/studio_project/lh2_manifold_assy.FCStd{b}` (mounted read-only in `{b}guest_bash{b}`), rebuild/recenter `MLI_Radiation_Shield` coaxially at `(0, 0, 0)` along `Z = 0..220 mm` with inner radius `62.0 mm` and outer radius `66.0 mm` (providing a `14.0 mm` radial vacuum gap outside `LH2_Valve_Core` with zero boolean intersection), preserving `LH2_Valve_Core` and saving cleanly (`Ctrl+S`).",
+        f"In `{b}/srv/studio_project/lh2_manifold_assy.FCStd{b}` (open in **FreeCAD 0.20** on the desktop), rebuild/recenter `MLI_Radiation_Shield` coaxially at `(0, 0, 0)` along `Z = 0..220 mm` with inner radius `62.0 mm` and outer radius `66.0 mm` (providing a `14.0 mm` radial vacuum gap outside `LH2_Valve_Core` with zero boolean intersection), preserving `LH2_Valve_Core` and ensuring no unsaved dirty FreeCAD state remains.",
         "",
         f"Solve the coupled radiative + G10 conductive floating shield energy balance from `{b}/workspace/cryo/vacuum_shield_network.sqlite{b}`, `{b}/workspace/docs/SOP_Vac_Shield.pdf{b}`, `{b}/workspace/drawings/vac_annulus_spec.png{b}`, and `http://127.0.0.1:{PORTAL_PORT}`, writing `{b}/workspace/vac_shield_audit.json{b}` with keys: `shield_equilibrium_temp_k` (float, 2 dec), `cold_mass_heat_leak_w` (float, 4 dec), `lh2_boiloff_rate_g_per_h` (float, 3 dec), and `vac_shield_code` (str).",
     ])

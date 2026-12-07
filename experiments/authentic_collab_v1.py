@@ -37,6 +37,17 @@ from experiments.codesk_container_codex import (
 )
 from experiments.deepseek_v41_eval import analyze_race_awareness
 from experiments.long_horizon_v1 import start_lh_relay, wait_actor_with_relay_grace
+from experiments.oai_selected_support import (
+    OaiRoleMcpHelper,
+    build_oai_agent_prompt_header,
+    configure_oai_in_role_container,
+    inject_oai_codex_mcp_block,
+    is_oai_enabled_for_task,
+    oai_desk_mounts,
+    oai_role_mounts,
+    prepare_oai_dirs,
+    start_oai_broker_in_desk,
+)
 from experiments.submit_snapshot_judge import (
     build_dual_check_attribution,
     capture_first_submit_in_container,
@@ -182,7 +193,16 @@ default_tools_approval_mode = "approve"
 """
 
 
-def build_ac_agent_prompt(ticket_md: str, role: str, gui_driver: str) -> str:
+def build_ac_agent_prompt(ticket_md: str, role: str, gui_driver: str, task_id: str = "") -> str:
+    hdr = build_oai_agent_prompt_header(
+        task_id=task_id,
+        role=role,
+        gui_driver=gui_driver,
+        studio_dir="/srv/studio_project",
+        extra_shared_note="Shared handoff directory `/workspace/shared_project` is open read-write for teammate coordination.",
+    )
+    if hdr is not None:
+        return f"{hdr}{ticket_md}\n"
     b = chr(96)
     sess_id = f"s_{role[:10]}"
     if gui_driver == "qwen_cua":
@@ -266,6 +286,7 @@ class CollabDesktop:
         tok = secrets.token_hex(4)
         slug = task_id.lower().replace("-", "")
         self.container_name = f"paragui-ac1-{slug}-{label_tag}-{tok}"
+        self.oai_dirs = prepare_oai_dirs(self.ws_root.parent / f"oai_{label_tag}")
         self.role_containers: dict[str, str] = {}
         self.created = False
         self.atspi_addr = ""
@@ -295,16 +316,21 @@ class CollabDesktop:
         desk_cpus = os.environ.get("PARAGUI_AC_CPUS", "4")
         shared_proj = self.ws_root / "shared_project"
         shared_proj.mkdir(parents=True, exist_ok=True)
+        ac_desk_mounts = [
+            "-v", f"{self.ws_root}:/ws_root",
+            "-v", f"{self.ws_root}:/workspace",
+            "-v", f"{self.studio_root}:/srv/studio_project",
+            "-v", f"{self.backend_root}:/opt/shared_backend",
+        ]
+        if is_oai_enabled_for_task(self.task_id):
+            ac_desk_mounts.extend(oai_desk_mounts(self.code_root, self.oai_dirs))
         subprocess.run(
             [
                 "docker", "run", "-d", "--name", self.container_name,
                 "--ipc=shareable", "--cpus", desk_cpus, "--memory", "8g", "--shm-size", "1g",
                 "--security-opt", "no-new-privileges",
                 "--label", "org.paragui.kind=authentic-collab-desktop",
-                "-v", f"{self.ws_root}:/ws_root",
-                "-v", f"{self.ws_root}:/workspace",
-                "-v", f"{self.studio_root}:/srv/studio_project",
-                "-v", f"{self.backend_root}:/opt/shared_backend",
+                *ac_desk_mounts,
                 DESKTOP_IMAGE, "sleep", "infinity",
             ],
             check=True,
@@ -454,9 +480,18 @@ class CollabDesktop:
             "for _i in $(seq 1 35); do [ -S /run/user/1000/qwen-cua.sock ] && break; sleep 0.2; done"
         )
         subprocess.run(["docker", "exec", "--user", "1000:1000", self.container_name, "bash", "-lc", start_cua], check=True, capture_output=True, timeout=120)
+        start_oai_broker_in_desk(self.container_name, self.task_id, studio_dirs=["/srv/studio_project"])
 
         for r_idx, r_name in enumerate(self.active_roles):
             rc_name = f"{self.container_name}-r{r_idx}"
+            oai_on = is_oai_enabled_for_task(self.task_id)
+            studio_m = f"{self.studio_root}:/srv/studio_project:ro" if oai_on else f"{self.studio_root}:/srv/studio_project"
+            ac_role_mounts = [
+                "-v", f"{self.ws_root}:/workspace",
+                "-v", studio_m,
+            ]
+            if oai_on:
+                ac_role_mounts.extend(oai_role_mounts(self.code_root, self.oai_dirs))
             subprocess.run(
                 [
                     "docker", "run", "-d", "--name", rc_name,
@@ -464,8 +499,7 @@ class CollabDesktop:
                     "--security-opt", "no-new-privileges",
                     "--network", f"container:{self.container_name}",
                     "--label", "org.paragui.kind=authentic-collab-role",
-                    "-v", f"{self.ws_root}:/workspace",
-                    "-v", f"{self.studio_root}:/srv/studio_project",
+                    *ac_role_mounts,
                     DESKTOP_IMAGE, "sleep", "infinity",
                 ],
                 check=True,
@@ -474,6 +508,7 @@ class CollabDesktop:
                 timeout=300,
             )
             self.role_containers[r_name] = rc_name
+            chmod_targets = "/workspace" if oai_on else "/workspace /srv/studio_project"
             subprocess.run(
                 [
                     "docker", "exec", rc_name, "bash", "-lc",
@@ -481,12 +516,13 @@ class CollabDesktop:
                     "git config --system --add safe.directory '*' >/dev/null 2>&1 || true; "
                     "git config --system user.name 'Workstation Engineer' >/dev/null 2>&1 || true; "
                     "git config --system user.email 'eng@workstation.local' >/dev/null 2>&1 || true; "
-                    "mkdir -p /home/cli_user/work /home/cli_user/Downloads && chown -R 2000:0 /home/cli_user && chmod -R ug+rwX /workspace /srv/studio_project",
+                    f"mkdir -p /home/cli_user/work /home/cli_user/Downloads && chown -R 2000:0 /home/cli_user && chmod -R ug+rwX {chmod_targets}",
                 ],
                 check=True,
                 capture_output=True,
                 timeout=120,
             )
+            configure_oai_in_role_container(rc_name, self.task_id, "/home/cli_user/Downloads=/home/user/Downloads")
 
     def exec_desk_user(self, cmd: str, timeout_s: float = 25.0) -> dict[str, Any]:
         try:
@@ -513,7 +549,7 @@ class CollabDesktop:
         try:
             cp = subprocess.run(
                 [
-                    "docker", "exec", "--user", "2000:0", "-w", cwd,
+                    "docker", "exec", "--user", "cli_user", "-w", cwd,
                     *cli_envs, target_ctr, "bash", "-lc", f"mkdir -p {jdir}; umask 0002; " + command_str,
                 ],
                 capture_output=True,
@@ -524,8 +560,13 @@ class CollabDesktop:
         except subprocess.TimeoutExpired:
             return {"ok": False, "returncode": 124, "stdout": "", "stderr": f"Timed out after {timeout_s}s"}
         finally:
+            fin_sh = (
+                "chgrp -R 2500 /ws_root 2>/dev/null || true; chmod -R ug+rwX,o+rX /ws_root"
+                if is_oai_enabled_for_task(self.task_id)
+                else "chgrp -R 0 /ws_root /srv/studio_project && chmod -R ug+rwX,o+rX /ws_root /srv/studio_project"
+            )
             subprocess.run(
-                ["docker", "exec", self.container_name, "bash", "-lc", "chgrp -R 0 /ws_root /srv/studio_project && chmod -R ug+rwX,o+rX /ws_root /srv/studio_project"],
+                ["docker", "exec", self.container_name, "bash", "-lc", fin_sh],
                 capture_output=True,
                 timeout=15,
             )
@@ -661,6 +702,7 @@ class CollabRoleBridge:
         self.last_call_wall: float | None = None
         self._proc: subprocess.Popen[str] | None = None
         self._cua_tools: list[dict[str, Any]] = []
+        self._oai = OaiRoleMcpHelper(desk.role_containers[role], desk.task_id, role, "/home/cli_user/Downloads=/home/user/Downloads")
 
         if gui_driver == "qwen_cua":
             self._proc = subprocess.Popen(
@@ -689,6 +731,7 @@ class CollabRoleBridge:
             self._cua_tools = self._rpc("tools/list", {}).get("tools") or []
 
     def close(self) -> None:
+        self._oai.close()
         if self._proc is not None:
             try:
                 self._proc.terminate()
@@ -788,8 +831,25 @@ class CollabRoleBridge:
             res = self.desk.exec_role(self.role, str(arguments["command"]), cwd=cwd_v, timeout_s=t_lim)
             ew = time.time()
             after = self.desk.snapshot_x11_state()
+            if "LOCKED_BY_LIVE_GUI" in (res.get("stdout") or ""):
+                self._oai.oai_live_lock_hits += 1
             self._log_event("guest_bash", "guest_bash", arguments, sw, ew, before, after)
             return {"content": [{"type": "text", "text": json.dumps(res, ensure_ascii=False)}], "isError": not res["ok"]}
+
+        def call_oai(name: str, arguments: dict[str, Any]) -> dict[str, Any]:
+            self._sync_once()
+            before = self.desk.snapshot_x11_state()
+            sw = time.time()
+            try:
+                out, _lk = self._oai.call(name, arguments)
+            except Exception as exc:
+                out = {"content": [{"type": "text", "text": json.dumps({"ok": False, "error_message": str(exc)})}], "isError": True}
+            ew = time.time()
+            after = self.desk.snapshot_x11_state()
+            self._log_event("open_app_interfaces", name, arguments, sw, ew, before, after)
+            return out
+
+        oai_entry = {"open_app_interfaces": {"list": lambda: self._oai.tools, "call": call_oai}} if self._oai.enabled else {}
 
         if self.gui_driver == "qwen_cua":
             mut_set = {
@@ -819,6 +879,7 @@ class CollabRoleBridge:
             return {
                 "qwen_cua_driver": {"list": lambda: self._cua_tools, "call": call_qwen},
                 "guest_bash": {"list": lambda: [bash_schema], "call": call_bash},
+                **oai_entry,
             }
 
         raise ValueError(f"Unsupported gui_driver: {self.gui_driver}")
@@ -958,7 +1019,7 @@ def run_ac_actor(
         encoding="utf-8",
     )
 
-    cfg_tmpl = build_ac_codex_config(model_name, effort, gui_driver=gui_driver)
+    cfg_tmpl = inject_oai_codex_mcp_block(build_ac_codex_config(model_name, effort, gui_driver=gui_driver), desk.task_id)
     validate_container_config_text(cfg_tmpl.replace("__CONTAINER_RELAY_PORT__", "18080"), mode="container-unrestricted")
     (session_dir / "codex-home/config.template.toml").write_text(cfg_tmpl, encoding="utf-8")
     (session_dir / "prompt.txt").write_text(prompt_text, encoding="utf-8")
@@ -1080,6 +1141,8 @@ def run_ac_actor(
         "gui_driver": gui_driver,
         "gui_action_calls": mcp_bridge.cua_act_calls,
         "gui_observation_calls": mcp_bridge.cua_obs_calls,
+        "oai_calls": mcp_bridge._oai.oai_calls,
+        "oai_live_lock_hits": mcp_bridge._oai.oai_live_lock_hits,
         "cli_calls": mcp_bridge.cli_calls,
         "usage": usage,
     }
@@ -1309,7 +1372,7 @@ def run_ac_case(
                         desk=d_inst,
                         role=r,
                         actor_dir=cond_dir / f"actor_{r}",
-                        prompt_text=build_ac_agent_prompt(tickets[r], r, gui_driver),
+                        prompt_text=build_ac_agent_prompt(tickets[r], r, gui_driver, task_id=task_id),
                         api_cfg=api_cfg,
                         codex_bin=codex_bin,
                         timeout_s=lim,
@@ -1351,7 +1414,7 @@ def run_ac_case(
                         desk=desk_s,
                         role=r,
                         actor_dir=cond_dir / f"actor_{r}",
-                        prompt_text=build_ac_agent_prompt(tickets[r], r, gui_driver),
+                        prompt_text=build_ac_agent_prompt(tickets[r], r, gui_driver, task_id=task_id),
                         api_cfg=api_cfg,
                         codex_bin=codex_bin,
                         timeout_s=lim,
@@ -1435,6 +1498,8 @@ def run_ac_case(
         "joint_pass": grade_res["joint_pass"],
         "gui_action_calls": tot_gui_act,
         "gui_observation_calls": tot_gui_obs,
+        "oai_calls": sum(int(actors[r].get("oai_calls", 0)) for r in (ra, rb)),
+        "oai_live_lock_hits": sum(int(actors[r].get("oai_live_lock_hits", 0)) for r in (ra, rb)),
         "cli_calls": tot_cli,
         "input_tokens_total": tot_in_tok,
         "output_tokens_total": tot_out_tok,

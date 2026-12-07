@@ -315,7 +315,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — EGFR C797S Allosteric Pocket Preparation & AutoDock Vina Lead Selection (`medchem_allosteric_docking_lead`)",
         "",
         "## Objective",
-        f"Using the live **Jalview** window (showing the vertebrate ErbB sequence alignment) and the live **PyMOL** session open on `{b}/srv/studio_project/egfr_mig6_complex.pdb{b}` (read-only in `{b}guest_bash{b}`), prepare the `Chain A` allosteric binding pocket per `{b}/workspace/docs/SOP_Allosteric_MedChem.pdf{b}` while preserving `Chain B` and conserved catalytic water coordinates, then save `{b}/srv/studio_project/egfr_mig6_complex.pdb{b}` from **PyMOL**.",
+        f"Using the live **Jalview** window (showing the vertebrate ErbB sequence alignment) and **PyMOL** on `{b}/srv/studio_project/egfr_mig6_complex.pdb{b}`, prepare the `Chain A` allosteric binding pocket per `{b}/workspace/docs/SOP_Allosteric_MedChem.pdf{b}` while preserving `Chain B` and conserved catalytic water coordinates, saving `{b}/srv/studio_project/egfr_mig6_complex.pdb{b}` cleanly.",
         "",
         f"Dock all five candidate ligands in `{b}/workspace/ligands/{b}` against the cleaned receptor using **OpenBabel** and **AutoDock Vina**, export the winning docked pose to `{b}/workspace/docking/best_lead_pose.pdbqt{b}`, and complete `{b}/workspace/allosteric_lead_report.json{b}` following `{b}/workspace/templates/allosteric_lead_report.template.json{b}`.",
     ])

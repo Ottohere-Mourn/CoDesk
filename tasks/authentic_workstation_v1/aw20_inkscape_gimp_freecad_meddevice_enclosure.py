@@ -335,7 +335,7 @@ def boot_apps(workspace_root: Path, state_dir: Path, active_roles: tuple[str, ..
     if g_args:
         launch_studio_app(f"nohup gimp --no-splash {' '.join(g_args)} >/tmp/aw20_gimp.log 2>&1 </dev/null &", wait_s=3.4)
     launch_studio_app(f"nohup freecad '{enc / 'monitor_housing.FCStd'}' >/tmp/aw20_fc.log 2>&1 </dev/null &", wait_s=3.5)
-    launch_studio_app("nohup libreoffice --norestore --nologo --nofirststartwizard '/srv/studio_project/ISO13485_DHR_Checklist.xlsx' >/tmp/aw20_calc.log 2>&1 </dev/null &", wait_s=2.5)
+    launch_studio_app("nohup libreoffice --norestore --nologo --nofirststartwizard --accept='pipe,name=aw_uno_pipe;urp;' '/srv/studio_project/ISO13485_DHR_Checklist.xlsx' >/tmp/aw20_calc.log 2>&1 </dev/null &", wait_s=2.5)
 
 
 def _scale_export(xcf_p: Path, out_p: Path) -> None:
