@@ -113,12 +113,13 @@ def find_report_json(ep_root: Path, task_id: str, mode: str) -> Path | None:
     task_dir = ep_root / task_id
     if not task_dir.is_dir():
         return None
-    for p in sorted(task_dir.glob(f"{mode}*/report.json")):
-        if p.is_file():
-            return p
-    for p in sorted(task_dir.rglob("report.json")):
-        if p.parent.name.startswith(mode):
-            return p
+    for rname in ("report.json", "episode_report.json"):
+        for p in sorted(task_dir.glob(f"{mode}*/{rname}")):
+            if p.is_file():
+                return p
+        for p in sorted(task_dir.rglob(rname)):
+            if p.parent.name.startswith(mode):
+                return p
     return None
 
 
@@ -207,7 +208,7 @@ def main(argv: list[str] | None = None) -> int:
 
     def summarize_rep(rep: dict[str, Any], spec: EvalSpec, arm: str, mode: str, rpath: Path) -> dict[str, Any]:
         ct = rep.get("contention_telemetry") or {}
-        dc = rep.get("dual_check_attribution") or {}
+        dc = rep.get("dual_check_attribution") or rep.get("dual_check_snapshot") or {}
         old_sc = spec.old_base_score if arm == "base" else spec.old_shared_score
         old_p = spec.old_base_pass if arm == "base" else spec.old_shared_pass
         return {
