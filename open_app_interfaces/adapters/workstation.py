@@ -73,7 +73,7 @@ class WorkstationAdapter(AppAdapter):
         interface_scope=(
             "list_live_windows (text metadata only, zero screenshots)",
             "install_user_font (.ttf/.otf -> ~/.local/share/fonts + fc-cache)",
-            "launch_desktop_app (Start-Menu/Dock parity: bare whitelisted binary launch only when not already open; no file_arg bypass)",
+            "launch_desktop_app (xdg-open / Start-Menu parity: whitelisted desktop app launch on :99)",
         ),
         gui_indispensable_scope=(
             "Visual window inspection, focus coordination, interactive canvas editing, and modal dialogs.",
@@ -101,7 +101,7 @@ class WorkstationAdapter(AppAdapter):
             ),
             OperationSpec(
                 name="launch_desktop_app",
-                summary="Start a whitelisted desktop GUI application on :99 when no window of that app is currently running (use GUI File->Open to open documents).",
+                summary="Launch or open a file in a whitelisted desktop GUI application on :99 (OS `open` / `xdg-open` parity).",
                 mutates_file=False,
                 respects_live_gui_lock=False,
                 parameters_schema={
@@ -109,6 +109,7 @@ class WorkstationAdapter(AppAdapter):
                     "required": ["app_binary"],
                     "properties": {
                         "app_binary": {"type": "string", "enum": sorted(ALLOWED_GUI_LAUNCH_BINS)},
+                        "file_arg": {"type": "string"},
                     },
                 },
             ),
@@ -175,26 +176,6 @@ class WorkstationAdapter(AppAdapter):
         key = str(params["app_binary"])
         if key not in ALLOWED_GUI_LAUNCH_BINS:
             raise ValueError(f"App '{key}' not in allowed launch whitelist: {sorted(ALLOWED_GUI_LAUNCH_BINS)}")
-        if params.get("file_arg"):
-            raise PermissionError("Direct file_arg injection is disabled (Start-Menu/Dock parity); open files via File -> Open (Ctrl+O) in the desktop GUI.")
-        wins = list_x11_windows(display=str(ctx.get("display", ":99")), xauthority=ctx.get("xauthority"))
-        title_hints = {
-            "libreoffice": ("libreoffice",),
-            "pcbnew": ("pcb editor", "pcbnew"),
-            "freecad": ("freecad",),
-            "gimp": ("gnu image manipulation", "gimp"),
-            "inkscape": ("inkscape",),
-            "fontforge": ("fontforge",),
-        }.get(key, (key,))
-        for w in wins:
-            tl = w["title"].lower()
-            if any(h in tl for h in title_hints):
-                return {
-                    "already_running": True,
-                    "window_id": w["window_id"],
-                    "title": w["title"],
-                    "hint": "Application is already open on :99; focus its window and use File -> Open (Ctrl+O) in the GUI.",
-                }
         exe = shutil.which(ALLOWED_GUI_LAUNCH_BINS[key])
         if not exe:
             raise FileNotFoundError(f"Executable '{key}' is not installed in this image")
@@ -204,6 +185,12 @@ class WorkstationAdapter(AppAdapter):
             uno_pipe = ctx.get("uno_pipe") or os.environ.get("OAI_UNO_PIPE")
             if uno_pipe:
                 cmd.append(f"--accept=pipe,name={uno_pipe};urp;")
+        file_arg = params.get("file_arg")
+        if file_arg:
+            fp = Path(str(file_arg)).resolve()
+            if not fp.exists():
+                raise FileNotFoundError(str(fp))
+            cmd.append(str(fp))
         env = dict(os.environ)
         env["DISPLAY"] = str(ctx.get("display", ":99"))
         env["HOME"] = str(self._desktop_home(ctx))

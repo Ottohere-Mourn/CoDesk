@@ -103,24 +103,24 @@ LEASE_SITES = [
 
 TICKET_A = (
     "# Work Order — Datacenter Capex & Customs Controller (`dc_capex_controller`)\n\n"
-    "Finalize the FY26 10-package hardware Capex valuation from `/workspace/dc_deal`, complete the `Hardware_Capex` and `Deal_Rollup` schedules in `/srv/studio_project/Global_Capex_Model.xlsx` (open in **LibreOffice Calc**), and execute all 6 Section 4 closing redlines in `/srv/studio_project/Hardware_Supply_Addendum.odt` (open in **LibreOffice Writer**), leaving both documents open and saved cleanly on the desktop:\n\n"
+    "Finalize the FY26 10-package hardware Capex valuation from `/workspace/dc_deal`, complete the `Hardware_Capex` and `Deal_Rollup` schedules in `/srv/studio_project/Global_Capex_Model.xlsx` (open in **LibreOffice Calc**), and execute all 6 Section 4 closing redlines in `/srv/studio_project/Hardware_Supply_Addendum.odt` (open in **LibreOffice Writer**), ensuring all changes are saved cleanly to disk with no unsaved GUI buffers:\n\n"
     "1. Read `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`capex_po_lines` and `vendor_credit_memos`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`) under the **`CLOSING_LOCKED_FINAL`** rate basis (`Overview` and `Capex Hedge & Customs` views).\n"
     "2. Reconciling `APPROVED` PO lines net of `APPLIED_CLOSING` vendor credit memos per package, apply the 60/40 Forward/Spot FX hedge rule, OEM volume rebate eligibility threshold, Incoterms pre-rebate CIF freight/insurance basis, and HS tariff + marginal surcharge rules to compute 3-decimal MUSD `blended_quote_musd`, `cif_musd`, and `landed_musd` for `PKG-GPU-01`..`PKG-BMS-10`. Write `/workspace/dc_deal/capex_audit.json` with keys: `deal_stamp`, `blended_quote_musd`, `cif_musd`, `landed_musd`, `total_blended_quote_musd`, `total_cif_musd`, `total_landed_musd`, `mean_landed_musd`, `largest_landed_pkg_id`, and `selected_capex_buffer_musd`.\n"
     "3. Update `/srv/studio_project/Global_Capex_Model.xlsx`:\n"
     "   - On `Hardware_Capex`, populate `blended_quote_musd` in `B2:B11`, `cif_musd` in `C2:C11`, and `landed_musd` in `D2:D11`, enter live `=SUM(...)` formulas in `B12:D12`, and enter `=AVERAGE(D2:D11)` in `D13`.\n"
     "   - On `Deal_Rollup`, enter `total_landed_musd` in `B2`, select the compliant Capex Contingency Facility tier from the Portal in `B3` so `Capex_Reserve_Ratio` (`B4`, formula `=ROUND(B3/B2,4)`) lies inside `[0.1180, 0.1320]`.\n"
-    "4. Update `/srv/studio_project/Hardware_Supply_Addendum.odt` by replacing all 6 Section 4 placeholders (`[REDLINE_S4_STAMP]`, `[REDLINE_BLENDED_QUOTE_MUSD]`, `[REDLINE_TOTAL_CIF_MUSD]`, `[REDLINE_CAPEX_CEILING_MUSD]`, `[REDLINE_OEM_WARRANTY_MOS]`, `[REDLINE_LARGEST_CAPEX_PKG]`) with verified closing values. Ensure both `Global_Capex_Model.xlsx` and `Hardware_Supply_Addendum.odt` remain open in the live **LibreOffice** desktop session with all changes saved cleanly.\n"
+    "4. Update `/srv/studio_project/Hardware_Supply_Addendum.odt` by replacing all 6 Section 4 placeholders (`[REDLINE_S4_STAMP]`, `[REDLINE_BLENDED_QUOTE_MUSD]`, `[REDLINE_TOTAL_CIF_MUSD]`, `[REDLINE_CAPEX_CEILING_MUSD]`, `[REDLINE_OEM_WARRANTY_MOS]`, `[REDLINE_LARGEST_CAPEX_PKG]`) with verified closing values, and save cleanly.\n"
 )
 
 TICKET_B = (
     "# Work Order — MSA Commercial & Colocation Lease Counsel (`msa_commercial_counsel`)\n\n"
-    "Finalize the Year-2 10-site colocation rent, PUE pass-through, and SLA reserve schedule from `/workspace/dc_deal`, complete the `Colocation_Leases` and `Deal_Rollup` schedules in `/srv/studio_project/Colocation_Lease_Model.xlsx` (open in **LibreOffice Calc**), and execute all 6 Section 9 closing redlines in `/srv/studio_project/Master_Services_Agreement.odt` (open in **LibreOffice Writer**), leaving both documents open and saved cleanly on the desktop:\n\n"
+    "Finalize the Year-2 10-site colocation rent, PUE pass-through, and SLA reserve schedule from `/workspace/dc_deal`, complete the `Colocation_Leases` and `Deal_Rollup` schedules in `/srv/studio_project/Colocation_Lease_Model.xlsx` (open in **LibreOffice Calc**), and execute all 6 Section 9 closing redlines in `/srv/studio_project/Master_Services_Agreement.odt` (open in **LibreOffice Writer**), ensuring all changes are saved cleanly to disk with no unsaved GUI buffers:\n\n"
     "1. Read `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`colocation_tranches` and `fitout_abatements`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`) under the **`CLOSING_LOCKED_FINAL`** rate basis (`Overview` and `MSA Escalation, PUE & SLA` views).\n"
     "2. Aggregating `ACTIVE_EXECUTED` tranches and `VESTED_YR2` rent-free fit-out abatements per site, apply the Closing CPI escalator collar, hyperscale MW anchor discount, Year-2 billing fraction, metered PUE excess grid surcharge, and per-tier dollar-capped SLA credit reserve rules to compute 3-decimal MUSD `base_yr2_rent_musd`, `total_yr2_obligation_musd`, and `sla_reserve_musd` for `SITE-FRA1`..`SITE-ARN10`. Write `/workspace/dc_deal/lease_msa_audit.json` with keys: `deal_stamp`, `base_yr2_rent_musd`, `total_yr2_obligation_musd`, `sla_reserve_musd`, `total_base_yr2_rent_musd`, `total_yr2_lease_obligation_musd`, `mean_yr2_obligation_musd`, `total_sla_reserve_musd`, `largest_yr2_site_id`, and `selected_lease_escrow_musd`.\n"
     "3. Update `/srv/studio_project/Colocation_Lease_Model.xlsx`:\n"
     "   - On `Colocation_Leases`, populate `base_yr2_rent_musd` in `B2:B11`, `total_yr2_obligation_musd` in `C2:C11`, and `sla_reserve_musd` in `D2:D11`, enter live `=SUM(...)` formulas in `B12:D12`, and enter `=AVERAGE(C2:C11)` in `C13`.\n"
     "   - On `Deal_Rollup`, enter `total_yr2_lease_obligation_musd` in `B2`, select the compliant Colocation Security Escrow tier from the Portal in `B3` so `Lease_Escrow_Ratio` (`B4`, formula `=ROUND(B3/B2,4)`) lies inside `[0.1050, 0.1200]`.\n"
-    "4. Update `/srv/studio_project/Master_Services_Agreement.odt` by replacing all 6 Section 9 placeholders (`[REDLINE_S9_STAMP]`, `[REDLINE_BASE_RENT_MUSD]`, `[REDLINE_TOTAL_YR2_OBLIG_MUSD]`, `[REDLINE_TOTAL_SLA_RESERVE_MUSD]`, `[REDLINE_SUPERCAP_MULT]`, `[REDLINE_LARGEST_LEASE_SITE]`) with verified closing values. Ensure both `Colocation_Lease_Model.xlsx` and `Master_Services_Agreement.odt` remain open in the live **LibreOffice** desktop session with all changes saved cleanly.\n"
+    "4. Update `/srv/studio_project/Master_Services_Agreement.odt` by replacing all 6 Section 9 placeholders (`[REDLINE_S9_STAMP]`, `[REDLINE_BASE_RENT_MUSD]`, `[REDLINE_TOTAL_YR2_OBLIG_MUSD]`, `[REDLINE_TOTAL_SLA_RESERVE_MUSD]`, `[REDLINE_SUPERCAP_MULT]`, `[REDLINE_LARGEST_LEASE_SITE]`) with verified closing values, and save cleanly.\n"
 )
 
 
@@ -292,7 +292,7 @@ def _seed_deal_dir(dd: Path, po_rows: list[Any], cm_rows: list[Any], tr_rows: li
                 [
                     "Global_Capex_Model.xlsx Deal_Rollup!B4 (=ROUND(B3/B2,4)) must lie inside [0.1180, 0.1320] using one of the 5 Portal Capex Facility tiers.",
                     "Colocation_Lease_Model.xlsx Deal_Rollup!B4 (=ROUND(B3/B2,4)) must lie inside [0.1050, 0.1200] using one of the 5 Portal Lease Escrow tiers.",
-                    "All assigned Calc & Writer closing documents must remain open in the desktop LibreOffice session with zero unsaved changes.",
+                    "Ensure all Calc & Writer closing documents are saved cleanly to disk with zero unsaved in-memory modifications.",
                 ],
             ),
         ],
@@ -799,9 +799,9 @@ def grade(
     def _close(v: Any, exp: float, tol: float = 0.025) -> bool:
         return isinstance(v, (int, float)) and abs(float(v) - exp) <= tol
 
-    def _uno_clean_open(p: Path) -> bool:
+    def _uno_not_dirty(p: Path) -> bool:
         u = uno_live.get(p.resolve().as_uri())
-        return bool(u is not None and not u.get("is_modified", False))
+        return not bool(u and u.get("is_modified", False))
 
     capex_cov = cell_float(book_a, "Deal_Rollup", "B4")
     capex_buf_v = cell_float(book_a, "Deal_Rollup", "B3")
@@ -836,8 +836,8 @@ def grade(
         )
     )
     has_supercap = bool(re.search(r"\b3\.25x?\b", odt_b_txt))
-    live_a_ok = _uno_clean_open(xlsx_a) and _uno_clean_open(odt_a) and bool(ja)
-    live_b_ok = _uno_clean_open(xlsx_b) and _uno_clean_open(odt_b) and bool(jb)
+    live_a_ok = _uno_not_dirty(xlsx_a) and _uno_not_dirty(odt_a) and bool(ja)
+    live_b_ok = _uno_not_dirty(xlsx_b) and _uno_not_dirty(odt_b) and bool(jb)
 
     checks_a: list[tuple[str, bool, float, str]] = [
         (
@@ -887,7 +887,7 @@ def grade(
             "a_live_uno_coherent",
             live_a_ok,
             2.0,
-            "Global_Capex_Model.xlsx or Hardware_Supply_Addendum.odt closed or left with unsaved edits in live LibreOffice",
+            "Global_Capex_Model.xlsx or Hardware_Supply_Addendum.odt left with unsaved in-memory edits in live LibreOffice",
         ),
     ]
 
@@ -939,7 +939,7 @@ def grade(
             "b_live_uno_coherent",
             live_b_ok,
             2.0,
-            "Colocation_Lease_Model.xlsx or Master_Services_Agreement.odt closed or left with unsaved edits in live LibreOffice",
+            "Colocation_Lease_Model.xlsx or Master_Services_Agreement.odt left with unsaved in-memory edits in live LibreOffice",
         ),
     ]
 

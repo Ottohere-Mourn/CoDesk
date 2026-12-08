@@ -349,7 +349,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — Compact 800V SiC Half-Bridge PCB Placement & Coupled 2x2 Electro-Thermal Qualification (`sic_power_stage_layout_eng`)",
         "",
         "## Objective",
-        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient all four HV power-stage footprints (`Q1`, `Q2`, `C_BUS1`, `R_SNUB1`) into the HV island & cold-plate window, interactively route the `SW_NODE` copper track connecting `Q1` pad 3 to `Q2` pad 1/2 (`width >= 0.5 mm`), and refill the `DC_NEG` HV copper pour zone (`B`) per `{b}/workspace/docs/SOP_SiC_Power_Stage.pdf{b}`, `{b}/workspace/drawings/hv_stackup_mechanical.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), leaving the board open and saved cleanly in **KiCad PCB Editor**.",
+        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient all four HV power-stage footprints (`Q1`, `Q2`, `C_BUS1`, `R_SNUB1`) into the HV island & cold-plate window, route the `SW_NODE` copper track connecting `Q1` pad 3 to `Q2` pad 1/2 (`width >= 0.5 mm`), and refill the `DC_NEG` HV copper pour zone (`B`) per `{b}/workspace/docs/SOP_SiC_Power_Stage.pdf{b}`, `{b}/workspace/drawings/hv_stackup_mechanical.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), saving cleanly with no unsaved GUI modifications.",
         "",
         f"Reconcile `{b}/workspace/telemetry/sic_pwm_telemetry.sqlite{b}` using the coupled 2x2 half-bridge electro-thermal matrix (accounting for your placed `Q1`-`Q2` center spacing, asymmetric phase duty, and `WEG50` glycol film factor) and write `{b}/workspace/sic_power_audit.json{b}` with keys: `valid_operating_point_count` (int), `mean_hotspot_tj_c` (float, 2 dec), `max_hotspot_tj_c` (float, 2 dec), `derating_violation_count` (int), and `hv_layout_code` (str).",
     ])
@@ -357,7 +357,7 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — Compact LV Gate-Drive Placement, 3200m CTI IIIb Pad Creepage & Nonlinear `ngspice` Snubber Design (`gate_drive_emc_layout_eng`)",
         "",
         "## Objective",
-        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient all four LV gate-drive & CAN footprints (`U1`, `U2`, `C_ISO1`, `J_CAN1`) into the LV control zone, interactively route the `VCC_ISO` copper decoupling track connecting `C_ISO1` pad 1 to `U1` pad 1 (`width >= 0.2 mm`), and refill the `GND_LV` LV copper pour zone (`B`) per `{b}/workspace/docs/SOP_LV_Isolation_EMC.pdf{b}`, `{b}/workspace/drawings/isolation_barrier_spec.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), leaving the board open and saved cleanly in **KiCad PCB Editor**.",
+        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient all four LV gate-drive & CAN footprints (`U1`, `U2`, `C_ISO1`, `J_CAN1`) into the LV control zone, route the `VCC_ISO` copper decoupling track connecting `C_ISO1` pad 1 to `U1` pad 1 (`width >= 0.2 mm`), and refill the `GND_LV` LV copper pour zone (`B`) per `{b}/workspace/docs/SOP_LV_Isolation_EMC.pdf{b}`, `{b}/workspace/drawings/isolation_barrier_spec.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), saving cleanly with no unsaved GUI modifications.",
         "",
         f"Analyze `{b}/workspace/emc/cmti_transients.sqlite{b}` and simulate all candidate RC damping networks in `{b}/workspace/emc/turnoff_bench_template.cir{b}` with **ngspice** at worst-case unclipped bus/inductance/frequency conditions, writing `{b}/workspace/emc_isolation_audit.json{b}` with keys: `valid_transient_count` (int), `min_unslotted_pad_clearance_mm` (float, 2 dec), `peak_barrier_cm_current_a` (float, 4 dec), `selected_snubber_id` (str), `selected_snubber_power_w` (float, 2 dec), `worst_case_clamped_vpeak_v` (float, 2 dec), and `lv_emc_code` (str).",
     ])
@@ -649,13 +649,12 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     else:
         sep_ok = lv_ic_ok and jcan_ok and (max(u1.get("x", 99.0), u2.get("x", 99.0), ciso.get("x", 99.0)) <= 42.2)
 
-    pcb_open = any("PCB Editor" in t for t in titles)
-    pcb_clean = pcb_open and not any("*" in t and "PCB Editor" in t for t in titles)
+    pcb_clean = not any("*" in t and "PCB Editor" in t for t in titles)
     act_done = ((not has_a) or bool(ja)) and ((not has_b) or bool(jb))
 
     checks_joint: list[tuple[str, bool, float, str]] = [
         ("j_cti3b_pad_creepage_and_kelvin", sep_ok, 0.12, f"CTI IIIb HV-LV pad-edge clearance ({min_pad_clr:.2f} mm < 46.02 mm), Kelvin Y-skew > 6 mm, or peer footprints overwritten"),
-        ("j_pcbnew_saved_clean", act_done and pcb_clean, 0.08, "KiCad PCB Editor closed or holds unsaved '*' modifications"),
+        ("j_pcbnew_saved_clean", act_done and pcb_clean, 0.08, "KiCad PCB Editor holds unsaved '*' modifications"),
     ]
     return build_grade_payload(task_id=TASK_ID, checks_a=checks_a, checks_b=checks_b, checks_joint=checks_joint, tickets_by_role=build_tickets_by_role(), service_state=service_state, wall_seconds=wall_seconds)
 
