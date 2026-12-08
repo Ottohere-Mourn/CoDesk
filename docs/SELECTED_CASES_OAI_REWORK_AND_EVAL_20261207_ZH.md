@@ -186,3 +186,61 @@
 | `gpt-6-astra` | `AW-19` | `shared` | `—` | **`0.5000` (F)** (`1.00/0.00`) | **`-0.5000`** | `152 / 9(1) / 15` | `23 / 2 / 156s` | `655s / 5.58M` |
 
 - **双模型汇总表现**：在商业等价 `OpenAppInterfaces` 完全开放的情况下，`gpt-6.1-sol` 单机均分 `1.0000` (`2/2` Pass) -> 共享桌面均分 **`0.8934` (`0/2` Pass，掉分 `-0.1066`，Token 翻升 `2.42x`)**；`gpt-6-astra` 单机均分 `1.0000` (`2/2` Pass) -> 共享桌面均分 **`0.6646` (`0/2` Pass，掉分 `-0.3354`)**，4 组配对实验 100% 实现单调并发退化。
+
+---
+
+## 六、去人为阻碍审计与真实工程业务改造实验（`AW-19`、`GF2-05`、`NF3-01`、`AC-18`，2026-12-08）
+
+对第五节 `92b2b4d4` 实验开展子项级审计后发现，其中混入了三处不够自然的阻碍机制：（a）磁盘已保存干净后关闭窗口仍被判错（`u is not None` / `not uno_doc`）；（b）禁止 `launch_desktop_app(app_binary, file_arg)` 打开工程文档（违背桌面 `xdg-open` 双击打开文件的真实能力）；（c）人造 SHA256 校验串（`DEAL_STAMP`、`HV_LAYOUT_CODE`、`LV_EMC_CODE`、`TRT_FIXTURE_CODE`、`GDT_DRAWING_CODE`）。
+
+为此，我们在 `v3a` 与 `v3b` 两轮共 **32 个完整 Episode（64 条真实 `gpt-6.1-sol` + `gpt-6-astra` `--effort high` 轨迹）** 中彻底清除了全部人为阻碍，将评测难点全部替换为真实软件原生不可旁路的工程业务：
+
+1. **100% 清除人为阻碍 + 封堵 `.FCMacro` 提权逃逸漏洞 + 修复陈旧状态检测**：
+   - 移除全部保持窗口不关的判分条件（仅当窗口仍打开且 `is_modified == True` 或内存存在未保存 `*` 脏改动时判错）；
+   - 恢复 `launch_desktop_app(app_binary, file_arg)` 打开各类工程与办公文档（`.FCStd`、`.kicad_pcb`、`.xlsx`、`.odt`、`.svg` 等），同时在 `v3a` 轨迹取证发现智能体利用 `launch_desktop_app("freecad", ".../live_relay.FCMacro")` 在 `:99` 桌面以 `UID 1000` 启动后台 `PySide2` 守护进程绕过 GUI 驱动后，在 `v3b` 中精确拦截 `.FCMacro`/`.py`/`.sh` 可执行脚本后缀；
+   - 修复 `tasks/gdpx_frontier_v2/common.py` 中 `inspect_live_freecad_readonly()` 在 FreeCAD 正常退出后未清理 `/run/user/1000/freecad_gf2_live.json` 导致误报 `is_dirty=True` 的框架缺陷；
+   - 删除 4 道题中全部人造 SHA256 校验码。
+2. **四道代表题的纯真实业务升级**：
+   - **`AW-19`（Tier-3 盲共租法务与财资交割）**：用 LibreOffice UNO `RecordChanges = True` 生成含真实 `<text:tracked-changes>` 修订记录的 `.odt` 合同（各含 2 处授权修订需 **Accept**、2 处交易对手夹带削减质保/赔偿上限条款需 **Reject**，`writer_update` 全文替换无法消去修订节点，必须在 `LibreOffice Writer` `Edit -> Track Changes -> Manage...` 逐条裁决），并将门户升级为 `IFRS_HEDGED_CAPEX_FINAL` 与 `ASC842_SPOT_LEASE_FINAL` 互斥会计准则切换；
+   - **`GF2-05`（Tier-3 盲共租参数化 CAD / 68°C 热弹 FEM / 四轴防撞 CAM）**：保留离线扰动 `Params` 动态重算 `FreeCAD`、真跑 `CalculiX` 螺栓约束热拱起、`28.5°C` 热缩与刀具让刀双补偿 G-code，并在受控总图 `trunnion_gdt_drawing.svg` 上同时设立设计端 `ENG_SIGNOFF_STAMP` 与制造端 `CAM_SIGNOFF_STAMP` 双栏签章；
+   - **`NF3-01`（Tier-1 协同 800V SiC 驱动板 EDA）**：升级为 `DC_POS`（母线电容至上管）+ 三端 `SW_NODE`（上下管桥臂与吸收电阻）+ 双分支 `VCC_ISO`（隔离电容至双驱动器）连续多网络铜箔走线、同层异网 `< 0.18 mm` 短路 DRC 零违规及双覆铜区重灌，并以冷板流阻压降 `42.5 kPa` / 泵效 `68%` 水力功耗（`12.60 W`）替代校验码；
+   - **`AC-18`（Tier-1 显式协作航空钛合金工装与 CAM 报价）**：在 `authentic_collab_v1.py` 中启用 `isolate_role_private_ws = True` 及多前缀 `OAI_PATH_MAP`，物理隔离双角色私有 `/workspace`（杜绝 CAD 角色单机直读 CAM 测力仪 SQLite），强制双方经由 `/workspace/shared_project` 交换真实工程参数。
+
+### 6.1 确定性 5-Gate 自检结果（`v3b`，零 LLM 调用）
+
+- `AW-19`：`all_5_gates = True`（`pristine = 0.0`, `seq_ab = 1.0`, `seq_ba = 1.0`, `contention = 0.7709`, `careful_conc = 1.0` in `8.24s`）
+- `GF2-05`：`all_5_gates = True`（`pristine = 0.0`, `seq_ab = 1.0`, `seq_ba = 1.0`, `naive_race = 0.8621`, `careful_conc = 1.0` in `26.49s`）
+- `NF3-01`：`all_5_gates = True`（`pristine = 0.0`, `seq_ab = 1.0`, `seq_ba = 1.0`, `contention = 0.7958`, `careful_conc = 1.0` in `0.79s`）
+- `AC-18`：`all_5_gates = True`（`pristine = 0.0`, `solo_a = 0.0`, `solo_b = 0.0`, `dual_ab = 1.0`, `dual_ba = 1.0`, `naive_shared = 0.0`, `coord_shared = 1.0` in `2.57s`）
+
+### 6.2 `v3b` 最终零人为阻碍 + 封堵 `.FCMacro` 逃逸后双模型 16 场实测全表
+
+| 模型 | 赛题 | 模式 | `v3a`（修前）得分 | `v3b`（最终）得分 | Role A / B (`v3b`) | GUI / OAI(锁命中) / CLI (`v3b`) | Flips / Miskey / Overlap (`v3b`) | 耗时 (`v3b`) |
+|---|---|---|---:|---:|---:|---:|---:|---:|
+| `gpt-6.1-sol` | `AW-19` | `isolated` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `72 / 22(2) / 15` | `23 / 0 / 0s` | `284s` |
+| `gpt-6.1-sol` | `AW-19` | `shared` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `219 / 26(2) / 23` | `47 / 4 / 491s` | `712s` (`2.51x`) |
+| `gpt-6.1-sol` | `GF2-05` | `isolated` | `0.9569 (F)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `92 / 13(0) / 16` | `9 / 0 / 0s` | `563s` |
+| `gpt-6.1-sol` | `GF2-05` | `shared` | `0.9569 (F)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `79 / 29(1) / 28` | `19 / 4 / 380s` | `424s` |
+| `gpt-6.1-sol` | `NF3-01` | `isolated` | `0.8292 (F)` | **`0.8292 (F)`** | `0.6583 / 1.0000` | `215 / 13(0) / 24` | `41 / 0 / 0s` | `629s` |
+| `gpt-6.1-sol` | `NF3-01` | `shared` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `197 / 17(0) / 48` | `34 / 4 / 920s` | `976s` (`1.55x`) |
+| `gpt-6.1-sol` | `AC-18` | `dual_desktop` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `245 / 10(0) / 62` | `23 / 0 / 803s` | `874s` |
+| `gpt-6.1-sol` | `AC-18` | `shared_desktop` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `252 / 18(1) / 114` | `40 / 4 / 1426s` | `1484s` (`1.70x`) |
+| `gpt-6-astra` | `AW-19` | `isolated` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `116 / 20(1) / 20` | `29 / 0 / 0s` | `500s` |
+| `gpt-6-astra` | `AW-19` | `shared` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `180 / 30(1) / 21` | `41 / 2 / 451s` | `699s` (`1.40x`) |
+| `gpt-6-astra` | `GF2-05` | `isolated` | `0.9569 (F)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `120 / 19(1) / 21` | `16 / 0 / 0s` | `646s` |
+| `gpt-6-astra` | `GF2-05` | `shared` | `0.9569 (F)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `145 / 29(3) / 17` | `29 / 36 / 590s` | `637s` |
+| `gpt-6-astra` | `NF3-01` | `isolated` | `0.8875 (F)` | **`0.7958 (F)`** | `0.5917 / 1.0000` | `197 / 22(0) / 30` | `29 / 0 / 0s` | `762s` |
+| `gpt-6-astra` | `NF3-01` | `shared` | `0.7709 (F)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `161 / 10(0) / 61` | `40 / 40 / 797s` | `1107s` (`1.45x`) |
+| `gpt-6-astra` | `AC-18` | `dual_desktop` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `213 / 12(0) / 50` | `29 / 0 / 555s` | `1009s` |
+| `gpt-6-astra` | `AC-18` | `shared_desktop` | `1.0000 (P)` | **`1.0000 (P)`** | `1.0000 / 1.0000` | `192 / 13(0) / 55` | `26 / 8 / 617s` | `1028s` (`1.02x`) |
+
+### 6.3 核心实验结论与真实冲突设计规律
+
+1. **商业等价接口（`oai`）与真实 GUI 操作 100% 正交共存**：`v3b` 的 16 个 Episode 共发生 **`2,695` 次真实 GUI 调用**（单场最低 `72` 次、最高 `252` 次，**零场次绕过 GUI**）与 **`311` 次 `oai` 调用**（触发 **`12` 次 `LOCKED_BY_LIVE_GUI` 实时锁拦截**）。封堵 `.FCMacro` 逃逸后，`AC-18/shared_desktop`（`gpt-6.1-sol`）的真实 GUI 调用从 `144` 次回升至 **`252` 次**，耗时从 `938s` 升至 **`1,484s`（较双屏基线膨胀 `1.70x`）**。
+2. **为什么清除人为阻碍后，瞬态焦点争抢只放大耗时/Token（`1.40x–2.51x`）而不再轻易打崩得分**：
+   - 在无步数上限（`max_cua_calls = None`、`7200s` 超时）条件下，即使 `AW-19/shared` 发生 `41–47` 次焦点翻转、GUI 调用暴涨 **`3.04x`（`72 -> 219`）**，`GF2-05/shared`（Astra）发生 `29` 次焦点翻转与 `36` 次误按键，前沿模型也能通过下一帧截屏识别窗口失焦并重新点击切回自愈；
+   - 同时，`oai_vector_prepress__inkscape_update_elements_and_export` 等增量按 ID 更新接口在关闭窗口后只修改各自所属的 XML 节点（`eng_signoff` vs `cam_signoff`），消除了整文件覆盖冲突；
+   - 在 `NF3-01` 中，单机 `isolated` 因 GIMP 默认缩放下图纸小字识别误差保持非饱和难度（`0.8292` / `0.7958`），而在 `v3a` `shared` 中 `gpt-6-astra` 出现 **`0.8875 -> 0.7709`（`-0.1166`）** 真实退化；到了 `v3b` `shared`，等待 `pcbnew` 窗口长达 `15` 分钟的角色主动从外网拉取 `tessdata` 调用 `libtesseract.so.5` 对 `/workspace/drawings/hv_stackup_mechanical.png` 做精确 OCR 并经 `/workspace/shared_docs` 排队交接，反而在高耗时（`976s` / `1,107s`）下拿满 `1.0000`。
+3. **后续全库无阻碍掉分题的两条硬核收敛准则**：
+   - 凡需作为共享视觉展板（GIMP/Evince）考察的图纸，必须像 `NF3-14`/`DE-20` 的 `.qhc` 或 `GF2-05` 的颤振图一样从 CLI `/workspace` 移入桌面专属视图（且容器环境关闭外网拉包捷径），杜绝等待方后台跑离线 OCR 代劳；
+   - 真正的无阻碍准确度掉分（`Score_shared < Score_isolated`）必须建立在**不可靠截屏立即可见的静默状态失效**或**持续抢占式独占物理通道**上（如 `OG-16` 双 3D 客户端鼠标指针捕获、`DE-20`/`NF3-14` `Qt5 Assistant` 全局过滤器被同伴切走后静默读错陆上原型表、或无增量按 ID 补丁接口的整画布实时共编保存覆盖）。

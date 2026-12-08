@@ -148,6 +148,12 @@ def main():
                     if pk == "offset_xyz":
                         ox, oy, oz = [float(x) for x in pv]
                         o.Placement.Base = FreeCAD.Vector(ox, oy, oz)
+                    elif pk == "rotation_axis_deg":
+                        ax, ay, az, deg = [float(x) for x in pv]
+                        o.Placement.Rotation = FreeCAD.Rotation(FreeCAD.Vector(ax, ay, az), deg)
+                    elif pk == "expressions" and isinstance(pv, dict):
+                        for ek, ev in pv.items():
+                            o.setExpression(str(ek), str(ev))
                     else:
                         setattr(o, pk, pv)
             recomp_count = doc.recompute()

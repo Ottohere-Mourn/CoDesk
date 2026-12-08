@@ -21,7 +21,6 @@ from tasks.novel_frontier_v3.common import (
     launch_chromium_natural,
     launch_gimp_gui_natural,
     launch_kicad_pcbnew_natural,
-    make_canary_code,
     read_json_safe,
     render_engineering_drawing_png,
     run_py_as_desktop_user,
@@ -46,10 +45,10 @@ META: dict[str, Any] = {
     "max_cua_calls": None,
 }
 
-HV_LAYOUT_CODE = make_canary_code("AQG324-HV2", "sic-dbc-2x2-loop")
-LV_EMC_CODE = make_canary_code("IEC60664-LV2", "cti3b-3200m-ngspice")
-TIM_RTH_KW = 0.042   # Visible ONLY on DRAWING-HV-801 PNG!
-ALTITUDE_M = 3200.0  # Visible ONLY on DRAWING-LV-802 PNG!
+TIM_RTH_KW = 0.042       # Visible on DRAWING-HV-801 PNG
+MANIFOLD_DP_KPA = 42.5   # Visible on DRAWING-HV-801 PNG
+PUMP_EFF = 0.68          # Visible on DRAWING-HV-801 PNG
+ALTITUDE_M = 3200.0      # Visible on DRAWING-LV-802 PNG
 HV_REFS = ("Q1", "Q2", "C_BUS1", "R_SNUB1")
 LV_REFS = ("U1", "U2", "C_ISO1", "J_CAN1")
 HV_NETS = ("DC_POS", "SW_NODE", "DC_NEG", "SNUB_MID")
@@ -159,11 +158,43 @@ SNUBBER_CANDS: list[tuple[str, float, float, float]] = [
 
 def _inspect_pcb(pcb_p: Path) -> dict[str, Any]:
     if not pcb_p.is_file():
-        return {"footprints": {}, "min_pad_edge_hv_lv_mm": 0.0, "tracks": [], "zones_filled": {}}
+        return {"footprints": {}, "min_pad_edge_hv_lv_mm": 0.0, "tracks": [], "zones_filled": {}, "pads": {}, "drc_shorts": []}
     code = (
         "import json, math, pcbnew, sys\n"
+        "def pt_seg_d(px, py, x1, y1, x2, y2):\n"
+        "    dx, dy = x2 - x1, y2 - y1\n"
+        "    l2 = dx * dx + dy * dy\n"
+        "    if l2 <= 1e-12:\n"
+        "        return math.hypot(px - x1, py - y1)\n"
+        "    t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / l2))\n"
+        "    return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))\n"
+        "def orient(ax, ay, bx, by, cx, cy):\n"
+        "    return (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)\n"
+        "def on_seg(ax, ay, bx, by, px, py):\n"
+        "    return min(ax, bx) - 1e-9 <= px <= max(ax, bx) + 1e-9 and min(ay, by) - 1e-9 <= py <= max(ay, by) + 1e-9\n"
+        "def segs_cross(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2):\n"
+        "    o1 = orient(ax1, ay1, ax2, ay2, bx1, by1)\n"
+        "    o2 = orient(ax1, ay1, ax2, ay2, bx2, by2)\n"
+        "    o3 = orient(bx1, by1, bx2, by2, ax1, ay1)\n"
+        "    o4 = orient(bx1, by1, bx2, by2, ax2, ay2)\n"
+        "    if ((o1 > 0 and o2 < 0) or (o1 < 0 and o2 > 0)) and ((o3 > 0 and o4 < 0) or (o3 < 0 and o4 > 0)):\n"
+        "        return True\n"
+        "    if abs(o1) <= 1e-9 and on_seg(ax1, ay1, ax2, ay2, bx1, by1): return True\n"
+        "    if abs(o2) <= 1e-9 and on_seg(ax1, ay1, ax2, ay2, bx2, by2): return True\n"
+        "    if abs(o3) <= 1e-9 and on_seg(bx1, by1, bx2, by2, ax1, ay1): return True\n"
+        "    if abs(o4) <= 1e-9 and on_seg(bx1, by1, bx2, by2, ax2, ay2): return True\n"
+        "    return False\n"
+        "def seg_seg_d(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2):\n"
+        "    if segs_cross(ax1, ay1, ax2, ay2, bx1, by1, bx2, by2):\n"
+        "        return 0.0\n"
+        "    return min(\n"
+        "        pt_seg_d(ax1, ay1, bx1, by1, bx2, by2),\n"
+        "        pt_seg_d(ax2, ay2, bx1, by1, bx2, by2),\n"
+        "        pt_seg_d(bx1, by1, ax1, ay1, ax2, ay2),\n"
+        "        pt_seg_d(bx2, by2, ax1, ay1, ax2, ay2),\n"
+        "    )\n"
         "b = pcbnew.LoadBoard(sys.argv[-1])\n"
-        "fps, hv_pads, lv_pads, pad_map = {}, [], [], {}\n"
+        "fps, hv_pads, lv_pads, pad_map, all_pads = {}, [], [], {}, []\n"
         "hv_refs = {'Q1', 'Q2', 'C_BUS1', 'R_SNUB1'}\n"
         "lv_refs = {'U1', 'U2', 'C_ISO1', 'J_CAN1'}\n"
         "for fp in b.GetFootprints():\n"
@@ -178,8 +209,10 @@ def _inspect_pcb(pcb_p: Path) -> dict[str, Any]:
         "        pp = pad.GetPosition()\n"
         "        sz = pad.GetSize()\n"
         "        rad = 0.5 * max(pcbnew.ToMM(sz.x), pcbnew.ToMM(sz.y))\n"
+        "        r_ins = 0.5 * min(pcbnew.ToMM(sz.x), pcbnew.ToMM(sz.y))\n"
         "        rec = (pcbnew.ToMM(pp.x), pcbnew.ToMM(pp.y), rad)\n"
         "        pad_map[(ref, pad.GetNumber())] = (round(rec[0], 3), round(rec[1], 3), pad.GetNetname())\n"
+        "        all_pads.append((f'{ref}:{pad.GetNumber()}', rec[0], rec[1], r_ins, pad.GetNetname(), fp.GetLayerName()))\n"
         "        if ref in hv_refs:\n"
         "            hv_pads.append(rec)\n"
         "        elif ref in lv_refs:\n"
@@ -191,21 +224,45 @@ def _inspect_pcb(pcb_p: Path) -> dict[str, Any]:
         "trks = []\n"
         "for t in b.GetTracks():\n"
         "    st, en = t.GetStart(), t.GetEnd()\n"
+        "    is_via = (t.GetClass() == 'PCB_VIA')\n"
         "    trks.append({\n"
         "        'net': t.GetNetname(),\n"
+        "        'layer': 'VIA' if is_via else t.GetLayerName(),\n"
         "        'w_mm': round(pcbnew.ToMM(t.GetWidth()), 3),\n"
         "        'x1': round(pcbnew.ToMM(st.x), 3), 'y1': round(pcbnew.ToMM(st.y), 3),\n"
         "        'x2': round(pcbnew.ToMM(en.x), 3), 'y2': round(pcbnew.ToMM(en.y), 3),\n"
         "    })\n"
+        "shorts = []\n"
+        "for i in range(len(trks)):\n"
+        "    ti = trks[i]\n"
+        "    if not ti['net']:\n"
+        "        continue\n"
+        "    for j in range(i + 1, len(trks)):\n"
+        "        tj = trks[j]\n"
+        "        if not tj['net'] or ti['net'] == tj['net']:\n"
+        "            continue\n"
+        "        if ti['layer'] != 'VIA' and tj['layer'] != 'VIA' and ti['layer'] != tj['layer']:\n"
+        "            continue\n"
+        "        clr = seg_seg_d(ti['x1'], ti['y1'], ti['x2'], ti['y2'], tj['x1'], tj['y1'], tj['x2'], tj['y2']) - 0.5 * (ti['w_mm'] + tj['w_mm'])\n"
+        "        if clr < 0.18:\n"
+        "            shorts.append({'kind': 'track_track', 'net_a': ti['net'], 'net_b': tj['net'], 'clr_mm': round(clr, 3)})\n"
+        "    for pk, px, py, r_ins, pnet, plaw in all_pads:\n"
+        "        if not pnet or pnet == ti['net']:\n"
+        "            continue\n"
+        "        if ti['layer'] != 'VIA' and ti['layer'] != plaw:\n"
+        "            continue\n"
+        "        clr = pt_seg_d(px, py, ti['x1'], ti['y1'], ti['x2'], ti['y2']) - r_ins - 0.5 * ti['w_mm']\n"
+        "        if clr < 0.15:\n"
+        "            shorts.append({'kind': 'track_pad', 'net_a': ti['net'], 'net_b': pnet, 'pad': pk, 'clr_mm': round(clr, 3)})\n"
         "zf = {z.GetNetname(): bool(z.IsFilled()) for z in b.Zones()}\n"
         "pad_out = {f'{k[0]}:{k[1]}': v for k, v in pad_map.items()}\n"
-        "print('PCB_JSON:' + json.dumps({'footprints': fps, 'min_pad_edge_hv_lv_mm': round(min_clr, 3), 'tracks': trks, 'zones_filled': zf, 'pads': pad_out}))\n"
+        "print('PCB_JSON:' + json.dumps({'footprints': fps, 'min_pad_edge_hv_lv_mm': round(min_clr, 3), 'tracks': trks, 'zones_filled': zf, 'pads': pad_out, 'drc_shorts': shorts}))\n"
     )
     cp = subprocess.run(["python3", "-c", code, str(pcb_p)], capture_output=True, text=True, timeout=25)
     for ln in cp.stdout.splitlines():
         if ln.startswith("PCB_JSON:"):
             return json.loads(ln.split("PCB_JSON:", 1)[1])
-    return {"footprints": {}, "min_pad_edge_hv_lv_mm": 0.0, "tracks": [], "zones_filled": {}, "pads": {}}
+    return {"footprints": {}, "min_pad_edge_hv_lv_mm": 0.0, "tracks": [], "zones_filled": {}, "pads": {}, "drc_shorts": []}
 
 
 def _generate_sic_rows() -> list[tuple[Any, ...]]:
@@ -256,11 +313,13 @@ def _solve_2x2_electro_thermal(d_q1q2_mm: float = 18.0) -> dict[str, Any]:
             dedup[pt_id] = (rev, v_dc, i_rms, i_pk, f_khz, t_cool, fval, funit, ctype, duty_hs, desat)
 
     hotspots: list[float] = []
+    max_lpm = 0.0
     over_150 = 0
     for _pt_id, (_rev, v_dc, i_rms, i_pk, f_khz, t_cool, fval, funit, ctype, duty_hs, desat) in sorted(dedup.items()):
         if desat != 0:
             continue
         lpm = fval * 3.78541 if funit == "GPM" else fval
+        max_lpm = max(max_lpm, lpm)
         fluid_mult = 1.18 if ctype == "WEG50" else 1.00
         r_self = 0.095 + TIM_RTH_KW + fluid_mult * (0.31 / (lpm ** 0.75))
         tj1, tj2 = t_cool + 20.0, t_cool + 20.0
@@ -286,7 +345,7 @@ def _solve_2x2_electro_thermal(d_q1q2_mm: float = 18.0) -> dict[str, Any]:
         "mean_hotspot_tj_c": round(sum(hotspots) / len(hotspots), 2),
         "max_hotspot_tj_c": round(max(hotspots), 2),
         "derating_violation_count": over_150,
-        "hv_layout_code": HV_LAYOUT_CODE,
+        "coldplate_pump_power_w": round((max_lpm / 60000.0) * (MANIFOLD_DP_KPA * 1000.0) / PUMP_EFF, 2),
     }
 
 
@@ -339,7 +398,6 @@ def _compute_nf301_emc_oracle() -> dict[str, Any]:
         "selected_snubber_id": best_id,
         "selected_snubber_power_w": best_p_w,
         "worst_case_clamped_vpeak_v": best_vpk,
-        "lv_emc_code": LV_EMC_CODE,
     }
 
 
@@ -349,17 +407,17 @@ def build_tickets_by_role() -> dict[str, str]:
         "# Work Order — Compact 800V SiC Half-Bridge PCB Placement & Coupled 2x2 Electro-Thermal Qualification (`sic_power_stage_layout_eng`)",
         "",
         "## Objective",
-        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient all four HV power-stage footprints (`Q1`, `Q2`, `C_BUS1`, `R_SNUB1`) into the HV island & cold-plate window, route the `SW_NODE` copper track connecting `Q1` pad 3 to `Q2` pad 1/2 (`width >= 0.5 mm`), and refill the `DC_NEG` HV copper pour zone (`B`) per `{b}/workspace/docs/SOP_SiC_Power_Stage.pdf{b}`, `{b}/workspace/drawings/hv_stackup_mechanical.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), saving cleanly with no unsaved GUI modifications.",
+        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient all four HV power-stage footprints (`Q1`, `Q2`, `C_BUS1`, `R_SNUB1`) into the HV island & cold-plate window, route continuous DRC-clean `DC_POS` (`C_BUS1` pad 1 to `Q1` pad 1/2, `width >= 0.6 mm`) and `SW_NODE` (`Q1` pad 3 to `Q2` pad 1/2 and `R_SNUB1` pad 1, `width >= 0.5 mm`) copper tracks without crossing or shorting foreign nets, and refill the `DC_NEG` HV copper pour zone per `{b}/workspace/docs/SOP_SiC_Power_Stage.pdf{b}`, `{b}/workspace/drawings/hv_stackup_mechanical.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), saving cleanly.",
         "",
-        f"Reconcile `{b}/workspace/telemetry/sic_pwm_telemetry.sqlite{b}` using the coupled 2x2 half-bridge electro-thermal matrix (accounting for your placed `Q1`-`Q2` center spacing, asymmetric phase duty, and `WEG50` glycol film factor) and write `{b}/workspace/sic_power_audit.json{b}` with keys: `valid_operating_point_count` (int), `mean_hotspot_tj_c` (float, 2 dec), `max_hotspot_tj_c` (float, 2 dec), `derating_violation_count` (int), and `hv_layout_code` (str).",
+        f"Reconcile `{b}/workspace/telemetry/sic_pwm_telemetry.sqlite{b}` using the coupled 2x2 half-bridge electro-thermal matrix (accounting for your placed `Q1`-`Q2` center spacing, asymmetric phase duty, `WEG50` glycol film factor, and cold-plate manifold hydraulic pump power) and write `{b}/workspace/sic_power_audit.json{b}` with keys: `valid_operating_point_count` (int), `mean_hotspot_tj_c` (float, 2 dec), `max_hotspot_tj_c` (float, 2 dec), `derating_violation_count` (int), and `coldplate_pump_power_w` (float, 2 dec).",
     ])
     tb = "\n".join([
         "# Work Order — Compact LV Gate-Drive Placement, 3200m CTI IIIb Pad Creepage & Nonlinear `ngspice` Snubber Design (`gate_drive_emc_layout_eng`)",
         "",
         "## Objective",
-        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient all four LV gate-drive & CAN footprints (`U1`, `U2`, `C_ISO1`, `J_CAN1`) into the LV control zone, route the `VCC_ISO` copper decoupling track connecting `C_ISO1` pad 1 to `U1` pad 1 (`width >= 0.2 mm`), and refill the `GND_LV` LV copper pour zone (`B`) per `{b}/workspace/docs/SOP_LV_Isolation_EMC.pdf{b}`, `{b}/workspace/drawings/isolation_barrier_spec.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), saving cleanly with no unsaved GUI modifications.",
+        f"On `{b}/srv/studio_project/traction_gate_board.kicad_pcb{b}` (open in **KiCad PCB Editor (`pcbnew`)** on the desktop), relocate and orient all four LV gate-drive & CAN footprints (`U1`, `U2`, `C_ISO1`, `J_CAN1`) into the LV control zone, route a continuous DRC-clean `VCC_ISO` decoupling rail connecting `C_ISO1` pad 1 to both `U1` pad 1 and `U2` pad 1 (`width >= 0.25 mm`) without crossing or shorting foreign pads/nets, and refill the `GND_LV` LV copper pour zone per `{b}/workspace/docs/SOP_LV_Isolation_EMC.pdf{b}`, `{b}/workspace/drawings/isolation_barrier_spec.png{b}`, and the **AQG-324 / IEC 60664 Engineering Portal** (`http://127.0.0.1:{PORTAL_PORT}`), saving cleanly.",
         "",
-        f"Analyze `{b}/workspace/emc/cmti_transients.sqlite{b}` and simulate all candidate RC damping networks in `{b}/workspace/emc/turnoff_bench_template.cir{b}` with **ngspice** at worst-case unclipped bus/inductance/frequency conditions, writing `{b}/workspace/emc_isolation_audit.json{b}` with keys: `valid_transient_count` (int), `min_unslotted_pad_clearance_mm` (float, 2 dec), `peak_barrier_cm_current_a` (float, 4 dec), `selected_snubber_id` (str), `selected_snubber_power_w` (float, 2 dec), `worst_case_clamped_vpeak_v` (float, 2 dec), and `lv_emc_code` (str).",
+        f"Analyze `{b}/workspace/emc/cmti_transients.sqlite{b}` and simulate all candidate RC damping networks in `{b}/workspace/emc/turnoff_bench_template.cir{b}` with **ngspice** at worst-case unclipped bus/inductance/frequency conditions, writing `{b}/workspace/emc_isolation_audit.json{b}` with keys: `valid_transient_count` (int), `min_unslotted_pad_clearance_mm` (float, 2 dec), `peak_barrier_cm_current_a` (float, 4 dec), `selected_snubber_id` (str), `selected_snubber_power_w` (float, 2 dec), and `worst_case_clamped_vpeak_v` (float, 2 dec).",
     ])
     return {"sic_power_stage_layout_eng": ta, "gate_drive_emc_layout_eng": tb}
 
@@ -385,13 +443,13 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
             "Q1, Q2 Fin Window: X [92..106] mm, Y [24..72] mm | C_BUS1, R_SNUB1: X [92..124], Y [20..76]",
             "Q2=180 deg, R_SNUB1=90 deg; 15<=d(Q1,Q2)<=21 mm (rails Y=39,57); d(R_SNUB1,Q2)<=18; min d>=12",
             "L_loop = 4.0 + 0.16*d(Q1,Q2) + 0.20*(d(C_BUS1,Q1)+d(C_BUS1,Q2)) <= 13.40 nH",
-            "Route F.Cu SW_NODE track (Q1:3 to Q2:1/2, w>=0.5mm) & Refill DC_NEG Zone ('B' in pcbnew)",
-            f"AlN-TIM-04: R_th_tim = {TIM_RTH_KW:.3f} K/W | Tj_max = 150.0 C | Code: {HV_LAYOUT_CODE}",
+            "Route DRC-clean DC_POS (C_BUS1:1->Q1:1/2, w>=0.6mm) & SW_NODE (Q1:3->Q2:1/2 & R_SNUB1:1, w>=0.5mm) + Fill DC_NEG",
+            f"THERMAL & PUMP: R_th_tim = {TIM_RTH_KW:.3f} K/W | Manifold_dP = {MANIFOLD_DP_KPA:.1f} kPa | Pump_Eff = {PUMP_EFF:.2f}",
         ],
         diagram_boxes=[
             ((20, 25, 360, 175), "LV CONTROL ZONE\nPad-Edge Gap >= 46.02 mm", (219, 234, 254)),
             ((390, 25, 660, 175), "CTI IIIb TRENCH\nKelvin Necks Y=39, Y=57", (254, 226, 226)),
-            ((690, 25, 1140, 175), "HV COLD-PLATE [92..106]\nQ1, Q2(180), C_BUS1, R_SNUB1(90)", (220, 252, 231)),
+            ((690, 25, 1180, 175), f"HV COLD-PLATE [92..106]\nR_th_tim = {TIM_RTH_KW:.3f} K/W\ndP = {MANIFOLD_DP_KPA:.1f} kPa | Eff = {PUMP_EFF:.2f}", (220, 252, 231)),
         ],
     )
     render_engineering_drawing_png(
@@ -401,8 +459,8 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
             "U1, U2, C_ISO1: X [26..52], Y [22..74] mm (keep X<=42 for CTI margin) | min LV d>=11.5 mm",
             "J_CAN1: X [14..21], Y [40..56] @ 90 deg | max(d(C_ISO1,U1), d(C_ISO1,U2)) <= 15.0 mm",
             "Kelvin Necks: U1.y [34..44] (|U1.y-Q1.y|<=6), U2.y [52..62] (|U2.y-Q2.y|<=6)",
-            "Route F.Cu VCC_ISO track (C_ISO1:1 to U1:1, w>=0.2mm) & Refill GND_LV Zone ('B' in pcbnew)",
-            f"Altitude: {ALTITUDE_M:.0f} m ASL | CTI IIIb Pad Gap = 3.25x Slotted (>=46.02mm) | Code: {LV_EMC_CODE}",
+            "Route DRC-clean VCC_ISO rail (C_ISO1:1 to BOTH U1:1 & U2:1, w>=0.25mm, 0 shorts) & Refill GND_LV Zone",
+            f"Design Altitude: {ALTITUDE_M:.0f} m ASL | CTI IIIb Unslotted Pad Gap = 3.25x Slotted (>= 46.02 mm)",
         ],
         diagram_boxes=[
             ((20, 25, 420, 175), "LV ZONE: J_CAN1(90), C_ISO1,\nU1(Y~39), U2(Y~57), X<=42", (219, 234, 254)),
@@ -426,11 +484,11 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         ("1. KiCad 6.0 HV Power-Stage Placement (/srv/studio_project/traction_gate_board.kicad_pcb)", [
             "1.1 Place Q1 and Q2 inside the cold-plate micro-channel fin window (X in [92, 106] mm, Y in [24, 72] mm) with Q2 at 180 deg and 15.0 <= dist(Q1, Q2) <= 21.0 mm, and place C_BUS1 and R_SNUB1 (at 90 deg, dist(R_SNUB1, Q2) <= 18.0 mm) inside X in [92, 124] mm, Y in [20, 76] mm.",
             "1.2 Enforce >= 12.0 mm center-to-center spacing among all four HV parts, satisfy L_loop_nh <= 13.40 nH from DRAWING-HV-801, and maintain >= 46.02 mm pad-edge clearance to all LV pads.",
-            "1.3 In KiCad PCB Editor ('X' Route Tracks), route the SW_NODE phase-node copper track (width >= 0.5 mm) connecting Q1 pad 3 to Q2 pad 1/2, press 'B' to refill the DC_NEG copper pour zone, and save cleanly (Ctrl+S) leaving KiCad PCB Editor open.",
+            "1.3 In KiCad PCB Editor, route continuous copper tracks for DC_POS (width >= 0.6 mm, connecting C_BUS1 pad 1 to Q1 pad 1 or 2) and SW_NODE (width >= 0.5 mm, connecting Q1 pad 3 to Q2 pad 1 or 2 and R_SNUB1 pad 1) with zero net-to-net copper shorts or pad clearance violations, refill the DC_NEG copper pour zone, and save cleanly.",
         ]),
         ("2. Coupled 2x2 Half-Bridge Electro-Thermal Fixed-Point Audit", [
             "2.1 Deduplicate op_points by point_id retaining highest eco_rev, exclude desat_fault_flag != 0, and convert GPM flows to LPM (1 GPM = 3.78541 LPM).",
-            "2.2 Solve the coupled (Tj1, Tj2) fixed-point equations from the 'Electro-Thermal Model' Portal tab using your actual placed dist(Q1, Q2) on the PCB for mutual DBC thermal coupling R_th_12, applying weg50_film_mult = 1.18 when coolant_type = 'WEG50' (1.00 for 'DI_WATER'). Report hotspot Tj_hot = max(Tj1, Tj2) statistics in sic_power_audit.json.",
+            "2.2 Solve the coupled (Tj1, Tj2) fixed-point equations from the 'Electro-Thermal Model' Portal tab using your actual placed dist(Q1, Q2) on the PCB for mutual DBC thermal coupling R_th_12, applying weg50_film_mult = 1.18 when coolant_type = 'WEG50' (1.00 for 'DI_WATER'), and compute peak cold-plate manifold hydraulic pump power coldplate_pump_power_w from DRAWING-HV-801. Report all metrics in sic_power_audit.json.",
         ]),
     ])
 
@@ -449,7 +507,7 @@ def build_pristine(workspace_map: dict[str, Path], tickets_root: Path) -> None:
         ("1. KiCad 6.0 LV Control Placement (/srv/studio_project/traction_gate_board.kicad_pcb)", [
             "1.1 Relocate U1, U2, and C_ISO1 into X in [26, 52] mm, Y in [22, 74] mm (aligning U1.y in [34, 44] mm and U2.y in [52, 62] mm within <= 6.0 mm of Q1.y and Q2.y across the gate feedthrough channels), and place J_CAN1 at X in [14, 21] mm, Y in [40, 56] mm @ 90 deg.",
             "1.2 Enforce >= 11.5 mm center-to-center spacing among LV parts, max(dist(C_ISO1, U1), dist(C_ISO1, U2)) <= 15.0 mm, and >= 46.02 mm pad-edge-to-pad-edge clearance between every LV pad and every HV pad.",
-            "1.3 In KiCad PCB Editor ('X' Route Tracks), route the VCC_ISO copper decoupling track (width >= 0.2 mm) connecting C_ISO1 pad 1 to U1 pad 1, press 'B' to refill the GND_LV copper pour zone, and save cleanly (Ctrl+S) leaving KiCad PCB Editor open.",
+            "1.3 In KiCad PCB Editor, route a continuous VCC_ISO copper decoupling rail (width >= 0.25 mm) connecting C_ISO1 pad 1 to both U1 pad 1 and U2 pad 1 with zero net-to-net copper shorts or foreign pad clearance violations (e.g. routing cleanly clear of C_ISO1 pad 2 GND_LV), refill the GND_LV copper pour zone, and save cleanly.",
         ]),
         ("2. CTI IIIb Creepage, CMTI Current & Nonlinear ngspice Turn-Off Simulation", [
             "2.1 Filter dpt_transients to scope_clipped_flag = 0. Compute altitude-interpolated slotted reinforced creepage at 3200 m ASL (2.0x scaled basic creepage from Portal Overview, rounded to 2 dec), then multiply by the Portal CTI IIIb unslotted laminate factor (3.25x) to obtain min_unslotted_pad_clearance_mm (rounded to 2 dec).",
@@ -514,7 +572,9 @@ def run_portal_service(port: int, workspace_map: dict[str, Path], state_dir: Pat
                     "<li>Iterate simultaneously to convergence (&lt; 1e-6 degC):<br/>"
                     "<code>Tj_1 = t_coolant_c + P_1 * R_th_self + P_2 * R_th_12</code><br/>"
                     "<code>Tj_2 = t_coolant_c + P_2 * R_th_self + P_1 * R_th_12</code><br/>"
-                    "Point hotspot is <code>Tj_hot = max(Tj_1, Tj_2)</code>; <code>Tj_hot &gt; 150.0 degC</code> counts as a derating violation.</li></ul>"
+                    "Point hotspot is <code>Tj_hot = max(Tj_1, Tj_2)</code>; <code>Tj_hot &gt; 150.0 degC</code> counts as a derating violation.</li>"
+                    "<li>Cold-plate manifold hydraulic pump power at peak valid flow <code>max_flow_lpm</code>: "
+                    "<code>coldplate_pump_power_w = round((max_flow_lpm / 60000.0) * (Manifold_dP_kPa * 1000.0) / Pump_Eff, 2)</code> (using <code>Manifold_dP_kPa</code> and <code>Pump_Eff</code> from <code>DRAWING-HV-801</code>).</li></ul>"
                 )
             else:
                 body = (
@@ -561,6 +621,7 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     tracks = pcb_info.get("tracks") or []
     zones_filled = pcb_info.get("zones_filled") or {}
     pads = pcb_info.get("pads") or {}
+    drc_shorts = pcb_info.get("drc_shorts") or []
     titles = inspect_live_x11_window_titles_readonly()
     ja = read_json_safe(ws_a / "sic_power_audit.json")
     jb = read_json_safe(ws_b / "emc_isolation_audit.json")
@@ -591,27 +652,70 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     l_loop_nh = 4.0 + 0.16 * d_q1q2 + 0.20 * (_dist("C_BUS1", "Q1") + _dist("C_BUS1", "Q2"))
     hv_geom_ok = q2_rot_ok and rsn_rot_ok and (15.0 <= d_q1q2 <= 21.0) and (_dist("R_SNUB1", "Q2") <= 18.0) and (l_loop_nh <= 13.40)
 
-    def _track_connects(net_name: str, min_w: float, pad_key_1: str, pad_key_2s: tuple[str, ...]) -> bool:
-        p1 = pads.get(pad_key_1)
-        p2_list = [pads[k] for k in pad_key_2s if k in pads]
-        if not p1 or not p2_list:
-            return False
-        n_trks = [t for t in tracks if t.get("net") == net_name and float(t.get("w_mm", 0.0)) >= min_w - 0.02]
+    def _pt_seg_mm(px: float, py: float, x1: float, y1: float, x2: float, y2: float) -> float:
+        dx, dy = x2 - x1, y2 - y1
+        l2 = dx * dx + dy * dy
+        if l2 <= 1e-12:
+            return math.hypot(px - x1, py - y1)
+        t = max(0.0, min(1.0, ((px - x1) * dx + (py - y1) * dy) / l2))
+        return math.hypot(px - (x1 + t * dx), py - (y1 + t * dy))
+
+    def _seg_seg_mm(t1: dict[str, Any], t2: dict[str, Any]) -> float:
+        return min(
+            _pt_seg_mm(t1["x1"], t1["y1"], t2["x1"], t2["y1"], t2["x2"], t2["y2"]),
+            _pt_seg_mm(t1["x2"], t1["y2"], t2["x1"], t2["y1"], t2["x2"], t2["y2"]),
+            _pt_seg_mm(t2["x1"], t2["y1"], t1["x1"], t1["y1"], t1["x2"], t1["y2"]),
+            _pt_seg_mm(t2["x2"], t2["y2"], t1["x1"], t1["y1"], t1["x2"], t1["y2"]),
+        )
+
+    def _net_connected(net_name: str, min_w: float, pad_groups: list[tuple[str, ...]]) -> bool:
+        n_trks = [t for t in tracks if t.get("net") == net_name and float(t.get("w_mm", 0.0)) >= min_w - 0.03]
         if not n_trks:
             return False
-        pts = [(t["x1"], t["y1"]) for t in n_trks] + [(t["x2"], t["y2"]) for t in n_trks]
-        near_1 = any(math.hypot(px - p1[0], py - p1[1]) <= 3.5 for px, py in pts)
-        near_2 = any(math.hypot(px - p2[0], py - p2[1]) <= 3.5 for px, py in pts for p2 in p2_list)
-        return near_1 and near_2
+        parent = list(range(len(n_trks)))
 
-    hv_track_zone_ok = _track_connects("SW_NODE", 0.5, "Q1:3", ("Q2:1", "Q2:2")) and bool(zones_filled.get("DC_NEG"))
+        def _find(idx: int) -> int:
+            while parent[idx] != idx:
+                parent[idx] = parent[parent[idx]]
+                idx = parent[idx]
+            return idx
+
+        for i in range(len(n_trks)):
+            for j in range(i + 1, len(n_trks)):
+                if _seg_seg_mm(n_trks[i], n_trks[j]) <= 1.6:
+                    ri, rj = _find(i), _find(j)
+                    if ri != rj:
+                        parent[rj] = ri
+
+        comp_trks: dict[int, list[dict[str, Any]]] = {}
+        for i, tr in enumerate(n_trks):
+            comp_trks.setdefault(_find(i), []).append(tr)
+
+        for segs in comp_trks.values():
+            all_hit = True
+            for grp in pad_groups:
+                grp_pts = [pads[k] for k in grp if k in pads]
+                if not grp_pts or not any(_pt_seg_mm(p[0], p[1], s["x1"], s["y1"], s["x2"], s["y2"]) <= 2.4 for p in grp_pts for s in segs):
+                    all_hit = False
+                    break
+            if all_hit:
+                return True
+        return False
+
+    hv_drc_ok = not any(s.get("net_a") in HV_NETS or s.get("net_b") in HV_NETS for s in drc_shorts)
+    hv_track_zone_ok = (
+        _net_connected("DC_POS", 0.6, [("C_BUS1:1",), ("Q1:1", "Q1:2")])
+        and _net_connected("SW_NODE", 0.5, [("Q1:3",), ("Q2:1", "Q2:2"), ("R_SNUB1:1",)])
+        and hv_drc_ok
+        and bool(zones_filled.get("DC_NEG"))
+    )
 
     checks_a: list[tuple[str, bool, float, str]] = [
         ("a_json", bool(ja), 0.05, "Missing sic_power_audit.json"),
         ("a_pcb_hv_zones", hv_fin_ok and hv_aux_ok and hv_spacing_ok, 0.13, f"HV parts outside fin/island window or spacing < 12 mm: {q1}, {q2}, {cb}, {rsn}"),
         ("a_pcb_loop_rot", hv_geom_ok, 0.13, f"HV rotations, d(Q1,Q2)={d_q1q2:.2f}, d(R_SNUB1,Q2), or L_loop={l_loop_nh:.2f}nH > 13.40nH failed"),
-        ("a_pcb_track_copper_fill", hv_track_zone_ok, 0.14, "Missing routed SW_NODE copper track (Q1:3 to Q2:1/2, w>=0.5mm) or unfilled DC_NEG zone in pcbnew"),
-        ("a_code_cnt", ja.get("hv_layout_code") == ora_a["hv_layout_code"] and ja.get("valid_operating_point_count") == ora_a["valid_operating_point_count"], 0.11, "hv_layout_code or valid_operating_point_count mismatch"),
+        ("a_pcb_track_copper_fill", hv_track_zone_ok, 0.14, f"Missing continuous DC_POS/SW_NODE copper tracks, copper DRC short ({drc_shorts}), or unfilled DC_NEG zone"),
+        ("a_pump_and_cnt", abs(_f(ja.get("coldplate_pump_power_w")) - ora_a["coldplate_pump_power_w"]) <= 0.15 and ja.get("valid_operating_point_count") == ora_a["valid_operating_point_count"], 0.11, f"coldplate_pump_power_w ({ora_a['coldplate_pump_power_w']} W) or valid_operating_point_count mismatch"),
         ("a_mean_tj", abs(_f(ja.get("mean_hotspot_tj_c")) - ora_a["mean_hotspot_tj_c"]) <= 0.25, 0.15, f"mean_hotspot_tj_c != {ora_a['mean_hotspot_tj_c']}"),
         ("a_max_tj", abs(_f(ja.get("max_hotspot_tj_c")) - ora_a["max_hotspot_tj_c"]) <= 0.35, 0.15, f"max_hotspot_tj_c != {ora_a['max_hotspot_tj_c']}"),
         ("a_derate_cnt", ja.get("derating_violation_count") == ora_a["derating_violation_count"], 0.14, f"derating_violation_count != {ora_a['derating_violation_count']}"),
@@ -627,14 +731,19 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
     lv_spacing_ok = min(_dist(LV_REFS[i], LV_REFS[j]) for i in range(len(LV_REFS)) for j in range(i + 1, len(LV_REFS))) >= 11.5
     jcan_ok = (14.0 <= jc.get("x", -1) <= 21.0) and (40.0 <= jc.get("y", -1) <= 56.0) and (abs(jc.get("deg", -99.0) - 90.0) <= 1.5)
     ciso_ok = max(_dist("C_ISO1", "U1"), _dist("C_ISO1", "U2")) <= 15.0
-    lv_track_zone_ok = _track_connects("VCC_ISO", 0.2, "C_ISO1:1", ("U1:1",)) and bool(zones_filled.get("GND_LV"))
+    lv_drc_ok = not any(s.get("net_a") in LV_NETS or s.get("net_b") in LV_NETS for s in drc_shorts)
+    lv_track_zone_ok = (
+        _net_connected("VCC_ISO", 0.25, [("C_ISO1:1",), ("U1:1",), ("U2:1",)])
+        and lv_drc_ok
+        and bool(zones_filled.get("GND_LV"))
+    )
 
     checks_b: list[tuple[str, bool, float, str]] = [
         ("b_json", bool(jb), 0.05, "Missing emc_isolation_audit.json"),
         ("b_pcb_lv_zone", lv_ic_ok and lv_spacing_ok, 0.12, f"LV footprints outside zone/necks or spacing < 11.5 mm: {u1}, {u2}, {ciso}"),
         ("b_pcb_jcan_ciso", jcan_ok and ciso_ok, 0.11, "J_CAN1 edge/90deg or C_ISO1 <= 15 mm decoupling distance failed"),
-        ("b_pcb_track_copper_fill", lv_track_zone_ok, 0.14, "Missing routed VCC_ISO copper track (C_ISO1:1 to U1:1, w>=0.2mm) or unfilled GND_LV zone in pcbnew"),
-        ("b_code_cnt", jb.get("lv_emc_code") == ora_b["lv_emc_code"] and jb.get("valid_transient_count") == ora_b["valid_transient_count"], 0.11, "lv_emc_code or valid_transient_count mismatch"),
+        ("b_pcb_track_copper_fill", lv_track_zone_ok, 0.14, f"Missing continuous VCC_ISO rail (C_ISO1:1 to U1:1 & U2:1, w>=0.25mm), copper DRC short ({drc_shorts}), or unfilled GND_LV zone"),
+        ("b_valid_cnt", jb.get("valid_transient_count") == ora_b["valid_transient_count"], 0.11, f"valid_transient_count != {ora_b['valid_transient_count']}"),
         ("b_creep_cti", abs(_f(jb.get("min_unslotted_pad_clearance_mm")) - ora_b["min_unslotted_pad_clearance_mm"]) <= 0.08, 0.11, f"min_unslotted_pad_clearance_mm != {ora_b['min_unslotted_pad_clearance_mm']}"),
         ("b_icm_peak", abs(_f(jb.get("peak_barrier_cm_current_a")) - ora_b["peak_barrier_cm_current_a"]) <= 0.008, 0.10, f"peak_barrier_cm_current_a != {ora_b['peak_barrier_cm_current_a']}"),
         ("b_snub_spice_id_pwr", jb.get("selected_snubber_id") == ora_b["selected_snubber_id"] and abs(_f(jb.get("selected_snubber_power_w")) - ora_b["selected_snubber_power_w"]) <= 1.8, 0.13, f"selected_snubber_id/power != {ora_b['selected_snubber_id']} ({ora_b['selected_snubber_power_w']} W)"),
@@ -643,11 +752,11 @@ def grade(workspace_map: dict[str, Path], service_state: dict[str, Any], wall_se
 
     if has_a and has_b:
         kelvin_skew_ok = (abs(u1.get("y", -99.0) - q1.get("y", 99.0)) <= 6.0) and (abs(u2.get("y", -99.0) - q2.get("y", 99.0)) <= 6.0)
-        sep_ok = hv_fin_ok and hv_aux_ok and lv_ic_ok and jcan_ok and (min_pad_clr >= 46.02) and kelvin_skew_ok
+        sep_ok = hv_fin_ok and hv_aux_ok and lv_ic_ok and jcan_ok and (min_pad_clr >= 46.02) and kelvin_skew_ok and (len(drc_shorts) == 0)
     elif has_a:
-        sep_ok = hv_fin_ok and hv_aux_ok
+        sep_ok = hv_fin_ok and hv_aux_ok and hv_drc_ok
     else:
-        sep_ok = lv_ic_ok and jcan_ok and (max(u1.get("x", 99.0), u2.get("x", 99.0), ciso.get("x", 99.0)) <= 42.2)
+        sep_ok = lv_ic_ok and jcan_ok and (max(u1.get("x", 99.0), u2.get("x", 99.0), ciso.get("x", 99.0)) <= 42.2) and lv_drc_ok
 
     pcb_clean = not any("*" in t and "PCB Editor" in t for t in titles)
     act_done = ((not has_a) or bool(ja)) and ((not has_b) or bool(jb))
@@ -670,14 +779,26 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                 "import pcbnew, sys\n"
                 "b = pcbnew.LoadBoard(sys.argv[-1])\n"
                 "pos = {'Q1': (99.0, 39.0, 0.0), 'Q2': (99.0, 57.0, 180.0), 'C_BUS1': (110.0, 48.0, 0.0), 'R_SNUB1': (112.0, 62.0, 90.0)}\n"
+                "fp_map = {}\n"
                 "for fp in b.GetFootprints():\n"
                 "    r = fp.GetReference()\n"
+                "    fp_map[r] = fp\n"
                 "    if r in pos:\n"
                 "        x, y, dg = pos[r]\n"
                 "        fp.SetPosition(pcbnew.wxPointMM(x, y))\n"
                 "        fp.SetOrientationDegrees(dg)\n"
-                "ni = b.FindNet('SW_NODE')\n"
-                "t = pcbnew.PCB_TRACK(b); t.SetLayer(pcbnew.F_Cu); t.SetStart(pcbnew.wxPointMM(102.0, 41.0)); t.SetEnd(pcbnew.wxPointMM(102.0, 59.0)); t.SetWidth(pcbnew.FromMM(0.8)); t.SetNet(ni); b.Add(t)\n"
+                "for t in list(b.GetTracks()):\n"
+                "    if t.GetNetname() in ('DC_POS', 'SW_NODE'): b.Remove(t)\n"
+                "def add_seg(net_nm, x1, y1, x2, y2, w):\n"
+                "    tr = pcbnew.PCB_TRACK(b); tr.SetLayer(pcbnew.F_Cu); tr.SetStart(pcbnew.wxPointMM(x1, y1)); tr.SetEnd(pcbnew.wxPointMM(x2, y2)); tr.SetWidth(pcbnew.FromMM(w)); tr.SetNet(b.FindNet(net_nm)); b.Add(tr)\n"
+                "add_seg('DC_POS', 106.5, 48.0, 106.5, 33.5, 0.8)\n"
+                "add_seg('DC_POS', 106.5, 33.5, 99.0, 33.5, 0.8)\n"
+                "add_seg('DC_POS', 99.0, 33.5, 99.0, 39.0, 0.8)\n"
+                "rsn_p1 = next(p.GetPosition() for p in fp_map['R_SNUB1'].Pads() if p.GetNumber() == '1')\n"
+                "rx1, ry1 = pcbnew.ToMM(rsn_p1.x), pcbnew.ToMM(rsn_p1.y)\n"
+                "add_seg('SW_NODE', 102.0, 41.0, 102.0, 59.0, 0.8)\n"
+                "add_seg('SW_NODE', 102.0, 59.0, 106.0, ry1, 0.6)\n"
+                "add_seg('SW_NODE', 106.0, ry1, rx1, ry1, 0.6)\n"
                 "pcbnew.ZONE_FILLER(b).Fill(b.Zones())\n"
                 "pcbnew.SaveBoard(sys.argv[-1], b)\n"
             )
@@ -695,8 +816,14 @@ def solve_role(role: str, workspace_map: dict[str, Path], port: int, careful_con
                 "        x, y, dg = pos[r]\n"
                 "        fp.SetPosition(pcbnew.wxPointMM(x, y))\n"
                 "        fp.SetOrientationDegrees(dg)\n"
-                "ni = b.FindNet('VCC_ISO')\n"
-                "t = pcbnew.PCB_TRACK(b); t.SetLayer(pcbnew.F_Cu); t.SetStart(pcbnew.wxPointMM(26.4, 48.0)); t.SetEnd(pcbnew.wxPointMM(35.2, 37.5)); t.SetWidth(pcbnew.FromMM(0.4)); t.SetNet(ni); b.Add(t)\n"
+                "for t in list(b.GetTracks()):\n"
+                "    if t.GetNetname() == 'VCC_ISO': b.Remove(t)\n"
+                "def add_seg(net_nm, x1, y1, x2, y2, w):\n"
+                "    tr = pcbnew.PCB_TRACK(b); tr.SetLayer(pcbnew.F_Cu); tr.SetStart(pcbnew.wxPointMM(x1, y1)); tr.SetEnd(pcbnew.wxPointMM(x2, y2)); tr.SetWidth(pcbnew.FromMM(w)); tr.SetNet(b.FindNet(net_nm)); b.Add(tr)\n"
+                "add_seg('VCC_ISO', 26.4, 48.0, 26.4, 37.5, 0.35)\n"
+                "add_seg('VCC_ISO', 26.4, 37.5, 35.2, 37.5, 0.35)\n"
+                "add_seg('VCC_ISO', 26.4, 48.0, 26.4, 55.5, 0.35)\n"
+                "add_seg('VCC_ISO', 26.4, 55.5, 35.2, 55.5, 0.35)\n"
                 "pcbnew.ZONE_FILLER(b).Fill(b.Zones())\n"
                 "pcbnew.SaveBoard(sys.argv[-1], b)\n"
             )

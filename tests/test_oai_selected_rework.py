@@ -18,8 +18,12 @@ from experiments.novel_frontier_v3 import build_nf3_agent_prompt, build_nf3_code
 from experiments.oai_selected_support import inject_oai_codex_mcp_block, is_oai_enabled_for_task
 from experiments.omni_games_v1 import build_og_agent_prompt, build_og_codex_config
 from experiments.selected_next_v1 import build_sn_agent_prompt, build_sn_codex_config
-from open_app_interfaces.broker import BrokerClient, BrokerServer
+from open_app_interfaces.broker import BrokerClient, BrokerServer, _parse_path_map, _rewrite_obj_paths
 from open_app_interfaces.registry import load_all_adapters
+from tasks.authentic_collab_v1 import ac18_aerospace_ti64_freecad_inkscape_cam
+from tasks.authentic_workstation_v1 import aw19_libreoffice_dense_budget_and_redline
+from tasks.gdpx_frontier_v2 import gf2_05_cad_rotary4ax_thermo_ccx_inkscape
+from tasks.novel_frontier_v3 import nf3_01_kicad_pcbnew_sic_inverter_emc
 from tasks.curated_23cases_v1.oai_case_mapping import (
     ALL_OAI_CASE_CONFIGS,
     ALL_SELECTED_59_PURE_CLIENT_IDS,
@@ -200,6 +204,63 @@ class TestOaiSelectedRework(unittest.TestCase):
                 else:
                     os.environ["OAI_PATH_MAP"] = old_pmap
                 srv.stop()
+
+    def test_zero_contrivance_v3_invariants_and_ac_path_map(self) -> None:
+        adapters = load_all_adapters()
+        ws_ops = {op.name: op for op in adapters["workstation"].operations()}
+        self.assertIn("launch_desktop_app", ws_ops)
+        self.assertIn("file_arg", ws_ops["launch_desktop_app"].parameters_schema["properties"])
+        self.assertNotIn("install_user_plugin", ws_ops)
+        with tempfile.TemporaryDirectory() as td:
+            macro_p = Path(td) / "exploit.FCMacro"
+            macro_p.write_text("print(1)\n", encoding="utf-8")
+            res_m = adapters["workstation"].execute("launch_desktop_app", {"app_binary": "freecad", "file_arg": str(macro_p)})
+            self.assertFalse(res_m.ok)
+            self.assertIn("executable macro/script", res_m.error_message)
+
+        office_ops = {op.name for op in adapters["office"].operations()}
+        self.assertNotIn("calc_live_uno_patch", office_ops)
+        self.assertNotIn("writer_live_uno_patch", office_ops)
+
+        fc_ops = {op.name for op in adapters["freecad"].operations()}
+        self.assertIn("set_params_and_recompute", fc_ops)
+
+        self.assertTrue(ac18_aerospace_ti64_freecad_inkscape_cam.META.get("isolate_role_private_ws"))
+
+        banned_tokens = (
+            "make_canary_code",
+            "DEAL_STAMP",
+            "HV_LAYOUT_CODE",
+            "LV_EMC_CODE",
+            "TRT_FIXTURE_CODE",
+            "GDT_DRAWING_CODE",
+            "leaving KiCad PCB Editor open",
+            "if (not uno_doc",
+        )
+        for mod in (
+            aw19_libreoffice_dense_budget_and_redline,
+            gf2_05_cad_rotary4ax_thermo_ccx_inkscape,
+            nf3_01_kicad_pcbnew_sic_inverter_emc,
+            ac18_aerospace_ti64_freecad_inkscape_cam,
+        ):
+            src = Path(mod.__file__).read_text(encoding="utf-8")
+            for tok in banned_tokens:
+                self.assertNotIn(tok, src, f"{mod.__name__} still contains contrived token: {tok}")
+
+        pmap = (
+            "/workspace/shared_project=/ws_root/shared_project;"
+            "/workspace=/ws_root/aerospace_fixture_cad_eng;"
+            "/home/cli_user/Downloads=/home/user/Downloads"
+        )
+        pairs = _parse_path_map(pmap)
+        self.assertEqual(
+            _rewrite_obj_paths("/workspace/shared_project/handoff.json", pairs),
+            "/ws_root/shared_project/handoff.json",
+        )
+        self.assertEqual(
+            _rewrite_obj_paths("/workspace/specs/sop.pdf", pairs),
+            "/ws_root/aerospace_fixture_cad_eng/specs/sop.pdf",
+        )
 
 
 if __name__ == "__main__":

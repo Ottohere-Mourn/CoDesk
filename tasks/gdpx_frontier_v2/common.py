@@ -733,6 +733,9 @@ def reload_freecad_gui_file(fcstd_path: Path) -> None:
 
 
 def inspect_live_freecad_readonly() -> dict[str, Any]:
+    chk = subprocess.run(["pgrep", "-f", "(^|/)freecad( |$)"], capture_output=True, timeout=5)
+    if chk.returncode != 0:
+        return {"running": False, "is_dirty": False, "objects": {}}
     st = read_json_safe(Path("/run/user/1000/freecad_gf2_live.json"))
     return st if st else {"running": False, "is_dirty": False, "objects": {}}
 

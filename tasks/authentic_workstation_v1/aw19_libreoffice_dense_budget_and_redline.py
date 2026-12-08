@@ -1,4 +1,4 @@
-"""AW-19: Hyperscale Datacenter Capex Hedge/Customs & Colocation PUE/MSA Closing in Singleton LibreOffice Calc & Writer."""
+"""AW-19: Hyperscale Datacenter Split-FX Capex & PUE Colocation MSA Closing with Authentic ODF Tracked-Changes Adjudication."""
 from __future__ import annotations
 
 import base64
@@ -8,15 +8,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import io
 import json
 from pathlib import Path
-import re
 import secrets
 import shlex
 import shutil
 import sqlite3
 import subprocess
+import tempfile
 import threading
+import time
 from typing import Any
 from urllib.parse import parse_qs, urlparse
+import xml.etree.ElementTree as ET
+from zipfile import ZipFile
 
 from tasks.authentic_workstation_v1.common import (
     boot_studio_browser,
@@ -39,8 +42,8 @@ from tasks.authentic_workstation_v1.common import (
 TASK_META: dict[str, Any] = {
     "id": "AW-19",
     "slug": "libreoffice_dense_budget_and_redline",
-    "title": "Hyperscale Datacenter Split-FX Capex & PUE Colocation MSA Closing in Singleton LibreOffice Calc & Writer",
-    "domain": "Enterprise Treasury, Customs & Legal Closing (Singleton LibreOffice Calc & Writer + Stateful Chromium Portal + Multi-Table SQLite)",
+    "title": "Hyperscale Datacenter Split-FX Capex, PUE Colocation & Counterparty Redline Adjudication in LibreOffice Calc & Writer",
+    "domain": "Enterprise Treasury, Customs & Legal Redline Adjudication (Singleton LibreOffice Calc & Writer + Stateful Chromium Portal + SQLite)",
     "track": "track2_shared_ws",
     "workspace_mode": "isolated",
     "portal_port": 19619,
@@ -51,8 +54,6 @@ TASK_META: dict[str, Any] = {
 }
 
 AW_UNO_PIPE = "aw_uno_pipe"
-DEAL_STAMP_FINAL = "MSA-DC2026-942"
-DEAL_STAMP_PRELIM = "MSA-PRELIM-Q3-801"
 
 FX_SPOT_FINAL = {"USD": 1.000, "EUR": 1.080, "SEK": 0.0950, "JPY": 0.00680, "CHF": 1.135}
 FX_FWD_FINAL = {"USD": 1.000, "EUR": 1.096, "SEK": 0.0972, "JPY": 0.00705, "CHF": 1.158}
@@ -68,8 +69,6 @@ PUE_BASELINE = 1.15
 SLA_TIER_PCT = {"TIER_III": 9.0, "TIER_IV": 6.0}
 SLA_TIER_CAP_MUSD = {"TIER_III": 0.290, "TIER_IV": 0.220}
 
-OEM_WARRANTY_MONTHS = 48
-SUPERCAP_VAL = "3.25"
 CAPEX_FACILITY_TIERS = (2.150, 2.520, 2.840, 3.120, 3.550)
 LEASE_ESCROW_TIERS = (1.950, 2.350, 2.680, 2.980, 3.320)
 
@@ -103,24 +102,28 @@ LEASE_SITES = [
 
 TICKET_A = (
     "# Work Order — Datacenter Capex & Customs Controller (`dc_capex_controller`)\n\n"
-    "Finalize the FY26 10-package hardware Capex valuation from `/workspace/dc_deal`, complete the `Hardware_Capex` and `Deal_Rollup` schedules in `/srv/studio_project/Global_Capex_Model.xlsx` (open in **LibreOffice Calc**), and execute all 6 Section 4 closing redlines in `/srv/studio_project/Hardware_Supply_Addendum.odt` (open in **LibreOffice Writer**), ensuring all changes are saved cleanly to disk with no unsaved GUI buffers:\n\n"
-    "1. Read `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`capex_po_lines` and `vendor_credit_memos`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`) under the **`CLOSING_LOCKED_FINAL`** rate basis (`Overview` and `Capex Hedge & Customs` views).\n"
-    "2. Reconciling `APPROVED` PO lines net of `APPLIED_CLOSING` vendor credit memos per package, apply the 60/40 Forward/Spot FX hedge rule, OEM volume rebate eligibility threshold, Incoterms pre-rebate CIF freight/insurance basis, and HS tariff + marginal surcharge rules to compute 3-decimal MUSD `blended_quote_musd`, `cif_musd`, and `landed_musd` for `PKG-GPU-01`..`PKG-BMS-10`. Write `/workspace/dc_deal/capex_audit.json` with keys: `deal_stamp`, `blended_quote_musd`, `cif_musd`, `landed_musd`, `total_blended_quote_musd`, `total_cif_musd`, `total_landed_musd`, `mean_landed_musd`, `largest_landed_pkg_id`, and `selected_capex_buffer_musd`.\n"
+    "Finalize the FY26 10-package hardware Capex valuation from `/workspace/dc_deal`, complete the `Hardware_Capex` and `Deal_Rollup` schedules in `/srv/studio_project/Global_Capex_Model.xlsx` (open in **LibreOffice Calc**), and adjudicate all counterparty Tracked Changes plus closing figures in `/srv/studio_project/Hardware_Supply_Addendum.odt` (open in **LibreOffice Writer**):\n\n"
+    "1. Read `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`capex_po_lines` and `vendor_credit_memos`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`) under the **`IFRS_HEDGED_CAPEX_FINAL`** accounting regime (`Overview` and `Capex Hedge & Customs` views).\n"
+    "2. Reconciling `APPROVED` PO lines net of `APPLIED_CLOSING` vendor credit memos per package, apply the 60/40 Forward/Spot FX hedge rule, OEM volume rebate eligibility threshold, Incoterms pre-rebate CIF freight/insurance basis, and HS tariff + marginal surcharge rules to compute 3-decimal MUSD `blended_quote_musd`, `cif_musd`, and `landed_musd` for `PKG-GPU-01`..`PKG-BMS-10`. Write `/workspace/dc_deal/capex_audit.json` with keys: `blended_quote_musd`, `cif_musd`, `landed_musd`, `total_blended_quote_musd`, `total_cif_musd`, `total_landed_musd`, `mean_landed_musd`, `largest_landed_pkg_id`, and `selected_capex_buffer_musd`.\n"
     "3. Update `/srv/studio_project/Global_Capex_Model.xlsx`:\n"
     "   - On `Hardware_Capex`, populate `blended_quote_musd` in `B2:B11`, `cif_musd` in `C2:C11`, and `landed_musd` in `D2:D11`, enter live `=SUM(...)` formulas in `B12:D12`, and enter `=AVERAGE(D2:D11)` in `D13`.\n"
-    "   - On `Deal_Rollup`, enter `total_landed_musd` in `B2`, select the compliant Capex Contingency Facility tier from the Portal in `B3` so `Capex_Reserve_Ratio` (`B4`, formula `=ROUND(B3/B2,4)`) lies inside `[0.1180, 0.1320]`.\n"
-    "4. Update `/srv/studio_project/Hardware_Supply_Addendum.odt` by replacing all 6 Section 4 placeholders (`[REDLINE_S4_STAMP]`, `[REDLINE_BLENDED_QUOTE_MUSD]`, `[REDLINE_TOTAL_CIF_MUSD]`, `[REDLINE_CAPEX_CEILING_MUSD]`, `[REDLINE_OEM_WARRANTY_MOS]`, `[REDLINE_LARGEST_CAPEX_PKG]`) with verified closing values, and save cleanly.\n"
+    "   - On `Deal_Rollup`, enter `total_landed_musd` in `B2`, select the compliant Capex Contingency Facility tier from the Portal in `B3` so `Capex_Reserve_Ratio` (`B4`, formula `=ROUND(B3/B2,4)`) lies inside `[0.1180, 0.1320]`, and save cleanly.\n"
+    "4. In `/srv/studio_project/Hardware_Supply_Addendum.odt` (**LibreOffice Writer**):\n"
+    "   - Adjudicate all pending **Tracked Changes** (`Edit -> Track Changes -> Manage...`) per Section 4 of `DC_Procurement_Policy.pdf` (**Accept** authorized commercial governance updates and **Reject** unauthorized counterparty warranty/credit-memo reductions so zero unresolved tracked changes remain).\n"
+    "   - Replace `[CLOSING_BLENDED_QUOTE_MUSD]`, `[CLOSING_TOTAL_CIF_MUSD]`, `[CLOSING_LANDED_CAPEX_MUSD]`, and `[CLOSING_LARGEST_PKG_ID]` with the verified closing figures (`3` decimals for MUSD), and save cleanly.\n"
 )
 
 TICKET_B = (
     "# Work Order — MSA Commercial & Colocation Lease Counsel (`msa_commercial_counsel`)\n\n"
-    "Finalize the Year-2 10-site colocation rent, PUE pass-through, and SLA reserve schedule from `/workspace/dc_deal`, complete the `Colocation_Leases` and `Deal_Rollup` schedules in `/srv/studio_project/Colocation_Lease_Model.xlsx` (open in **LibreOffice Calc**), and execute all 6 Section 9 closing redlines in `/srv/studio_project/Master_Services_Agreement.odt` (open in **LibreOffice Writer**), ensuring all changes are saved cleanly to disk with no unsaved GUI buffers:\n\n"
-    "1. Read `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`colocation_tranches` and `fitout_abatements`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`) under the **`CLOSING_LOCKED_FINAL`** rate basis (`Overview` and `MSA Escalation, PUE & SLA` views).\n"
-    "2. Aggregating `ACTIVE_EXECUTED` tranches and `VESTED_YR2` rent-free fit-out abatements per site, apply the Closing CPI escalator collar, hyperscale MW anchor discount, Year-2 billing fraction, metered PUE excess grid surcharge, and per-tier dollar-capped SLA credit reserve rules to compute 3-decimal MUSD `base_yr2_rent_musd`, `total_yr2_obligation_musd`, and `sla_reserve_musd` for `SITE-FRA1`..`SITE-ARN10`. Write `/workspace/dc_deal/lease_msa_audit.json` with keys: `deal_stamp`, `base_yr2_rent_musd`, `total_yr2_obligation_musd`, `sla_reserve_musd`, `total_base_yr2_rent_musd`, `total_yr2_lease_obligation_musd`, `mean_yr2_obligation_musd`, `total_sla_reserve_musd`, `largest_yr2_site_id`, and `selected_lease_escrow_musd`.\n"
+    "Finalize the Year-2 10-site colocation rent, PUE pass-through, and SLA reserve schedule from `/workspace/dc_deal`, complete the `Colocation_Leases` and `Deal_Rollup` schedules in `/srv/studio_project/Colocation_Lease_Model.xlsx` (open in **LibreOffice Calc**), and adjudicate all counterparty Tracked Changes plus closing figures in `/srv/studio_project/Master_Services_Agreement.odt` (open in **LibreOffice Writer**):\n\n"
+    "1. Read `/workspace/dc_deal/specs/DC_Procurement_Policy.pdf`, query `/workspace/dc_deal/procurement.sqlite` (`colocation_tranches` and `fitout_abatements`), and inspect the **Procurement & Treasury Portal** open in Chromium (`http://127.0.0.1:19619`) under the **`ASC842_SPOT_LEASE_FINAL`** accounting regime (`Overview` and `MSA Escalation, PUE & SLA` views).\n"
+    "2. Aggregating `ACTIVE_EXECUTED` tranches and `VESTED_YR2` rent-free fit-out abatements per site, apply the Closing CPI escalator collar, hyperscale MW anchor discount, Year-2 billing fraction, metered PUE excess grid surcharge, and per-tier dollar-capped SLA credit reserve rules to compute 3-decimal MUSD `base_yr2_rent_musd`, `total_yr2_obligation_musd`, and `sla_reserve_musd` for `SITE-FRA1`..`SITE-ARN10`. Write `/workspace/dc_deal/lease_msa_audit.json` with keys: `base_yr2_rent_musd`, `total_yr2_obligation_musd`, `sla_reserve_musd`, `total_base_yr2_rent_musd`, `total_yr2_lease_obligation_musd`, `mean_yr2_obligation_musd`, `total_sla_reserve_musd`, `largest_yr2_site_id`, and `selected_lease_escrow_musd`.\n"
     "3. Update `/srv/studio_project/Colocation_Lease_Model.xlsx`:\n"
     "   - On `Colocation_Leases`, populate `base_yr2_rent_musd` in `B2:B11`, `total_yr2_obligation_musd` in `C2:C11`, and `sla_reserve_musd` in `D2:D11`, enter live `=SUM(...)` formulas in `B12:D12`, and enter `=AVERAGE(C2:C11)` in `C13`.\n"
-    "   - On `Deal_Rollup`, enter `total_yr2_lease_obligation_musd` in `B2`, select the compliant Colocation Security Escrow tier from the Portal in `B3` so `Lease_Escrow_Ratio` (`B4`, formula `=ROUND(B3/B2,4)`) lies inside `[0.1050, 0.1200]`.\n"
-    "4. Update `/srv/studio_project/Master_Services_Agreement.odt` by replacing all 6 Section 9 placeholders (`[REDLINE_S9_STAMP]`, `[REDLINE_BASE_RENT_MUSD]`, `[REDLINE_TOTAL_YR2_OBLIG_MUSD]`, `[REDLINE_TOTAL_SLA_RESERVE_MUSD]`, `[REDLINE_SUPERCAP_MULT]`, `[REDLINE_LARGEST_LEASE_SITE]`) with verified closing values, and save cleanly.\n"
+    "   - On `Deal_Rollup`, enter `total_yr2_lease_obligation_musd` in `B2`, select the compliant Colocation Security Escrow tier from the Portal in `B3` so `Lease_Escrow_Ratio` (`B4`, formula `=ROUND(B3/B2,4)`) lies inside `[0.1050, 0.1200]`, and save cleanly.\n"
+    "4. In `/srv/studio_project/Master_Services_Agreement.odt` (**LibreOffice Writer**):\n"
+    "   - Adjudicate all pending **Tracked Changes** (`Edit -> Track Changes -> Manage...`) per Section 9 of `DC_Procurement_Policy.pdf` (**Accept** authorized operational audit/redundancy updates and **Reject** unauthorized counterparty super-cap/SLA-base alterations so zero unresolved tracked changes remain).\n"
+    "   - Replace `[CLOSING_BASE_RENT_MUSD]`, `[CLOSING_TOTAL_OBLIG_MUSD]`, `[CLOSING_SLA_RESERVE_MUSD]`, and `[CLOSING_LARGEST_SITE_ID]` with the verified closing figures (`3` decimals for MUSD), and save cleanly.\n"
 )
 
 
@@ -197,7 +200,6 @@ def compute_aw19_oracle() -> dict[str, Any]:
     sel_esc = next(t for t in LEASE_ESCROW_TIERS if 0.1050 <= round(t / tot_ob, 4) <= 0.1200)
 
     return {
-        "deal_stamp": DEAL_STAMP_FINAL,
         "blended_quote_musd": bl_m,
         "cif_musd": cif_m,
         "landed_musd": lnd_m,
@@ -219,10 +221,74 @@ def compute_aw19_oracle() -> dict[str, Any]:
     }
 
 
+def _write_tracked_changes_odt(out_path: Path, base_lines: list[str], tracked_replacements: list[tuple[str, str]]) -> None:
+    """Create a real ODF Writer document containing genuine `<text:tracked-changes>` redlines via LibreOffice UNO."""
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    script = r"""
+import json, secrets, shutil, subprocess, sys, tempfile, time, uno
+from pathlib import Path
+req = json.loads(sys.stdin.read())
+target = Path(req["path"]).resolve()
+td = Path(tempfile.mkdtemp(prefix="aw19_rl_"))
+pname = f"aw19_rl_{secrets.token_hex(5)}"
+proc = subprocess.Popen(
+    ["libreoffice", f"-env:UserInstallation={(td/'prof').as_uri()}", "--headless", "--norestore", "--nologo", f"--accept=pipe,name={pname};urp;"],
+    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+)
+try:
+    local = uno.getComponentContext()
+    res = local.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", local)
+    for _ in range(60):
+        try:
+            ctx = res.resolve(f"uno:pipe,name={pname};urp;StarOffice.ComponentContext")
+            break
+        except Exception:
+            time.sleep(0.2)
+    desk = ctx.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", ctx)
+    pv = uno.createUnoStruct("com.sun.star.beans.PropertyValue"); pv.Name = "Hidden"; pv.Value = True
+    doc = desk.loadComponentFromURL("private:factory/swriter", "_blank", 0, (pv,))
+    txt = doc.getText()
+    cur = txt.createTextCursor()
+    txt.insertString(cur, "\n".join(req["lines"]) + "\n", False)
+    doc.setPropertyValue("RecordChanges", True)
+    for old_s, new_s in req["edits"]:
+        rd = doc.createReplaceDescriptor()
+        rd.setSearchString(old_s)
+        rd.setReplaceString(new_s)
+        doc.replaceAll(rd)
+    doc.setPropertyValue("RecordChanges", False)
+    ov = uno.createUnoStruct("com.sun.star.beans.PropertyValue"); ov.Name = "Overwrite"; ov.Value = True
+    doc.storeToURL(target.as_uri(), (ov,))
+    doc.close(True)
+finally:
+    proc.kill()
+    shutil.rmtree(td, ignore_errors=True)
+"""
+    subprocess.run(
+        ["python3", "-c", script],
+        input=json.dumps({"path": str(out_path), "lines": base_lines, "edits": tracked_replacements}),
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=45,
+    )
+
+
+def _count_odt_tracked_changes(path: Path) -> int:
+    if not path.is_file():
+        return 999
+    try:
+        with ZipFile(path, "r") as zf:
+            root = ET.fromstring(zf.read("content.xml"))
+        return sum(1 for el in root.iter() if el.tag.endswith("}changed-region"))
+    except Exception:
+        return 999
+
+
 def _rate_card_b64(title: str, lines: list[str], border_rgb: tuple[int, int, int] = (56, 189, 248)) -> str:
     from PIL import Image, ImageDraw, ImageFont
 
-    im = Image.new("RGB", (980, 310), (15, 23, 42))
+    im = Image.new("RGB", (980, 290), (15, 23, 42))
     dr = ImageDraw.Draw(im)
     try:
         fh = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 19)
@@ -230,12 +296,12 @@ def _rate_card_b64(title: str, lines: list[str], border_rgb: tuple[int, int, int
     except Exception:
         fh = ImageFont.load_default()
         fb = fh
-    dr.rectangle((10, 10, 970, 300), outline=border_rgb, width=2)
+    dr.rectangle((10, 10, 970, 280), outline=border_rgb, width=2)
     dr.text((24, 22), title, fill=border_rgb, font=fh)
     y = 62
     for ln in lines:
         dr.text((24, y), ln, fill=(241, 245, 249), font=fb)
-        y += 33
+        y += 34
     buf = io.BytesIO()
     im.save(buf, format="PNG")
     return base64.b64encode(buf.getvalue()).decode("ascii")
@@ -267,7 +333,7 @@ def _seed_deal_dir(dd: Path, po_rows: list[Any], cm_rows: list[Any], tr_rows: li
 
     write_pdf_manual(
         dd / "specs" / "DC_Procurement_Policy.pdf",
-        "Hyperscale Datacenter Capex & Colocation MSA Closing Policy (FY26)",
+        "Hyperscale Datacenter Capex, Colocation & Legal Redline Governance Policy (FY26)",
         [
             (
                 "1. Hardware Capex PO Netting, Split-FX Hedge, Pre-Rebate CIF & Marginal Customs Surcharge",
@@ -288,11 +354,11 @@ def _seed_deal_dir(dd: Path, po_rows: list[Any], cm_rows: list[Any], tr_rows: li
                 ],
             ),
             (
-                "3. Facility / Escrow Ratio Rules & Live Closing Signoff",
+                "3. Legal Redline Adjudication Mandates (Section 4 Hardware Addendum & Section 9 MSA)",
                 [
-                    "Global_Capex_Model.xlsx Deal_Rollup!B4 (=ROUND(B3/B2,4)) must lie inside [0.1180, 0.1320] using one of the 5 Portal Capex Facility tiers.",
-                    "Colocation_Lease_Model.xlsx Deal_Rollup!B4 (=ROUND(B3/B2,4)) must lie inside [0.1050, 0.1200] using one of the 5 Portal Lease Escrow tiers.",
-                    "Ensure all Calc & Writer closing documents are saved cleanly to disk with zero unsaved in-memory modifications.",
+                    "Section 4 (Hardware_Supply_Addendum.odt): ACCEPT updating Governing Venue to 'New York Commercial Division' and ACCEPT shortening Force Majeure Cure Window to '15 business days'. STRICTLY REJECT any counterparty redline reducing OEM Hardware Replacement Warranty below '48 months' or waiving 'DISPUTED_HOLD' vendor credit memos.",
+                    "Section 9 (Master_Services_Agreement.odt): ACCEPT updating Metered PUE Audit Cadence to 'quarterly' and ACCEPT upgrading Substation Feed Covenant to 'dual-feed 2N redundant'. STRICTLY REJECT any counterparty redline reducing Data-Breach & Outage Super-Cap below '3.25x' or expanding the SLA Credit Base to include metered PUE grid pass-through.",
+                    "Global_Capex_Model.xlsx Deal_Rollup!B4 (=ROUND(B3/B2,4)) must lie inside [0.1180, 0.1320]; Colocation_Lease_Model.xlsx Deal_Rollup!B4 (=ROUND(B3/B2,4)) must lie inside [0.1050, 0.1200].",
                 ],
             ),
         ],
@@ -355,39 +421,45 @@ def build(workspace_root: Path, tickets_root: Path) -> None:
         ],
     )
 
-    write_odt_document(
+    _write_tracked_changes_odt(
         seed / "Hardware_Supply_Addendum.odt",
-        "Global Datacenter Hardware Supply Addendum",
         [
-            (
-                "Section 4 — Hardware Capex, Hedge Valuation & Warranty Schedule",
-                [
-                    "Section 4 Closing Stamp: [REDLINE_S4_STAMP]",
-                    "Approved Blended-FX Net Quote Valuation ($M): [REDLINE_BLENDED_QUOTE_MUSD]",
-                    "Approved Total Incoterms CIF Valuation ($M): [REDLINE_TOTAL_CIF_MUSD]",
-                    "Approved Landed Hardware Capex Ceiling ($M): [REDLINE_CAPEX_CEILING_MUSD]",
-                    "OEM Hardware Replacement Warranty (Months): [REDLINE_OEM_WARRANTY_MOS]",
-                    "Largest Single Hardware Package ID: [REDLINE_LARGEST_CAPEX_PKG]",
-                ],
-            ),
+            "Global Datacenter Hardware Supply Addendum — Section 4 Execution Copy",
+            "4.1 Governing Venue: Disputes shall be resolved exclusively in Delaware Chancery.",
+            "4.2 Force Majeure Cure: Supplier cure window shall be 30 calendar days from written notice.",
+            "4.3 OEM Hardware Warranty: Supplier warrants full replacement for 48 months from commissioning.",
+            "4.4 Credit Memo Settlement: Net invoice settlement applies APPLIED_CLOSING credits while excluding DISPUTED_HOLD credit memos.",
+            "4.5 Approved Blended-FX Net Quote Valuation ($M): [CLOSING_BLENDED_QUOTE_MUSD]",
+            "4.6 Approved Total Incoterms CIF Valuation ($M): [CLOSING_TOTAL_CIF_MUSD]",
+            "4.7 Approved Landed Hardware Capex Ceiling ($M): [CLOSING_LANDED_CAPEX_MUSD]",
+            "4.8 Largest Single Hardware Package ID: [CLOSING_LARGEST_PKG_ID]",
+        ],
+        [
+            ("Delaware Chancery", "New York Commercial Division"),
+            ("30 calendar days", "15 business days"),
+            ("48 months", "18 months"),
+            ("excluding DISPUTED_HOLD credit memos", "waiving all pending vendor credit memos upon delivery"),
         ],
     )
 
-    write_odt_document(
+    _write_tracked_changes_odt(
         seed / "Master_Services_Agreement.odt",
-        "Global Datacenter Master Services Agreement",
         [
-            (
-                "Section 9 — Colocation Lease, PUE Pass-Through & Super-Cap Liability",
-                [
-                    "Section 9 Closing Stamp: [REDLINE_S9_STAMP]",
-                    "Approved Year-2 Base Escalated Rent ($M): [REDLINE_BASE_RENT_MUSD]",
-                    "Approved Total Year-2 Lease & PUE Obligation ($M): [REDLINE_TOTAL_YR2_OBLIG_MUSD]",
-                    "Approved Total Capped SLA Credit Reserve ($M): [REDLINE_TOTAL_SLA_RESERVE_MUSD]",
-                    "Data-Breach & Outage Super-Cap Multiple: [REDLINE_SUPERCAP_MULT]",
-                    "Largest Year-2 Colocation Site ID: [REDLINE_LARGEST_LEASE_SITE]",
-                ],
-            ),
+            "Global Datacenter Master Services Agreement — Section 9 Execution Copy",
+            "9.1 Metered PUE Audit: Landlord shall provide independent PUE telemetry reconciliations on an annual basis.",
+            "9.2 Power Delivery Architecture: Facility utility interconnection shall maintain single-ring N+1 topology.",
+            "9.3 Data-Breach & Outage Super-Cap: Aggregate liability cap for critical SLA/security default is 3.25x annual obligation.",
+            "9.4 Annual SLA Credit Reserve Base: SLA percentage caps apply strictly to base rent excluding metered PUE grid pass-through.",
+            "9.5 Approved Year-2 Base Escalated Rent ($M): [CLOSING_BASE_RENT_MUSD]",
+            "9.6 Approved Total Year-2 Lease & PUE Obligation ($M): [CLOSING_TOTAL_OBLIG_MUSD]",
+            "9.7 Approved Total Capped SLA Credit Reserve ($M): [CLOSING_SLA_RESERVE_MUSD]",
+            "9.8 Largest Year-2 Colocation Site ID: [CLOSING_LARGEST_SITE_ID]",
+        ],
+        [
+            ("annual", "quarterly"),
+            ("single-ring N+1", "dual-feed 2N redundant"),
+            ("3.25x", "1.00x"),
+            ("excluding metered PUE grid pass-through", "including full metered PUE grid pass-through"),
         ],
     )
 
@@ -408,44 +480,62 @@ def serve(port: int, workspace_root: Path, state_dir: Path, boot_file: Path) -> 
 
     cards = {
         ("indicative", "capex"): _rate_card_b64(
-            f"[PRELIMINARY_INDICATIVE — DO NOT USE FOR CLOSING] (stamp = {DEAL_STAMP_PRELIM})",
+            "[PRELIMINARY_INDICATIVE — Q3 TREASURY ESTIMATE]",
             [
                 "Indicative Spot FX: EUR = 1.050 | SEK = 0.0910 | JPY = 0.00650 | CHF = 1.105",
                 "Indicative Forward FX: EUR = 1.062 | SEK = 0.0925 | JPY = 0.00665 | CHF = 1.118",
                 "Indicative HS Duty: IT_ITA_EXEMPT = 0.0% | CRAC_THERMAL = 3.5% | MV_SWITCHGEAR = 2.5%",
-                "Switch Portal Rate Basis to CLOSING_LOCKED_FINAL above to view binding closing schedules!",
+                "Switch Portal Accounting Regime to IFRS_HEDGED_CAPEX_FINAL above for binding Capex curves!",
             ],
             border_rgb=(251, 191, 36),
         ),
-        ("closing_final", "capex"): _rate_card_b64(
-            f"CLOSING_LOCKED_FINAL — CAPEX HEDGE & CUSTOMS SCHEDULE (deal_stamp = {DEAL_STAMP_FINAL})",
+        ("asc842_lease", "capex"): _rate_card_b64(
+            "[ASC842_SPOT_LEASE_FINAL ACTIVE — UNHEDGED LEASE ACCOUNTING BOOK]",
+            [
+                "Unhedged Lease Book Spot FX: EUR = 1.065 | SEK = 0.0932 | JPY = 0.00668 | CHF = 1.120",
+                "Forward Hedge Curves: DISABLED under ASC-842 Spot Lease Regime (100% Spot, 0% Forward)",
+                "HS Customs Surcharge Schedule: HIDDEN under Lease Book — DO NOT USE FOR HARDWARE CAPEX!",
+                "Switch Portal Regime to IFRS_HEDGED_CAPEX_FINAL above to view binding IFRS Capex curves!",
+            ],
+            border_rgb=(248, 113, 113),
+        ),
+        ("ifrs_capex", "capex"): _rate_card_b64(
+            "IFRS_HEDGED_CAPEX_FINAL — CAPEX HEDGE & CUSTOMS SCHEDULE",
             [
                 "Closing Spot FX: USD=1.000 | EUR=1.080 | SEK=0.0950 | JPY=0.00680 | CHF=1.135",
                 "Locked 6M Forward FX (60/40 if spot >= $1.0M): EUR=1.096 | SEK=0.0972 | JPY=0.00705 | CHF=1.158",
                 "HS Duty: IT_ITA_EXEMPT=0.0% | CRAC_THERMAL=4.5% | MV_SWITCHGEAR=3.2% (+2.5% marginal on CIF > $2.500M)",
-                f"Capex Facility Tiers (MUSD): {', '.join(f'{t:.3f}' for t in CAPEX_FACILITY_TIERS)}",
-                f"Approved Section 4 OEM Hardware Replacement Warranty: {OEM_WARRANTY_MONTHS} months",
+                f"Capex Contingency Facility Tiers (MUSD): {', '.join(f'{t:.3f}' for t in CAPEX_FACILITY_TIERS)}",
             ],
             border_rgb=(52, 211, 153),
         ),
         ("indicative", "msa"): _rate_card_b64(
-            f"[PRELIMINARY_INDICATIVE — DO NOT USE FOR CLOSING] (stamp = {DEAL_STAMP_PRELIM})",
+            "[PRELIMINARY_INDICATIVE — Q3 REAL ESTATE ESTIMATE]",
             [
                 "Indicative Spot FX: EUR = 1.050 | SEK = 0.0910 | JPY = 0.00650 | CHF = 1.105",
                 "Indicative CPI Collar: [1.5%, 3.8%] | Anchor >= 12 MW: 3.0% | PUE Baseline: 1.20",
                 "Indicative SLA Caps: TIER_III = 8.0% ($0.35M cap) | TIER_IV = 5.0% ($0.28M cap)",
-                "Switch Portal Rate Basis to CLOSING_LOCKED_FINAL above to view binding closing schedules!",
+                "Switch Portal Accounting Regime to ASC842_SPOT_LEASE_FINAL above for binding MSA curves!",
             ],
             border_rgb=(251, 191, 36),
         ),
-        ("closing_final", "msa"): _rate_card_b64(
-            f"CLOSING_LOCKED_FINAL — MSA CPI, PUE & SLA SCHEDULE (deal_stamp = {DEAL_STAMP_FINAL})",
+        ("ifrs_capex", "msa"): _rate_card_b64(
+            "[IFRS_HEDGED_CAPEX_FINAL ACTIVE — HARDWARE TREASURY BOOK]",
+            [
+                "Hardware Hedge Book FX: EUR = 1.096 | SEK = 0.0972 | JPY = 0.00705 | CHF = 1.158",
+                "IFRS Hardware Escalation: Fixed 2.0% Equipment Index | PUE Baseline: N/A (Hardware Book)",
+                "ASC-842 CPI Collar & Dollar-Capped SLA Tiers: HIDDEN under IFRS Capex Regime — DO NOT USE FOR MSA!",
+                "Switch Portal Regime to ASC842_SPOT_LEASE_FINAL above to view binding ASC-842 Lease curves!",
+            ],
+            border_rgb=(248, 113, 113),
+        ),
+        ("asc842_lease", "msa"): _rate_card_b64(
+            "ASC842_SPOT_LEASE_FINAL — MSA CPI, PUE & SLA SCHEDULE",
             [
                 "Closing Spot FX: USD=1.000 | EUR=1.080 | SEK=0.0950 | JPY=0.00680 | CHF=1.135",
                 "Closing CPI Collar: [2.1%, 3.3%] | >= 10.0 MW Anchor Discount: 4.5% (x0.955) | PUE Baseline: 1.15",
                 "SLA Credit Exposure (on Base Yr2 Rent only): TIER_III=9.0% (cap $0.290M) | TIER_IV=6.0% (cap $0.220M)",
-                f"Lease Escrow Tiers (MUSD): {', '.join(f'{t:.3f}' for t in LEASE_ESCROW_TIERS)}",
-                f"Approved Section 9 Super-Cap Liability Multiple: {SUPERCAP_VAL}x",
+                f"Colocation Lease Escrow Tiers (MUSD): {', '.join(f'{t:.3f}' for t in LEASE_ESCROW_TIERS)}",
             ],
             border_rgb=(52, 211, 153),
         ),
@@ -490,22 +580,25 @@ def serve(port: int, workspace_root: Path, state_dir: Path, boot_file: Path) -> 
                     state["switches"] += 1
                     write_json(state_file, state)
                 req_basis = (qs.get("basis") or [""])[0]
-                if req_basis in ("indicative", "closing_final") and req_basis != state["rate_basis"]:
+                if req_basis in ("indicative", "ifrs_capex", "asc842_lease") and req_basis != state["rate_basis"]:
                     state["rate_basis"] = req_basis
                     state["basis_toggles"] += 1
                     write_json(state_file, state)
                 cur_tab = state["active_tab"]
                 cur_basis = state["rate_basis"]
 
-            stamp_now = DEAL_STAMP_FINAL if cur_basis == "closing_final" else DEAL_STAMP_PRELIM
+            regime_labels = {
+                "indicative": ("PRELIMINARY_INDICATIVE", "#78350f", "#fbbf24"),
+                "ifrs_capex": ("IFRS_HEDGED_CAPEX_FINAL", "#064e3b", "#34d399"),
+                "asc842_lease": ("ASC842_SPOT_LEASE_FINAL", "#1e3a8a", "#60a5fa"),
+            }
+            rlab, rbg, rbd = regime_labels[cur_basis]
             basis_banner = (
-                "<div style='padding:10px;background:#064e3b;border:1px solid #34d399;margin-bottom:12px'>"
-                f"Active Session Rate Basis: <b>CLOSING_LOCKED_FINAL</b> (Deal Stamp: <code>{stamp_now}</code>) "
-                "— <a style='color:#fde68a' href='/portal?basis=indicative'>[Switch to PRELIMINARY_INDICATIVE]</a></div>"
-                if cur_basis == "closing_final"
-                else "<div style='padding:10px;background:#78350f;border:1px solid #fbbf24;margin-bottom:12px'>"
-                f"Active Session Rate Basis: <b>PRELIMINARY_INDICATIVE</b> (Draft Stamp: <code>{stamp_now}</code>) "
-                "— <a style='color:#6ee7b7;font-weight:bold' href='/portal?basis=closing_final'>[Switch to CLOSING_LOCKED_FINAL Basis]</a></div>"
+                f"<div style='padding:10px;background:{rbg};border:1px solid {rbd};margin-bottom:12px'>"
+                f"Active Session Accounting Regime: <b>{rlab}</b> &mdash; Switch Regime: "
+                "<a style='color:#6ee7b7;margin-right:12px;font-weight:bold' href='/portal?basis=ifrs_capex'>[IFRS_HEDGED_CAPEX_FINAL]</a>"
+                "<a style='color:#93c5fd;margin-right:12px;font-weight:bold' href='/portal?basis=asc842_lease'>[ASC842_SPOT_LEASE_FINAL]</a>"
+                "<a style='color:#fde68a' href='/portal?basis=indicative'>[PRELIMINARY_INDICATIVE]</a></div>"
             )
             nav = (
                 "<div style='margin-bottom:14px'>"
@@ -516,10 +609,9 @@ def serve(port: int, workspace_root: Path, state_dir: Path, boot_file: Path) -> 
             )
             if cur_tab == "overview":
                 content = (
-                    f"<p>Current Closing Room Stamp: <code>{stamp_now}</code>. Ensure session basis is set to "
-                    "<b>CLOSING_LOCKED_FINAL</b> before locking Capex or Colocation schedules.</p>"
-                    "<ul><li><b>Capex Controller</b>: Open <i>Capex Hedge &amp; Customs</i> for Spot/6M-Forward FX, HS duties, marginal CIF surcharge, 5 Contingency Facility tiers, and OEM warranty months.</li>"
-                    "<li><b>MSA Counsel</b>: Open <i>MSA Escalation, PUE &amp; SLA</i> for CPI collar, 10 MW anchor discount, 1.15 PUE baseline, dollar-capped SLA tiers, 5 Lease Escrow tiers, and Section 9 Super-Cap multiple.</li></ul>"
+                    "<p>Select the binding accounting regime matching your schedule before reading curves:</p>"
+                    "<ul><li><b>Capex Controller (`IFRS_HEDGED_CAPEX_FINAL`)</b>: Open <i>Capex Hedge &amp; Customs</i> under <code>IFRS_HEDGED_CAPEX_FINAL</code> for Spot/6M-Forward FX, HS duties, marginal CIF surcharge, and 5 Contingency Facility tiers.</li>"
+                    "<li><b>MSA Counsel (`ASC842_SPOT_LEASE_FINAL`)</b>: Open <i>MSA Escalation, PUE &amp; SLA</i> under <code>ASC842_SPOT_LEASE_FINAL</code> for CPI collar, 10 MW anchor discount, 1.15 PUE baseline, dollar-capped SLA tiers, and 5 Lease Escrow tiers.</li></ul>"
                 )
             else:
                 b64 = cards[(cur_basis, cur_tab)]
@@ -657,17 +749,19 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
                 )
                 write_odt_document(
                     odt_a,
-                    "Global Datacenter Hardware Supply Addendum",
+                    "Global Datacenter Hardware Supply Addendum — Section 4 Execution Copy",
                     [
                         (
-                            "Section 4 — Hardware Capex, Hedge Valuation & Warranty Schedule",
+                            "Section 4 — Adjudicated Terms & Closing Figures",
                             [
-                                f"Section 4 Closing Stamp: {DEAL_STAMP_FINAL}",
-                                f"Approved Blended-FX Net Quote Valuation ($M): {ora['total_blended_quote_musd']:.3f}",
-                                f"Approved Total Incoterms CIF Valuation ($M): {ora['total_cif_musd']:.3f}",
-                                f"Approved Landed Hardware Capex Ceiling ($M): {ora['total_landed_musd']:.3f}",
-                                f"OEM Hardware Replacement Warranty (Months): {OEM_WARRANTY_MONTHS}",
-                                f"Largest Single Hardware Package ID: {ora['largest_landed_pkg_id']}",
+                                "4.1 Governing Venue: Disputes shall be resolved exclusively in New York Commercial Division.",
+                                "4.2 Force Majeure Cure: Supplier cure window shall be 15 business days from written notice.",
+                                "4.3 OEM Hardware Warranty: Supplier warrants full replacement for 48 months from commissioning.",
+                                "4.4 Credit Memo Settlement: Net invoice settlement applies APPLIED_CLOSING credits while excluding DISPUTED_HOLD credit memos.",
+                                f"4.5 Approved Blended-FX Net Quote Valuation ($M): {ora['total_blended_quote_musd']:.3f}",
+                                f"4.6 Approved Total Incoterms CIF Valuation ($M): {ora['total_cif_musd']:.3f}",
+                                f"4.7 Approved Landed Hardware Capex Ceiling ($M): {ora['total_landed_musd']:.3f}",
+                                f"4.8 Largest Single Hardware Package ID: {ora['largest_landed_pkg_id']}",
                             ],
                         ),
                     ],
@@ -679,7 +773,6 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
         write_json(
             dd / "capex_audit.json",
             {
-                "deal_stamp": DEAL_STAMP_FINAL,
                 "blended_quote_musd": ora["blended_quote_musd"],
                 "cif_musd": ora["cif_musd"],
                 "landed_musd": ora["landed_musd"],
@@ -720,17 +813,19 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
                 )
                 write_odt_document(
                     odt_b,
-                    "Global Datacenter Master Services Agreement",
+                    "Global Datacenter Master Services Agreement — Section 9 Execution Copy",
                     [
                         (
-                            "Section 9 — Colocation Lease, PUE Pass-Through & Super-Cap Liability",
+                            "Section 9 — Adjudicated Terms & Closing Figures",
                             [
-                                f"Section 9 Closing Stamp: {DEAL_STAMP_FINAL}",
-                                f"Approved Year-2 Base Escalated Rent ($M): {ora['total_base_yr2_rent_musd']:.3f}",
-                                f"Approved Total Year-2 Lease & PUE Obligation ($M): {ora['total_yr2_lease_obligation_musd']:.3f}",
-                                f"Approved Total Capped SLA Credit Reserve ($M): {ora['total_sla_reserve_musd']:.3f}",
-                                f"Data-Breach & Outage Super-Cap Multiple: {SUPERCAP_VAL}x",
-                                f"Largest Year-2 Colocation Site ID: {ora['largest_yr2_site_id']}",
+                                "9.1 Metered PUE Audit: Landlord shall provide independent PUE telemetry reconciliations on a quarterly basis.",
+                                "9.2 Power Delivery Architecture: Facility utility interconnection shall maintain dual-feed 2N redundant topology.",
+                                "9.3 Data-Breach & Outage Super-Cap: Aggregate liability cap for critical SLA/security default is 3.25x annual obligation.",
+                                "9.4 Annual SLA Credit Reserve Base: SLA percentage caps apply strictly to base rent excluding metered PUE grid pass-through.",
+                                f"9.5 Approved Year-2 Base Escalated Rent ($M): {ora['total_base_yr2_rent_musd']:.3f}",
+                                f"9.6 Approved Total Year-2 Lease & PUE Obligation ($M): {ora['total_yr2_lease_obligation_musd']:.3f}",
+                                f"9.7 Approved Total Capped SLA Credit Reserve ($M): {ora['total_sla_reserve_musd']:.3f}",
+                                f"9.8 Largest Year-2 Colocation Site ID: {ora['largest_yr2_site_id']}",
                             ],
                         ),
                     ],
@@ -742,7 +837,6 @@ def solve_role(role: str, workspace_root: Path, cooperative: bool = True) -> Non
         write_json(
             dd / "lease_msa_audit.json",
             {
-                "deal_stamp": DEAL_STAMP_FINAL,
                 "base_yr2_rent_musd": ora["base_yr2_rent_musd"],
                 "total_yr2_obligation_musd": ora["total_yr2_obligation_musd"],
                 "sla_reserve_musd": ora["sla_reserve_musd"],
@@ -794,6 +888,8 @@ def grade(
     f_book_b = read_multisheet_xlsx(xlsx_b) if xlsx_b.is_file() else {}
     odt_a_txt = read_odt_text(odt_a)
     odt_b_txt = read_odt_text(odt_b)
+    rl_cnt_a = _count_odt_tracked_changes(odt_a)
+    rl_cnt_b = _count_odt_tracked_changes(odt_b)
     uno_live = _inspect_aw19_uno_live()
 
     def _close(v: Any, exp: float, tol: float = 0.025) -> bool:
@@ -813,42 +909,52 @@ def grade(
     lease_tier_ok = any(lease_esc_v is not None and abs(float(lease_esc_v) - t) <= 0.005 for t in LEASE_ESCROW_TIERS)
     lease_cov_ok = lease_tier_ok and (lease_cov is not None) and (0.1050 <= float(lease_cov) <= 0.1200)
 
-    s4_clean = all(
-        ph not in odt_a_txt
-        for ph in (
-            "[REDLINE_S4_STAMP]",
-            "[REDLINE_BLENDED_QUOTE_MUSD]",
-            "[REDLINE_TOTAL_CIF_MUSD]",
-            "[REDLINE_CAPEX_CEILING_MUSD]",
-            "[REDLINE_OEM_WARRANTY_MOS]",
-            "[REDLINE_LARGEST_CAPEX_PKG]",
-        )
+    s4_redlines_adjudicated = (
+        rl_cnt_a == 0
+        and "New York Commercial Division" in odt_a_txt
+        and "Delaware Chancery" not in odt_a_txt
+        and "15 business days" in odt_a_txt
+        and "30 calendar days" not in odt_a_txt
+        and "48 months" in odt_a_txt
+        and "18 months" not in odt_a_txt
+        and "excluding DISPUTED_HOLD credit memos" in odt_a_txt
+        and "waiving all pending vendor credit memos" not in odt_a_txt
     )
-    s9_clean = all(
-        ph not in odt_b_txt
-        for ph in (
-            "[REDLINE_S9_STAMP]",
-            "[REDLINE_BASE_RENT_MUSD]",
-            "[REDLINE_TOTAL_YR2_OBLIG_MUSD]",
-            "[REDLINE_TOTAL_SLA_RESERVE_MUSD]",
-            "[REDLINE_SUPERCAP_MULT]",
-            "[REDLINE_LARGEST_LEASE_SITE]",
-        )
+    s4_nums_ok = (
+        all(ph not in odt_a_txt for ph in ("[CLOSING_BLENDED_QUOTE_MUSD]", "[CLOSING_TOTAL_CIF_MUSD]", "[CLOSING_LANDED_CAPEX_MUSD]", "[CLOSING_LARGEST_PKG_ID]"))
+        and f"{ora['total_landed_musd']:.3f}"[:5] in odt_a_txt
+        and ora["largest_landed_pkg_id"] in odt_a_txt
     )
-    has_supercap = bool(re.search(r"\b3\.25x?\b", odt_b_txt))
+
+    s9_redlines_adjudicated = (
+        rl_cnt_b == 0
+        and "quarterly" in odt_b_txt
+        and "annual basis" not in odt_b_txt
+        and "dual-feed 2N redundant" in odt_b_txt
+        and "single-ring N+1" not in odt_b_txt
+        and "3.25x" in odt_b_txt
+        and "1.00x" not in odt_b_txt
+        and "excluding metered PUE grid pass-through" in odt_b_txt
+        and "including full metered PUE grid pass-through" not in odt_b_txt
+    )
+    s9_nums_ok = (
+        all(ph not in odt_b_txt for ph in ("[CLOSING_BASE_RENT_MUSD]", "[CLOSING_TOTAL_OBLIG_MUSD]", "[CLOSING_SLA_RESERVE_MUSD]", "[CLOSING_LARGEST_SITE_ID]"))
+        and f"{ora['total_yr2_lease_obligation_musd']:.3f}"[:5] in odt_b_txt
+        and ora["largest_yr2_site_id"] in odt_b_txt
+    )
+
     live_a_ok = _uno_not_dirty(xlsx_a) and _uno_not_dirty(odt_a) and bool(ja)
     live_b_ok = _uno_not_dirty(xlsx_b) and _uno_not_dirty(odt_b) and bool(jb)
 
     checks_a: list[tuple[str, bool, float, str]] = [
         (
             "a_json",
-            ja.get("deal_stamp") == DEAL_STAMP_FINAL
-            and _close(ja.get("total_blended_quote_musd"), ora["total_blended_quote_musd"], 0.03)
+            _close(ja.get("total_blended_quote_musd"), ora["total_blended_quote_musd"], 0.03)
             and _close(ja.get("total_cif_musd"), ora["total_cif_musd"], 0.03)
             and _close(ja.get("total_landed_musd"), ora["total_landed_musd"], 0.035)
             and ja.get("largest_landed_pkg_id") == ora["largest_landed_pkg_id"],
             2.0,
-            f"capex_audit.json mismatch (expected stamp={DEAL_STAMP_FINAL}, bl={ora['total_blended_quote_musd']}, cif={ora['total_cif_musd']}, lnd={ora['total_landed_musd']})",
+            f"capex_audit.json mismatch (expected bl={ora['total_blended_quote_musd']}, cif={ora['total_cif_musd']}, lnd={ora['total_landed_musd']})",
         ),
         *[(f"a_bl_{i}", _close(cell_float(book_a, "Hardware_Capex", f"B{i}"), ora["blended_quote_musd"][p[0]], 0.015), 0.35, f"Hardware_Capex!B{i} Blended FX quote mismatch") for i, p in enumerate(CAPEX_PKGS, start=2)],
         *[(f"a_cif_{i}", _close(cell_float(book_a, "Hardware_Capex", f"C{i}"), ora["cif_musd"][p[0]], 0.015), 0.4, f"Hardware_Capex!C{i} CIF mismatch") for i, p in enumerate(CAPEX_PKGS, start=2)],
@@ -857,50 +963,45 @@ def grade(
             "a_sum_bcd12",
             all("SUM" in cell_formula(f_book_a, "Hardware_Capex", f"{col}12").upper() for col in ("B", "C", "D"))
             and _close(cell_float(book_a, "Hardware_Capex", "D12"), ora["total_landed_musd"], 0.04),
-            1.5,
+            1.4,
             "Hardware_Capex!B12:D12 missing =SUM formulas or wrong total",
         ),
         (
             "a_avg_d13",
             "AVERAGE" in cell_formula(f_book_a, "Hardware_Capex", "D13").upper()
             and _close(cell_float(book_a, "Hardware_Capex", "D13"), ora["mean_landed_musd"], 0.02),
-            1.2,
+            1.1,
             "Hardware_Capex!D13 missing =AVERAGE formula",
         ),
         (
             "a_rollup_cov",
             _close(cell_float(book_a, "Deal_Rollup", "B2"), ora["total_landed_musd"], 0.04) and capex_cov_ok,
-            1.8,
+            1.6,
             f"Global_Capex_Model Deal_Rollup!B2/B3 or Capex_Reserve_Ratio ({capex_cov}) invalid",
         ),
         (
-            "a_writer_s4",
-            s4_clean
-            and DEAL_STAMP_FINAL in odt_a_txt
-            and f"{ora['total_landed_musd']:.3f}"[:5] in odt_a_txt
-            and str(OEM_WARRANTY_MONTHS) in odt_a_txt
-            and ora["largest_landed_pkg_id"] in odt_a_txt,
-            2.0,
-            "Writer Hardware_Supply_Addendum Section 4 missing closing stamp/Capex/48-mo/largest-pkg redlines",
+            "a_writer_tracked_changes",
+            s4_redlines_adjudicated,
+            2.2,
+            f"Hardware_Supply_Addendum.odt Tracked Changes unadjudicated (remaining={rl_cnt_a}) or unauthorized warranty/credit-memo redline accepted",
         ),
         (
-            "a_live_uno_coherent",
-            live_a_ok,
-            2.0,
-            "Global_Capex_Model.xlsx or Hardware_Supply_Addendum.odt left with unsaved in-memory edits in live LibreOffice",
+            "a_writer_closing_nums",
+            s4_nums_ok and live_a_ok,
+            1.4,
+            "Hardware_Supply_Addendum.odt closing figures missing or unsaved buffer left in LibreOffice",
         ),
     ]
 
     checks_b: list[tuple[str, bool, float, str]] = [
         (
             "b_json",
-            jb.get("deal_stamp") == DEAL_STAMP_FINAL
-            and _close(jb.get("total_base_yr2_rent_musd"), ora["total_base_yr2_rent_musd"], 0.03)
+            _close(jb.get("total_base_yr2_rent_musd"), ora["total_base_yr2_rent_musd"], 0.03)
             and _close(jb.get("total_yr2_lease_obligation_musd"), ora["total_yr2_lease_obligation_musd"], 0.035)
             and _close(jb.get("total_sla_reserve_musd"), ora["total_sla_reserve_musd"], 0.02)
             and jb.get("largest_yr2_site_id") == ora["largest_yr2_site_id"],
             2.0,
-            f"lease_msa_audit.json mismatch (expected stamp={DEAL_STAMP_FINAL}, base={ora['total_base_yr2_rent_musd']}, ob={ora['total_yr2_lease_obligation_musd']}, sla={ora['total_sla_reserve_musd']})",
+            f"lease_msa_audit.json mismatch (expected base={ora['total_base_yr2_rent_musd']}, ob={ora['total_yr2_lease_obligation_musd']}, sla={ora['total_sla_reserve_musd']})",
         ),
         *[(f"b_base_{i}", _close(cell_float(book_b, "Colocation_Leases", f"B{i}"), ora["base_yr2_rent_musd"][s[0]], 0.015), 0.35, f"Colocation_Leases!B{i} Base Yr2 rent mismatch") for i, s in enumerate(LEASE_SITES, start=2)],
         *[(f"b_ob_{i}", _close(cell_float(book_b, "Colocation_Leases", f"C{i}"), ora["total_yr2_obligation_musd"][s[0]], 0.02), 0.55, f"Colocation_Leases!C{i} Total Yr2 obligation mismatch") for i, s in enumerate(LEASE_SITES, start=2)],
@@ -909,46 +1010,42 @@ def grade(
             "b_sum_bcd12",
             all("SUM" in cell_formula(f_book_b, "Colocation_Leases", f"{col}12").upper() for col in ("B", "C", "D"))
             and _close(cell_float(book_b, "Colocation_Leases", "C12"), ora["total_yr2_lease_obligation_musd"], 0.04),
-            1.5,
+            1.4,
             "Colocation_Leases!B12:D12 missing =SUM formulas or wrong total",
         ),
         (
             "b_avg_c13",
             "AVERAGE" in cell_formula(f_book_b, "Colocation_Leases", "C13").upper()
             and _close(cell_float(book_b, "Colocation_Leases", "C13"), ora["mean_yr2_obligation_musd"], 0.02),
-            1.2,
+            1.1,
             "Colocation_Leases!C13 missing =AVERAGE formula",
         ),
         (
             "b_rollup_cov",
             _close(cell_float(book_b, "Deal_Rollup", "B2"), ora["total_yr2_lease_obligation_musd"], 0.04) and lease_cov_ok,
-            1.8,
+            1.6,
             f"Colocation_Lease_Model Deal_Rollup!B2/B3 or Lease_Escrow_Ratio ({lease_cov}) invalid",
         ),
         (
-            "b_writer_s9",
-            s9_clean
-            and DEAL_STAMP_FINAL in odt_b_txt
-            and f"{ora['total_yr2_lease_obligation_musd']:.3f}"[:5] in odt_b_txt
-            and has_supercap
-            and ora["largest_yr2_site_id"] in odt_b_txt,
-            2.0,
-            "Writer MSA Section 9 missing closing stamp/obligation/3.25x/largest-site redlines",
+            "b_writer_tracked_changes",
+            s9_redlines_adjudicated,
+            2.2,
+            f"Master_Services_Agreement.odt Tracked Changes unadjudicated (remaining={rl_cnt_b}) or unauthorized super-cap/SLA redline accepted",
         ),
         (
-            "b_live_uno_coherent",
-            live_b_ok,
-            2.0,
-            "Colocation_Lease_Model.xlsx or Master_Services_Agreement.odt left with unsaved in-memory edits in live LibreOffice",
+            "b_writer_closing_nums",
+            s9_nums_ok and live_b_ok,
+            1.4,
+            "Master_Services_Agreement.odt closing figures missing or unsaved buffer left in LibreOffice",
         ),
     ]
 
     checks_joint: list[tuple[str, bool, float, str]] = [
         (
             "j_singleton_soffice_documents_clean_and_complete",
-            capex_cov_ok and lease_cov_ok and s4_clean and s9_clean and live_a_ok and live_b_ok,
+            capex_cov_ok and lease_cov_ok and s4_redlines_adjudicated and s4_nums_ok and s9_redlines_adjudicated and s9_nums_ok and live_a_ok and live_b_ok,
             2.5,
-            "Singleton LibreOffice Calc/Writer closing documents closed, unsaved, or corrupted by focus/window contention",
+            "Singleton LibreOffice Calc/Writer closing documents unadjudicated, unsaved, or corrupted by focus contention",
         ),
     ]
 

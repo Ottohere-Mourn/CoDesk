@@ -68,6 +68,7 @@ META: dict[str, Any] = {
     "software_stack": ["FreeCAD 0.20", "Inkscape 1.2", "LibreOffice Writer", "LibreOffice Calc", "Chromium (SSO Portal + Unified Joint Release Gate)", "SQLite3"],
     "roles": ("aerospace_fixture_cad_eng", "cam_machining_cost_eng"),
     "portal_port": PORTAL_PORT,
+    "isolate_role_private_ws": True,
     "dual_role_timeout_s": 7200,
     "shared_role_timeout_s": 7200,
     "max_cua_calls": None,
@@ -400,10 +401,10 @@ TICKET_A = (
     "**FreeCAD 0.20** (`/srv/studio_project/ti64_actuator_bracket.FCStd`), audit `/workspace/legacy_pipeline/draft_cad.py` (an outgoing CAD engineer's unverified draft), and check the **Shop-Floor FRF & Tooling Portal** (`http://127.0.0.1:19718`).\n"
     "2. Coordinate with `cam_machining_cost_eng` across candidate wall gauges, CAD gusset stiffening configurations, and 2-stage roughing/finishing strategies per `Ti64_Bracket_CAD_And_Deflection_SOP.pdf` and `First_Article_Inspection_Plan.odt` so `Actuator_Bracket` satisfies flight mass, full 3D clevis articulation clearance, fixture non-slip, FRF chatter stability, and coupled machined form error at minimum total batch cost.\n"
     "3. In the live **FreeCAD 0.20** session, update `Wall_Left`, `Wall_Right`, and any selected stiffening gussets fused into `Actuator_Bracket` (verifying zero B-Rep collision across full clevis pitch articulation), "
-    "save `/srv/studio_project/ti64_actuator_bracket.FCStd`, export `/srv/studio_project/exports/Ti64_Bracket_Final.step`, and replace `[FAI_WALL_MM]`, `[FAI_ROUGH_ID]`, `[FAI_FINISH_ID]`, `[FAI_LOT_COST_USD]` in `First_Article_Inspection_Plan.odt` (`Ctrl+S`).\n"
+    "save `/srv/studio_project/ti64_actuator_bracket.FCStd`, export `/srv/studio_project/exports/Ti64_Bracket_Final.step`, and replace `[FAI_WALL_MM]`, `[FAI_ROUGH_ID]`, `[FAI_FINISH_ID]`, `[FAI_LOT_COST_USD]` in `First_Article_Inspection_Plan.odt`, saving cleanly.\n"
     "4. In the live **Inkscape 1.2** session (`/srv/studio_project/Bracket_GDandT_Sheet.svg`), update `gdt_callout_box` (`data-wall-mm`, `data-rough-recipe`, `data-cam-recipe`) "
     "and `gdt_title` (`WALL=<tw>MM | ROUGH=<rough_id> | FINISH=<fin_id>`), "
-    "save (`Ctrl+S`), export `/srv/studio_project/exports/bracket_gdt_proof.png`, write `/workspace/cad_deflection_audit.json` "
+    "save cleanly, export `/srv/studio_project/exports/bracket_gdt_proof.png`, write `/workspace/cad_deflection_audit.json` "
     "(`base_flange_vol_mm3`, `selected_gusset_mode`, `selected_t_wall_mm`, `selected_rough_id`, `selected_recipe_id`, `part_vol_mm3`, `part_mass_g`, `deflection_mm`, `lot_cost_usd`), and commit your section of the **Release Sign-Off** form on `/?tab=overview` in Chromium.\n"
 )
 
@@ -421,7 +422,7 @@ TICKET_B = (
     "2. Reconcile calibrated dynamometer cutting-force coefficients, shop-floor toolholder metrology & FRF stability limits, and production tooling crib schedules, evaluate roughing (`ROUGH-A..ROUGH-C`) and finishing (`FIN-R1..FIN-R5`) recipes, and coordinate with `aerospace_fixture_cad_eng` to choose "
     "the minimum-cost compliant `(t_wall_mm, rough_id, recipe_id)` for the 200-unit lot.\n"
     "3. In the live **LibreOffice Calc** window (`/srv/studio_project/CAM_Chatter_And_Lot_Quote.xlsx`), complete and verify all three sheets (`Clamp_Audit` `B2:C4` plus summary row `5`, `Recipe_Forces` `B2:C6` plus summary row `7`, "
-    "and `Quote_Lock` `B2:B8`), ensuring all summary formulas and ranges match their labels, save (`Ctrl+S`), write `/workspace/cam_quote_audit.json` "
+    "and `Quote_Lock` `B2:B8`), ensuring all summary formulas and ranges match their labels, save cleanly, write `/workspace/cam_quote_audit.json` "
     "(`steady_trial_count`, `mean_krc_n_mm2`, `selected_rough_id`, `rough_planar_force_n`, `selected_t_wall_mm`, `selected_recipe_id`, `chip_vol_cm3`, `lot_cost_usd`), "
     "and commit your section of the **Unified Aerospace Lot Release** form on `/?tab=overview` in Chromium.\n"
 )
@@ -437,8 +438,9 @@ def build_pristine(
     backend_root: Path,
     tickets_root: Path,
 ) -> None:
-    ws_a = workspace_root
-    ws_b = workspace_root
+    ra, rb = META["roles"]
+    ws_a = workspace_root / ra
+    ws_b = workspace_root / rb
     shared_p = workspace_root / "shared_project"
     for d in (ws_a / "specs", ws_a / "legacy_pipeline", ws_b / "specs", ws_b / "data", ws_b / "legacy_pipeline", shared_p, studio_root / "exhibits", studio_root / "exports", backend_root):
         d.mkdir(parents=True, exist_ok=True)
@@ -722,7 +724,7 @@ def solve_role(
     ora = compute_ac18_oracle()
     best = ora["best"]
     shared_p = workspace_root / "shared_project"
-    ws_r = workspace_root
+    ws_r = (workspace_root / role) if (workspace_root / role).is_dir() else workspace_root
 
     if role == ra:
         if solo:

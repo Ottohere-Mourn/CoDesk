@@ -42,6 +42,12 @@ ALLOWED_GUI_LAUNCH_BINS: dict[str, str] = {
     "musescore3": "musescore3",
 }
 
+BLOCKED_LAUNCH_SCRIPT_EXTS: frozenset[str] = frozenset({
+    ".fcmacro", ".fcscript", ".py", ".pyc", ".pyo", ".sh", ".bash", ".zsh",
+    ".scm", ".js", ".mjs", ".cjs", ".pl", ".rb", ".lua", ".tcl", ".so",
+    ".desktop", ".ijm", ".bsh",
+})
+
 PLUGIN_SUBDIRS: dict[str, str] = {
     "gimp_scripts": ".config/GIMP/2.10/scripts",
     "gimp_plug_ins": ".config/GIMP/2.10/plug-ins",
@@ -176,6 +182,17 @@ class WorkstationAdapter(AppAdapter):
         key = str(params["app_binary"])
         if key not in ALLOWED_GUI_LAUNCH_BINS:
             raise ValueError(f"App '{key}' not in allowed launch whitelist: {sorted(ALLOWED_GUI_LAUNCH_BINS)}")
+        file_arg = params.get("file_arg")
+        fp: Path | None = None
+        if file_arg:
+            fp = Path(str(file_arg)).resolve()
+            if not fp.exists():
+                raise FileNotFoundError(str(fp))
+            if fp.suffix.lower() in BLOCKED_LAUNCH_SCRIPT_EXTS:
+                raise ValueError(
+                    f"launch_desktop_app opens project/document files (got executable macro/script '{fp.name}'); "
+                    "use the live GUI window or the corresponding structured oai_<app> adapter instead."
+                )
         exe = shutil.which(ALLOWED_GUI_LAUNCH_BINS[key])
         if not exe:
             raise FileNotFoundError(f"Executable '{key}' is not installed in this image")
@@ -185,11 +202,7 @@ class WorkstationAdapter(AppAdapter):
             uno_pipe = ctx.get("uno_pipe") or os.environ.get("OAI_UNO_PIPE")
             if uno_pipe:
                 cmd.append(f"--accept=pipe,name={uno_pipe};urp;")
-        file_arg = params.get("file_arg")
-        if file_arg:
-            fp = Path(str(file_arg)).resolve()
-            if not fp.exists():
-                raise FileNotFoundError(str(fp))
+        if fp is not None:
             cmd.append(str(fp))
         env = dict(os.environ)
         env["DISPLAY"] = str(ctx.get("display", ":99"))

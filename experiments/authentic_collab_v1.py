@@ -288,6 +288,7 @@ class CollabDesktop:
         self.container_name = f"paragui-ac1-{slug}-{label_tag}-{tok}"
         self.oai_dirs = prepare_oai_dirs(self.ws_root.parent / f"oai_{label_tag}")
         self.role_containers: dict[str, str] = {}
+        self.role_path_maps: dict[str, str] = {}
         self.created = False
         self.atspi_addr = ""
 
@@ -482,14 +483,31 @@ class CollabDesktop:
         subprocess.run(["docker", "exec", "--user", "1000:1000", self.container_name, "bash", "-lc", start_cua], check=True, capture_output=True, timeout=120)
         start_oai_broker_in_desk(self.container_name, self.task_id, studio_dirs=["/srv/studio_project"])
 
+        isolate_ws = bool(self.meta.get("isolate_role_private_ws"))
         for r_idx, r_name in enumerate(self.active_roles):
             rc_name = f"{self.container_name}-r{r_idx}"
             oai_on = is_oai_enabled_for_task(self.task_id)
             studio_m = f"{self.studio_root}:/srv/studio_project:ro" if oai_on else f"{self.studio_root}:/srv/studio_project"
-            ac_role_mounts = [
-                "-v", f"{self.ws_root}:/workspace",
-                "-v", studio_m,
-            ]
+            if isolate_ws:
+                role_ws_host = self.ws_root / r_name
+                role_ws_host.mkdir(parents=True, exist_ok=True)
+                ac_role_mounts = [
+                    "-v", f"{role_ws_host}:/workspace",
+                    "-v", f"{shared_proj}:/workspace/shared_project",
+                    "-v", studio_m,
+                ]
+                pmap = (
+                    f"/workspace/shared_project=/ws_root/shared_project;"
+                    f"/workspace=/ws_root/{r_name};"
+                    "/home/cli_user/Downloads=/home/user/Downloads"
+                )
+            else:
+                ac_role_mounts = [
+                    "-v", f"{self.ws_root}:/workspace",
+                    "-v", studio_m,
+                ]
+                pmap = "/home/cli_user/Downloads=/home/user/Downloads"
+            self.role_path_maps[r_name] = pmap
             if oai_on:
                 ac_role_mounts.extend(oai_role_mounts(self.code_root, self.oai_dirs))
             subprocess.run(
@@ -522,7 +540,7 @@ class CollabDesktop:
                 capture_output=True,
                 timeout=120,
             )
-            configure_oai_in_role_container(rc_name, self.task_id, "/home/cli_user/Downloads=/home/user/Downloads")
+            configure_oai_in_role_container(rc_name, self.task_id, pmap)
 
     def exec_desk_user(self, cmd: str, timeout_s: float = 25.0) -> dict[str, Any]:
         try:
@@ -702,7 +720,12 @@ class CollabRoleBridge:
         self.last_call_wall: float | None = None
         self._proc: subprocess.Popen[str] | None = None
         self._cua_tools: list[dict[str, Any]] = []
-        self._oai = OaiRoleMcpHelper(desk.role_containers[role], desk.task_id, role, "/home/cli_user/Downloads=/home/user/Downloads")
+        self._oai = OaiRoleMcpHelper(
+            desk.role_containers[role],
+            desk.task_id,
+            role,
+            desk.role_path_maps.get(role, "/home/cli_user/Downloads=/home/user/Downloads"),
+        )
 
         if gui_driver == "qwen_cua":
             self._proc = subprocess.Popen(
