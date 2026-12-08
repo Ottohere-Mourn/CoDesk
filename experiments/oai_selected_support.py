@@ -16,6 +16,8 @@ from tasks.curated_23cases_v1.oai_case_mapping import (
     CaseOaiConfig,
     get_case_oai_config,
 )
+from tasks.curated_23cases_v1.peer_dispatch_policy import DISPATCH_POLICY_BY_ID
+from tasks.selected_next_v1.dispatch_policy import SN_DISPATCH_POLICY_BY_ID
 
 OAI_MCP_TOML_BLOCK = """
 [mcp_servers.open_app_interfaces]
@@ -34,6 +36,13 @@ def is_oai_enabled_for_task(task_id: str) -> bool:
         return False
     cfg = get_case_oai_config(task_id)
     return bool(cfg and cfg.reworked and cfg.oai_apps)
+
+
+def is_blind_cotenant_task(task_id: str) -> bool:
+    pol = DISPATCH_POLICY_BY_ID.get(task_id) or SN_DISPATCH_POLICY_BY_ID.get(task_id)
+    if pol is None:
+        return False
+    return not bool(pol.peer_aware_in_shared)
 
 
 def inject_oai_codex_mcp_block(config_toml: str, task_id: str) -> str:
@@ -73,17 +82,13 @@ def build_oai_agent_prompt_header(
     else:
         drv_line = f"- Desktop GUI MCP server: {b}desktop{b} (1280x720 normalized screen coordinates).\n"
 
-    uno_hint = (
-        f" For open LibreOffice documents, you can also synchronize live in-memory edits directly via {b}oai_office__calc_live_uno_patch{b} / {b}oai_office__writer_live_uno_patch{b}."
-        if "office" in cfg.oai_apps
-        else ""
-    )
+    dl_desc = f"private {b}~/Downloads{b}" if is_blind_cotenant_task(task_id) else f"shared {b}~/Downloads{b}"
     extra_line = f"- {extra_shared_note.strip()}\n" if extra_shared_note.strip() else ""
     return (
         f"{notes}"
         f"{drv_line}"
-        f"- Programmatic App Interfaces MCP server: {b}open_app_interfaces{b} ({b}oai_<app>__<op>{b} tools; {b}oai{b} CLI is also in {b}PATH{b} inside {b}guest_bash{b}).{uno_hint}\n"
-        f"- Workstation shell MCP tool: {b}guest_bash{b} (runs in {b}/workspace{b} with shared {b}~/Downloads{b} and {b}~/.local/share/fonts{b}).\n"
+        f"- Programmatic App Interfaces MCP server: {b}open_app_interfaces{b} ({b}oai_<app>__<op>{b} tools; {b}oai{b} CLI is also in {b}PATH{b} inside {b}guest_bash{b}). Mutating adapters enforce {b}LOCKED_BY_LIVE_GUI{b} while a file is open on the live desktop.\n"
+        f"- Workstation shell MCP tool: {b}guest_bash{b} (runs in {b}/workspace{b} with {dl_desc} and {b}~/.local/share/fonts{b}).\n"
         f"{extra_line}\n"
     )
 
@@ -112,14 +117,30 @@ def oai_desk_mounts(code_root: Path, oai_dirs: dict[str, Path], mount_downloads_
     return mounts
 
 
-def oai_role_mounts(code_root: Path, oai_dirs: dict[str, Path], mount_downloads_and_fonts: bool = True) -> list[str]:
+def oai_role_mounts(
+    code_root: Path,
+    oai_dirs: dict[str, Path],
+    mount_downloads_and_fonts: bool = True,
+    *,
+    task_id: str = "",
+    role_name: str = "",
+) -> list[str]:
     mounts = [
         "-v", f"{code_root / 'open_app_interfaces'}:/opt/oai_pkg/open_app_interfaces:ro",
         "-v", f"{oai_dirs['oai_ipc']}:/run/oai",
         "-v", f"{oai_dirs['oai_fonts']}:/home/cli_user/.local/share/fonts",
     ]
     if mount_downloads_and_fonts:
-        mounts.extend(["-v", f"{oai_dirs['oai_downloads']}:/home/cli_user/Downloads"])
+        if task_id and role_name and is_blind_cotenant_task(task_id):
+            role_dl = oai_dirs["oai_downloads"].parent / f"oai_role_dl_{role_name}"
+            role_dl.mkdir(parents=True, exist_ok=True)
+            try:
+                os.chmod(role_dl, 0o777)
+            except OSError:
+                pass
+            mounts.extend(["-v", f"{role_dl}:/home/cli_user/Downloads"])
+        else:
+            mounts.extend(["-v", f"{oai_dirs['oai_downloads']}:/home/cli_user/Downloads"])
     return mounts
 
 

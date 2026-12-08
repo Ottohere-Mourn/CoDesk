@@ -641,21 +641,6 @@ class LibreOfficeAdapter(AppAdapter):
                 },
             ),
             OperationSpec(
-                name="calc_live_uno_patch",
-                summary="Update cells directly inside an already-open live Calc session via UNO (COM/xlwings parity; requires allow_live_uno_com).",
-                mutates_file=True,
-                respects_live_gui_lock=False,
-                parameters_schema={
-                    "type": "object",
-                    "required": ["path", "sheet_updates"],
-                    "properties": {
-                        "path": {"type": "string"},
-                        "sheet_updates": {"type": "object"},
-                        "uno_pipe": {"type": "string"},
-                    },
-                },
-            ),
-            OperationSpec(
                 name="writer_inspect",
                 summary="Inspect paragraphs, tables, and Tracked Changes (Redlines) in .odt/.docx.",
                 mutates_file=False,
@@ -679,23 +664,6 @@ class LibreOfficeAdapter(AppAdapter):
                         "replacements": {"type": "object"},
                         "append_paragraphs": {"type": "array", "items": {"type": "string"}},
                         "table_cell_updates": {"type": "object"},
-                    },
-                },
-            ),
-            OperationSpec(
-                name="writer_live_uno_patch",
-                summary="Apply text/table updates directly inside an already-open live Writer document via UNO and save.",
-                mutates_file=True,
-                respects_live_gui_lock=False,
-                parameters_schema={
-                    "type": "object",
-                    "required": ["path"],
-                    "properties": {
-                        "path": {"type": "string"},
-                        "replacements": {"type": "object"},
-                        "append_paragraphs": {"type": "array", "items": {"type": "string"}},
-                        "table_cell_updates": {"type": "object"},
-                        "uno_pipe": {"type": "string"},
                     },
                 },
             ),
@@ -745,10 +713,8 @@ class LibreOfficeAdapter(AppAdapter):
         return {
             "calc_inspect": lambda p, c: self._run_uno({"op": "calc_inspect", **p}),
             "calc_batch_write": lambda p, c: self._run_uno({"op": "calc_batch_write", **p}),
-            "calc_live_uno_patch": self._calc_live_uno_patch,
             "writer_inspect": lambda p, c: self._run_uno({"op": "writer_inspect", **p}),
             "writer_update": lambda p, c: self._run_uno({"op": "writer_update", **p}),
-            "writer_live_uno_patch": self._writer_live_uno_patch,
             "impress_inspect": self._impress_inspect,
             "impress_build_or_update": self._impress_build_or_update,
             "layout_preflight": self._layout_preflight,

@@ -288,7 +288,12 @@ class SciForensicsAdapter(AppAdapter):
         if not r_bin:
             raise RuntimeError("Rscript is not installed in this image")
         code = str(params["r_code"])
-        cp = subprocess.run([r_bin, "--vanilla", "-e", code], capture_output=True, text=True, timeout=45)
+        low_c = code.lower()
+        for bad_tok in ("file.copy", "file.rename", "file.remove", "unlink(", "system(", "system2(", "pipe(", "/srv/", "/opt/", "/run/"):
+            if bad_tok in low_c:
+                raise PermissionError(f"Restricted filesystem/shell call '{bad_tok}' is forbidden in rscript_eval_json; run Rscript directly in guest_bash for local workspace files.")
+        with tempfile.TemporaryDirectory(prefix="oai_r_") as td:
+            cp = subprocess.run([r_bin, "--vanilla", "-e", code], cwd=td, capture_output=True, text=True, timeout=45)
         if cp.returncode != 0:
             raise RuntimeError(f"Rscript failed: {(cp.stdout + cp.stderr)[-600:]}")
         return {"stdout": cp.stdout.strip()}

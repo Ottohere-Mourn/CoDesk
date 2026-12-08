@@ -73,8 +73,7 @@ class WorkstationAdapter(AppAdapter):
         interface_scope=(
             "list_live_windows (text metadata only, zero screenshots)",
             "install_user_font (.ttf/.otf -> ~/.local/share/fonts + fc-cache)",
-            "install_user_plugin (GIMP/Blender/ImageJ/QGIS/LibreOffice/FreeCAD user script dirs)",
-            "launch_desktop_app (whitelisted desktop binary launch on :99 without xdotool spoofing)",
+            "launch_desktop_app (Start-Menu/Dock parity: bare whitelisted binary launch only when not already open; no file_arg bypass)",
         ),
         gui_indispensable_scope=(
             "Visual window inspection, focus coordination, interactive canvas editing, and modal dialogs.",
@@ -101,22 +100,8 @@ class WorkstationAdapter(AppAdapter):
                 },
             ),
             OperationSpec(
-                name="install_user_plugin",
-                summary="Install a user-level macro/script/addon into a supported desktop app's user directory.",
-                mutates_file=False,
-                respects_live_gui_lock=False,
-                parameters_schema={
-                    "type": "object",
-                    "required": ["target_slot", "source_path"],
-                    "properties": {
-                        "target_slot": {"type": "string", "enum": sorted(PLUGIN_SUBDIRS)},
-                        "source_path": {"type": "string"},
-                    },
-                },
-            ),
-            OperationSpec(
                 name="launch_desktop_app",
-                summary="Launch a whitelisted desktop GUI application on :99 (e.g., to recover a closed window or reload fonts).",
+                summary="Start a whitelisted desktop GUI application on :99 when no window of that app is currently running (use GUI File->Open to open documents).",
                 mutates_file=False,
                 respects_live_gui_lock=False,
                 parameters_schema={
@@ -124,7 +109,6 @@ class WorkstationAdapter(AppAdapter):
                     "required": ["app_binary"],
                     "properties": {
                         "app_binary": {"type": "string", "enum": sorted(ALLOWED_GUI_LAUNCH_BINS)},
-                        "file_arg": {"type": "string"},
                     },
                 },
             ),
@@ -134,7 +118,6 @@ class WorkstationAdapter(AppAdapter):
         return {
             "list_live_windows": self._list_live_windows,
             "install_user_font": self._install_user_font,
-            "install_user_plugin": self._install_user_plugin,
             "launch_desktop_app": self._launch_desktop_app,
         }
 
@@ -192,6 +175,26 @@ class WorkstationAdapter(AppAdapter):
         key = str(params["app_binary"])
         if key not in ALLOWED_GUI_LAUNCH_BINS:
             raise ValueError(f"App '{key}' not in allowed launch whitelist: {sorted(ALLOWED_GUI_LAUNCH_BINS)}")
+        if params.get("file_arg"):
+            raise PermissionError("Direct file_arg injection is disabled (Start-Menu/Dock parity); open files via File -> Open (Ctrl+O) in the desktop GUI.")
+        wins = list_x11_windows(display=str(ctx.get("display", ":99")), xauthority=ctx.get("xauthority"))
+        title_hints = {
+            "libreoffice": ("libreoffice",),
+            "pcbnew": ("pcb editor", "pcbnew"),
+            "freecad": ("freecad",),
+            "gimp": ("gnu image manipulation", "gimp"),
+            "inkscape": ("inkscape",),
+            "fontforge": ("fontforge",),
+        }.get(key, (key,))
+        for w in wins:
+            tl = w["title"].lower()
+            if any(h in tl for h in title_hints):
+                return {
+                    "already_running": True,
+                    "window_id": w["window_id"],
+                    "title": w["title"],
+                    "hint": "Application is already open on :99; focus its window and use File -> Open (Ctrl+O) in the GUI.",
+                }
         exe = shutil.which(ALLOWED_GUI_LAUNCH_BINS[key])
         if not exe:
             raise FileNotFoundError(f"Executable '{key}' is not installed in this image")
@@ -201,15 +204,22 @@ class WorkstationAdapter(AppAdapter):
             uno_pipe = ctx.get("uno_pipe") or os.environ.get("OAI_UNO_PIPE")
             if uno_pipe:
                 cmd.append(f"--accept=pipe,name={uno_pipe};urp;")
-        file_arg = params.get("file_arg")
-        if file_arg:
-            fp = Path(str(file_arg)).resolve()
-            if not fp.exists():
-                raise FileNotFoundError(str(fp))
-            cmd.append(str(fp))
         env = dict(os.environ)
         env["DISPLAY"] = str(ctx.get("display", ":99"))
         env["HOME"] = str(self._desktop_home(ctx))
+        env["SAL_USE_VCLPLUGIN"] = "gtk3"
+        if Path("/tmp/rt-studio-aw").is_dir():
+            env["XDG_RUNTIME_DIR"] = "/tmp/rt-studio-aw"
+        elif Path("/run/user/1000").is_dir():
+            env["XDG_RUNTIME_DIR"] = "/run/user/1000"
+        if Path("/run/user/1000/bus").exists():
+            env["DBUS_SESSION_BUS_ADDRESS"] = "unix:path=/run/user/1000/bus"
+        at_p = Path("/run/user/1000/atspi_addr")
+        if at_p.is_file():
+            at_addr = at_p.read_text(encoding="utf-8", errors="ignore").strip()
+            if at_addr:
+                env["AT_SPI_BUS_ADDRESS"] = at_addr
+                env["AT_SPI_BUS"] = at_addr
         xauth = ctx.get("xauthority") or "/run/user/1000/x99.auth"
         if Path(str(xauth)).is_file():
             env["XAUTHORITY"] = str(xauth)

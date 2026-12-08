@@ -617,7 +617,7 @@ class SelectedNextDesktop:
             role_mounts = ["-v", f"{role_ws}:/workspace"]
             oai_on = is_oai_enabled_for_task(self.task_id)
             if oai_on:
-                role_mounts.extend(oai_role_mounts(self.code_root, self.oai_dirs))
+                role_mounts.extend(oai_role_mounts(self.code_root, self.oai_dirs, task_id=self.task_id, role_name=r_name))
                 if self.task_id == "SN-08":
                     role_mounts.extend(["-v", f"{self.studio_root}:/srv/studio_project"])
                 else:

@@ -110,7 +110,8 @@ class TestOaiSelectedRework(unittest.TestCase):
         self.assertIn("/workspace/shared_project", p_ac)
 
         p_gf1 = build_gf_agent_prompt("Ticket body", "qoe_lead", "qwen_cua", task_id="GF-04")
-        self.assertIn("oai_office__calc_live_uno_patch", p_gf1)
+        self.assertIn("LOCKED_BY_LIVE_GUI", p_gf1)
+        self.assertIn("private `~/Downloads`", p_gf1)
 
         p_gf2 = build_gf2_agent_prompt("Ticket body", "cam_lead", "qwen_cua", task_id="GF2-05")
         self.assertIn("freecad", p_gf2)
@@ -121,7 +122,8 @@ class TestOaiSelectedRework(unittest.TestCase):
         self.assertNotIn("open_app_interfaces", p_og16)
 
         p_sn03 = build_sn_agent_prompt("Ticket body", "blade_lead", "qwen_cua", explicit_collab=True, task_id="SN-03")
-        self.assertIn("oai_office__calc_live_uno_patch", p_sn03)
+        self.assertIn("LOCKED_BY_LIVE_GUI", p_sn03)
+        self.assertIn("shared `~/Downloads`", p_sn03)
         p_sn12 = build_sn_agent_prompt("Ticket body", "optics", "qwen_cua", explicit_collab=False, task_id="SN-12")
         self.assertNotIn("open_app_interfaces", p_sn12)
 

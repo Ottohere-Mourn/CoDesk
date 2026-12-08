@@ -406,7 +406,7 @@ class AuthenticNf3Desktop:
                 "-v", f"{self.sp_vol}:/srv/studio_project:ro",
             ]
             if is_oai_enabled_for_task(self.task_id):
-                role_mounts.extend(oai_role_mounts(self.code_root, self.oai_dirs))
+                role_mounts.extend(oai_role_mounts(self.code_root, self.oai_dirs, task_id=self.task_id, role_name=r_name))
             if self.meta["workspace_mode"] == "shared":
                 (self.ws_root / "shared_hub").mkdir(parents=True, exist_ok=True)
                 role_mounts.extend(["-v", f"{self.ws_root / 'shared_hub'}:/workspace/shared_docs"])

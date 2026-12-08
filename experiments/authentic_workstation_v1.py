@@ -30,6 +30,7 @@ from experiments.oai_selected_support import (
     build_oai_agent_prompt_header,
     configure_oai_in_role_container,
     inject_oai_codex_mcp_block,
+    is_blind_cotenant_task,
     is_oai_enabled_for_task,
     oai_desk_mounts,
     oai_role_mounts,
@@ -296,7 +297,13 @@ class AuthenticWorkstationDesktop:
             role_ws.mkdir(parents=True, exist_ok=True)
             extra_ro = ["-v", f"{self.sp_vol}:/srv/studio_project:ro"] if self.meta.get("mount_studio_ro") else []
             dl_mounts = (
-                [*oai_role_mounts(self.code_root, self.oai_dirs), "-v", f"{self.oai_dirs['oai_downloads']}:/home/user/Downloads"]
+                [
+                    *oai_role_mounts(self.code_root, self.oai_dirs, task_id=self.task_id, role_name=r_name),
+                    "-v",
+                    f"{self.oai_dirs['oai_downloads']}:/home/user/Downloads:ro"
+                    if is_blind_cotenant_task(self.task_id)
+                    else f"{self.oai_dirs['oai_downloads']}:/home/user/Downloads",
+                ]
                 if oai_on
                 else ["-v", f"{self.dl_vol}:/home/user/Downloads:ro"]
             )
@@ -328,7 +335,12 @@ class AuthenticWorkstationDesktop:
                 check=True, capture_output=True, timeout=20,
             )
             ws_target = f"/ws_root/{r_name}" if self.meta["workspace_mode"] == "isolated" else "/ws_root/shared"
-            pmap = f"/home/cli_user/Downloads=/home/user/Downloads;/workspace={ws_target}"
+            dl_map = (
+                ""
+                if is_blind_cotenant_task(self.task_id)
+                else "/home/cli_user/Downloads=/home/user/Downloads;"
+            )
+            pmap = f"{dl_map}/workspace={ws_target}"
             configure_oai_in_role_container(rc_name, self.task_id, pmap)
 
     def exec_desk_user(self, cmd: str, timeout_s: float = 25.0) -> dict[str, Any]:
@@ -469,7 +481,12 @@ class AwRoleMcpBridge:
         self._proc: subprocess.Popen[str] | None = None
         self._cua_tools: list[dict[str, Any]] = []
         ws_target = f"/ws_root/{role}" if desk.meta["workspace_mode"] == "isolated" else "/ws_root/shared"
-        pmap = f"/home/cli_user/Downloads=/home/user/Downloads;/workspace={ws_target}"
+        dl_map = (
+            ""
+            if is_blind_cotenant_task(desk.task_id)
+            else "/home/cli_user/Downloads=/home/user/Downloads;"
+        )
+        pmap = f"{dl_map}/workspace={ws_target}"
         self._oai = OaiRoleMcpHelper(desk.role_containers[role], desk.task_id, role, pmap)
 
         if gui_driver == "qwen_cua":
