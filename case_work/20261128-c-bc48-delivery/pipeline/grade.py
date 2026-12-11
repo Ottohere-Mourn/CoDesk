@@ -11,6 +11,23 @@ from typing import Any, Iterable
 
 GRADE_SCHEMA = "paragui.grade/v1"
 
+# For every BC task, identify checkpoints that attest to task-specific business
+# work (as opposed to untouched-template preservation, print areas, clean text,
+# or other protections).  A blank/abstention run must not earn those auxiliary
+# points merely because the pristine fixture already satisfies them.
+BC_CORE_CHECKS: dict[str, tuple[set[str], set[str]]] = {
+    'BC-01': ({'A01', 'A02', 'A03', 'A05', 'A06', 'A07'}, {'B01', 'B02', 'B03', 'B05', 'B06', 'B07'}),
+    'BC-02': ({'A01', 'A02', 'A03', 'A04', 'A05', 'A06'}, {'B01', 'B02', 'B03', 'B04', 'B05', 'B06'}),
+    'BC-03': ({'A01', 'A02', 'A03', 'A04', 'A05', 'A06'}, {'B02', 'B03', 'B04', 'B05', 'B06', 'B07'}),
+    # SVG validity/required-node checks (A05/B06) and export-presence checks
+    # attest structure, not task-specific edits.  They must not open the score
+    # floor for an otherwise untouched seeded SVG.
+    'BC-04': ({'A01', 'A02', 'A03', 'A04', 'A06', 'A07'}, {'B01', 'B02', 'B03', 'B04', 'B05', 'B07', 'B08'}),
+    'BC-07': ({'A01', 'A02', 'A03', 'A04'}, {'B01', 'B02', 'B03', 'B04'}),
+    'BC-10': ({'A01', 'A02', 'A03', 'A04'}, {'B01', 'B02', 'B03', 'B04'}),
+    'BC-09': ({'A01', 'A04'}, {'B01', 'B04'}),
+}
+
 
 def _score(checks: list[dict[str, Any]]) -> float:
     if not checks:
@@ -72,6 +89,25 @@ def make_grade(
         "actor_b": _normalize_checks(actor_b_checks),
         "joint": _normalize_checks(joint_checks),
     }
+    empty_business_gate: dict[str, bool] = {"actor_a": False, "actor_b": False}
+    if case_id in BC_CORE_CHECKS:
+        core_a, core_b = BC_CORE_CHECKS[case_id]
+        for group, ids in (("actor_a", core_a), ("actor_b", core_b)):
+            checks = subchecks[group]
+            # Only apply the zero-floor when every task-specific core checkpoint
+            # is false. Any correct business outcome retains normal partial credit.
+            has_core_credit = any(c["id"] in ids and c["passed"] for c in checks)
+            empty_business_gate[group] = not has_core_credit
+            if not has_core_credit:
+                for check in checks:
+                    original = float(check["score"])
+                    check["score"] = 0.0
+                    evidence = check.get("evidence")
+                    check["evidence"] = {
+                        **(evidence if isinstance(evidence, dict) else {"original_evidence": evidence}),
+                        "credit_suppressed_by_empty_business_gate": True,
+                        "original_score": original,
+                    }
     for threshold in (pass_threshold_a, pass_threshold_b):
         if not math.isfinite(float(threshold)) or not 0.0 <= float(threshold) <= 1.0:
             raise ValueError("Actor pass thresholds must be in [0, 1]")
@@ -81,6 +117,9 @@ def make_grade(
     pass_b = _actor_passes(score_b, float(pass_threshold_b), subchecks["actor_b"])
     joint_pass = pass_a and pass_b and all(c["passed"] for c in subchecks["joint"])
     failures = [str(x) for x in failure_reasons if str(x).strip()]
+    for group, gated in empty_business_gate.items():
+        if gated:
+            failures.append(f"{group}: no core business checkpoint passed; actor score gated to 0")
     for group in ("actor_a", "actor_b", "joint"):
         for check in subchecks[group]:
             if not check["passed"]:
@@ -103,7 +142,7 @@ def make_grade(
         "joint_pass": joint_pass,
         "subchecks": subchecks,
         "failure_reasons": list(dict.fromkeys(failures)),
-        "run_metadata": dict(run_metadata or {}),
+        "run_metadata": {**dict(run_metadata or {}), "empty_business_gate": empty_business_gate},
     }
 
 

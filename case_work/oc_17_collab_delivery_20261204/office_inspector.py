@@ -29,6 +29,11 @@ def read_json(path: str | Path, default: Any = None) -> Any:
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else default
 
 
+def normalize_audit_text(value: Any) -> str:
+    """Normalize line wraps and layout whitespace before semantic text checks."""
+    return re.sub(r"\s+", " ", str(value or "")).strip()
+
+
 def action_summary(action_paths: list[str | Path], *, required_app: str | None = None) -> dict[str, Any]:
     gui = cli = total = 0
     gui_rows: list[dict[str, Any]] = []
@@ -229,8 +234,12 @@ def pdf_audit(path: str | Path, *, required_terms: list[str] | None = None,
                     break
             if len(overlaps) >= 100:
                 break
+    # Text extraction from PDF can split a phrase over line wraps (for example
+    # ``13\nmonths``).  Compare normalized text, while preserving the original
+    # extracted text in evidence for diagnosis.
+    normalized_text = normalize_audit_text(text).casefold()
     terms = required_terms or []
-    term_hits = {term: term.lower() in text.lower() for term in terms}
+    term_hits = {term: normalize_audit_text(term).casefold() in normalized_text for term in terms}
     return {"pages": pages, "page_limit": page_limit, "within_page_limit": page_limit is None or pages <= page_limit,
             "required_terms": term_hits, "text_chars": len(text), "text": text,
             "word_box_count": len(word_boxes), "overlap_count": len(overlaps), "overlap_samples": overlaps[:25],

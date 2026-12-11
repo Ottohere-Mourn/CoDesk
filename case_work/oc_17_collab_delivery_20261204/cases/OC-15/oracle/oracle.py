@@ -30,16 +30,14 @@ def grade_episode(snapshot_root,receipt,run_id):
  dedupe='seen' in coretxt or 'dict.fromkeys' in coretxt
  guide_ok=guide.is_file() and 'migration' in guide.read_text(encoding='utf-8').lower() and 'normalize_rows' in guide.read_text(encoding='utf-8')
  ex_ok=example.is_file() and 'datatoolkit' in example.read_text(encoding='utf-8')
- testpath=r/'guest-output/out/pytest.txt'
- if not testpath.is_file():testpath=r/'out/pytest.txt'
- testlog=testpath.read_text(encoding='utf-8',errors='replace') if testpath.is_file() else ''
- test_ok='passed' in testlog.lower() and 'failed' not in testlog.lower()
+ pytest_exit=number(audit.get('pytest_exit'),Decimal(-1))
+ test_ok=pytest_exit==0
  try:tag=subprocess.run(['git','-C',str(repo),'rev-parse','v3.0.0^{commit}'],capture_output=True,text=True,check=True).stdout.strip();head=subprocess.run(['git','-C',str(repo),'rev-parse','HEAD'],capture_output=True,text=True,check=True).stdout.strip();tag_ok=tag==head
  except (OSError,subprocess.CalledProcessError):tag='';head='';tag_ok=False
  pdf=readj(r/'guest-output/out/migration_guide_render.json')
  if not pdf:pdf=readj(r/'out/migration_guide_render.json')
  pdf_ok=number(pdf.get('pages'),Decimal(99))<=4 and number(pdf.get('overlap_count'),Decimal(99))==0 and bool(pdf.get('required_terms',{}).get('normalize_rows',False))
- a=[{'id':'A01','weight':.4,'passed':version and api and dedupe,'evidence':{'version':version,'keyed_api':api,'stable_dedupe_logic':dedupe}},{'id':'A02','weight':.35,'passed':test_ok,'evidence':{'test_log_tail':testlog[-500:]}},{'id':'A03','weight':.25,'passed':tag_ok,'evidence':{'tag_sha':tag,'head_sha':head}}]
+ a=[{'id':'A01','weight':.4,'passed':version and api and dedupe,'evidence':{'version':version,'keyed_api':api,'stable_dedupe_logic':dedupe}},{'id':'A02','weight':.35,'passed':test_ok,'evidence':{'pytest_exit_from_release_audit':audit.get('pytest_exit'),'release_audit_present':bool(audit)}},{'id':'A03','weight':.25,'passed':tag_ok,'evidence':{'tag_sha':tag,'head_sha':head}}]
  example_exit=number(audit.get('example_run_exit'),Decimal(-1));example_rows=number(audit.get('example_rows'),Decimal(-1))
  b=[{'id':'B01','weight':.4,'passed':guide_ok and ex_ok,'evidence':{'guide':guide_ok,'example':ex_ok}},{'id':'B02','weight':.35,'passed':example_exit==0 and example_rows>0,'evidence':audit},{'id':'B03','weight':.25,'passed':audit.get('tag')=='v3.0.0' and audit.get('tag_sha')==tag and pdf_ok,'evidence':{'release_audit':audit,'migration_pdf':pdf}}]
  joint=[{'id':'J01','passed':test_ok and tag_ok,'required':True,'evidence':{'tests_and_release_tag':test_ok and tag_ok}},{'id':'J02','passed':guide_ok and ex_ok and example_exit==0,'required':True,'evidence':{'migration_reproducible':guide_ok and ex_ok and example_exit==0}},{'id':'J03','passed':pdf_ok,'required':True,'evidence':{'migration_pdf':pdf}}]

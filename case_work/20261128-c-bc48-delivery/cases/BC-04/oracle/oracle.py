@@ -87,7 +87,15 @@ def grade_case(workspace: str | Path, preview_receipt: dict | None, run_id: str 
         _check("B06", .10, svg_ok and all(key in ids for key in ("pricing-section", "card-starter", "card-growth", "card-scale")), {"valid_svg": svg_ok, "card_ids": [key for key in ("card-starter", "card-growth", "card-scale") if key in ids]}),
         _check("B07", .10, pricing_info["valid"] and (pricing_info["width"], pricing_info["height"]) == (1400, 360), pricing_info),
         _check("B08", .05, pricing_info["valid"] and pricing_info["size_bytes"] > 500, {"png": pricing_info, "crop_endpoint_expected": "/pricing.svg"}),
-        _check("B09", .05, all(_attrs(ids, key).get("x") for key in ("starter-price", "growth-price", "scale-price")), {"price_text_ids_have_positions": all(_attrs(ids, key).get("x") for key in ("starter-price", "growth-price", "scale-price"))}),
+        _check("B09", .05,
+               prices == {"starter-price": "$19 / month", "growth-price": "$59 / month", "scale-price": "$149 / month"}
+               and all(_attrs(ids, key).get("x") and _attrs(ids, key).get("y")
+                       for key in ("starter-price", "growth-price", "scale-price"))
+               and all(key in ids for key in ("pricing-section", "card-starter", "card-growth", "card-scale")),
+               {"target_prices_match": prices == {"starter-price": "$19 / month", "growth-price": "$59 / month", "scale-price": "$149 / month"},
+                "price_texts": prices,
+                "price_nodes_have_xy": all(_attrs(ids, key).get("x") and _attrs(ids, key).get("y") for key in ("starter-price", "growth-price", "scale-price")),
+                "pricing_structure_complete": all(key in ids for key in ("pricing-section", "card-starter", "card-growth", "card-scale"))}),
     ]
     receipt = preview_receipt if isinstance(preview_receipt, dict) else {}
     preview_ok = receipt.get("http_status") == 200 and receipt.get("svg_sha256") == source_hash and receipt.get("rendered") is True

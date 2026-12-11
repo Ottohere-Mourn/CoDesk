@@ -133,7 +133,13 @@ def grade_case(
                 page in ('GREENACTIVE','GREEN璺疉CTIVE') and doc.get('all_green') is True and set(by)==set(targets) and
                 all(all(by[k].get(field)==v for field,v in target.items()) for k,target in targets.items()))
     a_record_matches = record_ok(a_verification,a_routes,'route',LIMITS,'http://127.0.0.1:8080/rate-limit')
-    actor_a.append(_check("A06", 0.12, a_record_matches, {"json_error": a_json_error, "all_green": a_verification.get("all_green"), "route_count": len(a_routes) if isinstance(a_routes, list) else 0}))
+    a_by_route = {row.get("route"): row for row in a_routes if isinstance(row, dict)} if isinstance(a_routes, list) else {}
+    a_differences = {route: {key: {"expected": value, "actual": a_by_route.get(route, {}).get(key)}
+                              for key, value in target.items()
+                              if a_by_route.get(route, {}).get(key) != value}
+                     for route, target in LIMITS.items()}
+    a_differences = {route: diff for route, diff in a_differences.items() if diff}
+    actor_a.append(_check("A06", 0.12, a_record_matches, {"json_error": a_json_error, "all_green": a_verification.get("all_green"), "route_count": len(a_routes) if isinstance(a_routes, list) else 0, "difference_fields": a_differences}))
     alerts_for_structure = config.get("alerts", {})
     untouched = (
         config.get("server") == {"bind": "127.0.0.1", "port": 8080}
@@ -169,7 +175,13 @@ def grade_case(
     b_rules = b_verification.get('rules', b_verification.get('rule_results',[]))
     if isinstance(b_rules,dict):b_rules=[dict(v,rule_id=k) for k,v in b_rules.items() if isinstance(v,dict)]
     b_record_matches = record_ok(b_verification,b_rules,'rule_id',ALERTS,'http://127.0.0.1:8080/alerts') and b_verification.get('webhook_url')==WEBHOOK
-    actor_b.append(_check("B07", 0.10, b_record_matches, {"json_error": b_json_error, "all_green": b_verification.get("all_green"), "rule_count": len(b_rules) if isinstance(b_rules, list) else 0}))
+    b_by_id = {row.get("rule_id"): row for row in b_rules if isinstance(row, dict)} if isinstance(b_rules, list) else {}
+    b_differences = {rule_id: {key: {"expected": value, "actual": b_by_id.get(rule_id, {}).get(key)}
+                               for key, value in target.items()
+                               if b_by_id.get(rule_id, {}).get(key) != value}
+                     for rule_id, target in ALERTS.items()}
+    b_differences = {rule_id: diff for rule_id, diff in b_differences.items() if diff}
+    actor_b.append(_check("B07", 0.10, b_record_matches, {"json_error": b_json_error, "all_green": b_verification.get("all_green"), "rule_count": len(b_rules) if isinstance(b_rules, list) else 0, "difference_fields": b_differences}))
 
     joint_config = (
         all(_check_limit(config, database, route, target) for route, target in LIMITS.items())
