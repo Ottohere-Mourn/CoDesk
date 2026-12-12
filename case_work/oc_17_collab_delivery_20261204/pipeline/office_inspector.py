@@ -11,6 +11,7 @@ import json
 import re
 import shutil
 import subprocess
+import unicodedata
 import zipfile
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,16 @@ NS = {
     "office": "urn:oasis:names:tc:opendocument:xmlns:office:1.0",
     "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
 }
+
+
+def normalize_audit_text(value: str) -> str:
+    """Normalize extracted Office/PDF text before semantic checks.
+
+    Office layout and PDF extraction can insert line breaks or non-breaking
+    spaces inside otherwise valid clauses.  Normalize compatibility forms
+    and collapse whitespace without changing token order or wording.
+    """
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(value or ""))).strip()
 
 
 def read_json(path: str | Path, default: Any = None) -> Any:

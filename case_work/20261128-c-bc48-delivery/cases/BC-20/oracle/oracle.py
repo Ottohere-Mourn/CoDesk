@@ -34,7 +34,21 @@ def expected(path,half):
 def _formula_refs(formula):
  import re
  if not isinstance(formula,str):return set()
- return {x.upper().replace("$","") for x in re.findall(r"\[\.?\$?([A-Z]+\$?\d+)\]",formula,re.I)}
+ # ODF formulas may spell a single cell as `[.B2]` or a range as
+ # `[.D2:.D4]`.  The original parser only recognized isolated cells, so a
+ # legitimate totals formula such as `of:=SUM([.D2:.D4])` was rejected even
+ # though it referenced the correct detail column.  Expand same-sheet cell
+ # ranges into their endpoints; callers only need to establish that the
+ # formula references the requested input/detail columns, not enumerate every
+ # cell in the range.
+ refs=set()
+ cell_range=r"\[\.?\s*\$?([A-Z]+)\$?(\d+)(?:\s*:\s*\.?\s*\$?([A-Z]+)\$?(\d+))?\s*\]"
+ for match in re.finditer(cell_range,formula,re.I):
+  first_col,first_row=match.group(1).upper(),int(match.group(2))
+  refs.add(f"{first_col}{first_row}")
+  if match.group(3) is not None:
+   refs.add(f"{match.group(3).upper()}{int(match.group(4))}")
+ return refs
 def check_half(tables,name,want):
  rows=tables.get(name,[]);found={};formula_ok=True
  for rowno,r in enumerate(rows[1:4],start=2):

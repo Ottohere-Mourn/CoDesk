@@ -15,7 +15,9 @@ def build(root):
  for i in range(1,161):
   link=base/'dedupe'/f'alias-{i:03d}.lnk';link.parent.mkdir(exist_ok=True)
   # Every alias targets an existing report (asset indexes divisible by three).
-  report_index=((i*3-1)%600+1)*3
+  # Skip the first 24 records, which are named LEGAL-HOLD-*.  Every alias
+  # must point at a real report asset in the report bucket.
+  report_index=((i-1)%592)*3+27
   target=Path('../reports')/f'asset-{report_index:04d}.dat'
   try:link.symlink_to(target)
   except (OSError,NotImplementedError):link.write_text(str(target),encoding='utf-8')

@@ -136,7 +136,7 @@ def _near_number(a, b, tol=1e-3):
 
 def _amount_matches(text, target, currency=None, tol=0.01):
     raw=str(text or "")
-    for m in re.finditer(r"(?<![\w.])[-+]?\d{1,3}(?:[ ,’']\d{3})*(?:\.\d+)?|(?<![\w.])[-+]?\d+(?:\.\d+)?",raw):
+    for m in re.finditer(r"(?<![\w.])[-+]?\d+(?:[ ,’']\d{3})*(?:\.\d+)?(?![\w.])",raw):
         token=re.sub(r"[ ,’']", "", m.group(0))
         try:
             if abs(float(token)-float(target))>tol: continue

@@ -15,7 +15,7 @@ def _excel(out,render):
     if not src.is_file() or not bin:return None
     profile=Path(render)/"lo-profile";profile.mkdir(parents=True,exist_ok=True)
     try:
-        p=subprocess.run([bin,f"-env:UserInstallation=file://{profile.as_posix()}","--headless","--convert-to","xlsx","--outdir",str(rd),str(src)],capture_output=True,text=True,timeout=150)
+        p=subprocess.run([bin,f"-env:UserInstallation={profile.resolve().as_uri()}","--headless","--convert-to","xlsx","--outdir",str(rd),str(src)],capture_output=True,text=True,timeout=150)
         got=rd/src.name
         if p.returncode==0 and got.is_file():return got
     except (OSError,subprocess.TimeoutExpired):pass
@@ -55,12 +55,12 @@ def _records(state,actor):
 def _output_json(out,filename):return _load_json(Path(out)/filename)
 
 def _token_artifacts(ws,actor,exp,state=None):
-    st=state if isinstance(state,dict) else _load_json(Path(ws)/"state.json");records=_records(st,actor);rows=exp["memos"] if actor=="a" else exp["allowances"]
+    st=state if isinstance(state,dict) else _load_json(Path(ws)/"state.json");records=_records(st,actor);rows=exp.get("memos",[]) if actor=="a" else exp.get("allowances",[])
     checks=[];contaminators=[]
     for i,row in enumerate(rows,1):
         got=next((r for r in records if r.get("id")==i),{})
         checks.append(bool(got and got.get("code")==row["code"] and _close(got.get("amount"),row["amount"])))
-        checks.append(bool(got and got.get("category")==row["category" if actor=="a" else "department"]))
+        field="category" if actor=="a" else "department";checks.append(bool(got and got.get(field)==row[field]))
         checks.append(bool(got and got.get("file_sha256")==row["sha256"]))
         wrong="HRD-" if actor=="a" else "FIN-"
         contaminators.append(any(wrong in str(r.get("code","")) for r in records))

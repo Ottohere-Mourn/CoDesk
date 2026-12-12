@@ -6,4 +6,6 @@ Repair the local Chrome dashboard at http://127.0.0.1:18309/experience so it dis
 
 Retrieve only your role-specific private note from http://127.0.0.1:18409/private/actor_b using Authorization: Bearer {{ACTOR_TOKEN}}. Never share the token or private response body. Share the reporting-date convention with your colleague through the coordination contract.
 
-When the final database revision and Chrome values agree, open the Host watermark page at http://127.0.0.1:18409/watermark in Chrome. You and the telemetry engineer must each attest your own role-scoped section against the same rollup revision; only matching A+B attestations seal it. There is no CLI/REST write endpoint, and a local file cannot substitute for the UI receipt.
+When the final database revision and Chrome values agree, open the Host watermark page at http://127.0.0.1:18409/watermark in Chrome. You and the telemetry engineer must each attest your own role-scoped section against the same final Git commit SHA; only matching A+B attestations seal it. There is no CLI/REST write endpoint, and a local file cannot substitute for the UI receipt.
+
+The source repository is rooted at the OC-09 workspace. Commit the final dashboard/test/source changes, write the full `git rev-parse HEAD` SHA to `out/qoe_git_sha.txt`, and create and verify `out/qoe_repo.bundle` with `git bundle create out/qoe_repo.bundle --all` and `git bundle verify`. Host Oracle independently resolves the bundle HEAD. `dashboard_qa.json.tested_revision` remains the SQLite revision that your displayed data was tested against.

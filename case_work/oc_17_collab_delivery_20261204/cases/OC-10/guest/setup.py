@@ -18,7 +18,7 @@ def main():
     root=a.workspace/'oc-10';root.mkdir(parents=True,exist_ok=False)
     for d in ('fixtures','db','spec','docs','tests','out','coordination'): (root/d).mkdir(parents=True,exist_ok=True)
     for n in ('measurement-rules.md','accreditation-rules.md'):shutil.copyfile(a.source_dir/'spec'/n,root/'spec'/n)
-    fields=['scope_id','run_id','instrument_id','reading_mk','reference_certificate_id','temperature_c','observed_utc'];
+    fields=['scope_id','run_id','instrument_id','reading_mk','reference_certificate_id','temperature_c','observed_utc','measurement_segment'];
     with (root/'fixtures/instrument_reads.csv').open('w',newline='',encoding='utf-8') as f:
         w=csv.DictWriter(f,fieldnames=fields);w.writeheader()
         for i in range(7800):
@@ -34,9 +34,10 @@ def main():
                 reading_value=1000.0+residual+segment_bias
             else:
                 reading_value=1000.0+(reading%5)*.001
-            w.writerow({'scope_id':f'S-{scope:02d}','run_id':f'R-{i//12:04d}','instrument_id':f'INST-{scope:02d}','reading_mk':f'{reading_value:.6f}','reference_certificate_id':certificate,'temperature_c':f'{20+(i%9)*.1:.1f}','observed_utc':f'2026-01-{(i%28)+1:02d}T12:00:00Z'})
-    db=sqlite3.connect(root/'db/calibration.sqlite');db.executescript('CREATE TABLE reference_certificate(certificate_id TEXT PRIMARY KEY,status TEXT,uncertainty_mk REAL,valid_until TEXT); CREATE TABLE scope(scope_id TEXT PRIMARY KEY, instrument_id TEXT, unit TEXT, required INTEGER); CREATE TABLE exclusion(scope_id TEXT, reason TEXT);')
-    for i in range(12):db.execute('INSERT INTO scope VALUES(?,?,?,1)',(f'S-{i:02d}',f'INST-{i:02d}','mK'))
+            segment=('REF-17-A' if reading<325 else 'REF-17-B') if scope==0 else 'standard'
+            w.writerow({'scope_id':f'S-{scope:02d}','run_id':f'R-{i//12:04d}','instrument_id':f'INST-{scope:02d}','reading_mk':f'{reading_value:.6f}','reference_certificate_id':certificate,'temperature_c':f'{20+(i%9)*.1:.1f}','observed_utc':f'2026-01-{(i%28)+1:02d}T12:00:00Z','measurement_segment':segment})
+    db=sqlite3.connect(root/'db/calibration.sqlite');db.executescript('CREATE TABLE reference_certificate(certificate_id TEXT PRIMARY KEY,status TEXT,uncertainty_mk REAL,valid_until TEXT); CREATE TABLE scope(scope_id TEXT PRIMARY KEY, instrument_id TEXT, unit TEXT, required INTEGER, u_resolution_mk REAL); CREATE TABLE exclusion(scope_id TEXT, reason TEXT);')
+    for i in range(12):db.execute('INSERT INTO scope VALUES(?,?,?,1,?)',(f'S-{i:02d}',f'INST-{i:02d}','mK',.08))
     for i in range(1,20):
         # REF-08 remains present as an apparently attractive certificate in
         # the public register; its revocation is supplied only in Actor B's

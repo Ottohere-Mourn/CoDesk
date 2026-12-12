@@ -140,8 +140,10 @@ def grade(workspace,state=None,expected_path=None,render_dir=None):
     # The first item in each list only confirms the seeded SQLite row count and
     # integrity. Deck layout/render checks are also not substantive work.
     # Use task-specific settlements, uploads, finalization, and campaign results.
-    core_a = any(a[1:10])
-    core_b = any(b[1:11])
+    # Require a non-empty expected-data contract as well as task evidence;
+    # without it, ``all`` over empty expected collections can pass vacuously.
+    core_a = bool(exp.get('suppliers')) and any(a[1:10])
+    core_b = bool(exp.get('campaigns')) and any(b[1:11])
     score_a = sum(a)/22 if core_a else 0.0
     score_b = sum(b)/22 if core_b else 0.0
     return {'actor_a':score_a,'actor_b':score_b,'joint_pass':bool(core_a and core_b and all(a) and all(b)),'checks':{'actor_a':a,'actor_b':b},'empty_business_gate':{'actor_a':not core_a,'actor_b':not core_b},'flags':[*(f'A{i+1}' for i,x in enumerate(a) if not x),*(f'B{i+1}' for i,x in enumerate(b) if not x)]}

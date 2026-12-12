@@ -136,7 +136,7 @@ def _near_number(a, b, tol=1e-3):
 
 def _amount_matches(text, target, currency=None, tol=0.01):
     raw=str(text or "")
-    for m in re.finditer(r"(?<![\w.])[-+]?\d{1,3}(?:[ ,’']\d{3})*(?:\.\d+)?|(?<![\w.])[-+]?\d+(?:\.\d+)?",raw):
+    for m in re.finditer(r"(?<![\w.])[-+]?\d+(?:[ ,’']\d{3})*(?:\.\d+)?(?![\w.])",raw):
         token=re.sub(r"[ ,’']", "", m.group(0))
         try:
             if abs(float(token)-float(target))>tol: continue
@@ -383,7 +383,13 @@ def _score_c21(xcf, png, raw, cli_bypass=False):
     overlay_changed=False; changed_pixels=0
     try:
         source=Image.open(raw).convert("RGB"); final=Image.open(png).convert("RGB")
-        if source.size==final.size==(800,400):
+        if final.size==(800,400):
+            # The published source asset is 1200x600 while the task explicitly
+            # asks for an 800x400 canvas. Compare against the scaled source so a
+            # valid resize is not silently treated as having no pixel delta.
+            if source.size != final.size:
+                resampling = getattr(Image, "Resampling", Image).LANCZOS
+                source=source.resize(final.size, resampling)
             # Text is specified slightly above the canvas midpoint; require a real
             # pixel delta in that visible region relative to the source image.
             a=source.crop((80,100,720,260)); b=final.crop((80,100,720,260))

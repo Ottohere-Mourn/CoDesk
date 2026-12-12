@@ -90,12 +90,14 @@ def _chain_status(snapshot_map:dict[str,dict], all_map:dict[str,dict])->dict[str
     return status
 
 def _ods_state(path:Path)->dict:
-    info={'exists':path.is_file(),'formula_cache_count':0,'datapilot':False}
+    info={'exists':path.is_file(),'formula_cache_count':0,'datapilot':False,'cached_numbers':[]}
     try:
         with zipfile.ZipFile(path) as z:
             xml=z.read('content.xml'); root=ET.fromstring(xml)
             ns={'t':'urn:oasis:names:tc:opendocument:xmlns:table:1.0','o':'urn:oasis:names:tc:opendocument:xmlns:office:1.0'}
-            info['formula_cache_count']=sum(1 for c in root.findall('.//t:table-cell',ns) if c.get('{urn:oasis:names:tc:opendocument:xmlns:table:1.0}formula') is not None and c.get('{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value') is not None)
+            cells=root.findall('.//t:table-cell',ns)
+            info['formula_cache_count']=sum(1 for c in cells if c.get('{urn:oasis:names:tc:opendocument:xmlns:table:1.0}formula') is not None and c.get('{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value') is not None)
+            info['cached_numbers']=[float(c.get('{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value')) for c in cells if c.get('{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value') is not None and c.get('{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value-type','float') in ('float','currency','percentage')]
             info['datapilot']=any('data-pilot' in n.lower() or 'pivot' in n.lower() for n in z.namelist())
     except (OSError,zipfile.BadZipFile,KeyError,ET.ParseError):pass
     return info
@@ -130,13 +132,19 @@ def grade_episode(snapshot_root:str|Path, receipt:dict, run_id:str, *, offline_t
     metrics_schema=set(metrics)==METRIC_KEYS
     metrics_ok=metrics_schema and metrics.get('selected_snapshot_id')==sid and metrics.get('verified_object_count')==len(selected_records) and metrics.get('bytes_total')==bytes_total and abs(float(metrics.get('tib_total',-1) or -1)-tib_total)<1e-9 and metrics.get('rpo_minutes')==rpo_actual and metrics.get('restore_order')==order and metrics.get('manifest_sha256')==expected_manifest==plan.get('manifest_sha256') and metrics.get('git_sha')==plan.get('git_sha')
     capacity_ok=bytes_total==int(plan.get('bytes_total',-1) or -1) and abs(float(plan.get('tib_total',-1) or -1)-tib_total)<1e-9 and 2.90<=tib_total<=2.96 and tib_total<=3.0
-    plan_ok=plan_schema and selected==sorted(selected) and expected_manifest==plan.get('manifest_sha256') and len(selected)==len(snapmap)
+    # The public contract requires unique IDs and sorted IDs only when forming
+    # the canonical hash. Preserve the submitted JSON order for review; sort a
+    # temporary copy solely for the digest.
+    plan_ok=plan_schema and expected_manifest==plan.get('manifest_sha256') and len(selected)==len(snapmap)
     audit=_json(root,'host-snapshots/recovery_document_audit.json')
     truth=_json(root,'host-snapshots/restore_truth.json')
     host=_json(root,'host-snapshots/dual-role-attestation-receipt.json')
     ods=_ods_state(_path(root,'docs/capacity_matrix.ods'))
     doc_ok=audit.get('runbook_pages',99)<=4 and audit.get('deck_pages')==5 and audit.get('layout_overlap_px')==0 and audit.get('runbook_semantic_sections') is True and audit.get('capacity_chart_matches_plan') is True
-    calc_ok=ods['formula_cache_count']>=4 and ods['datapilot'] is True
+    wanted_calc=[float(len(selected)),float(bytes_total),float(tib_total),float(rpo_actual)]
+    cached=ods.get('cached_numbers',[])
+    calc_values_ok=all(any(abs(v-w)<=max(0.01,abs(w)*1e-9) for v in cached) for w in wanted_calc)
+    calc_ok=ods['formula_cache_count']>=4 and ods['datapilot'] is True and calc_values_ok
     # The admission unit test may inject an explicitly marked mock receipt in
     # memory.  It is never serialized to the Episode tree and cannot be
     # accepted by the production default.  Real runs still require the
@@ -171,7 +179,7 @@ def grade_episode(snapshot_root:str|Path, receipt:dict, run_id:str, *, offline_t
       {'id':'J02','passed':rpo_ok,'required':True,'evidence':{'rpo_minutes':rpo_actual,'max_rpo':60}},
       {'id':'J03','passed':capacity_ok,'required':True,'evidence':{'deduplicated_tib':tib_total,'cap_tib':3.0}},
       {'id':'J04','passed':order_ok,'required':True,'evidence':{'restore_order':plan.get('restore_order')}},
-      {'id':'J05','passed':schema_and_metrics and calc_ok and doc_ok,'required':True,'evidence':{'schema':schema_and_metrics,'calc_cache':calc_ok,'docs':doc_ok}},
+      {'id':'J05','passed':schema_and_metrics and calc_ok and doc_ok,'required':True,'evidence':{'schema':schema_and_metrics,'calc_cache':calc_ok,'calc_values_match_plan':calc_values_ok,'expected_cached_values':wanted_calc,'docs':doc_ok}},
       {'id':'J06','passed':host_ok,'required':True,'evidence':{'host_attestations':host_ok}},
     ]
     return make_grade(case_id='OC-12',run_id=run_id,actor_a_checks=a,actor_b_checks=b,joint_checks=joint,

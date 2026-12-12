@@ -31,11 +31,14 @@ def read(root:Path, rel:str):
 def calc_state(root:Path)->dict:
     p=root/"guest-output/docs/coordination_study.ods"
     if not p.exists():p=root/"docs/coordination_study.ods"
-    info={"exists":p.is_file(),"formula_cache_count":0,"datapilot":False}
+    info={"exists":p.is_file(),"formula_cache_count":0,"datapilot":False,"cached_numbers":[]}
     try:
         with zipfile.ZipFile(p) as z:
             raw=z.read("content.xml");xml=ET.fromstring(raw)
-            info["formula_cache_count"]=sum(1 for c in xml.findall(".//table:table-cell",NS) if c.get("formula") is not None and (c.get("value") is not None or c.get("{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value") is not None))
+            cells=xml.findall(".//table:table-cell",NS)
+            formula_attr="{urn:oasis:names:tc:opendocument:xmlns:table:1.0}formula"
+            info["formula_cache_count"]=sum(1 for c in cells if (c.get("formula") is not None or c.get(formula_attr) is not None) and (c.get("value") is not None or c.get("{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value") is not None))
+            info["cached_numbers"]=[float(c.get("{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value")) for c in cells if c.get("{urn:oasis:names:tc:opendocument:xmlns:office:1.0}value") is not None]
             info["datapilot"]=b"data-pilot-tables" in raw or any("pivot" in n.lower() for n in z.namelist())
     except (OSError,zipfile.BadZipFile,KeyError,ET.ParseError):pass
     return info
@@ -54,33 +57,44 @@ def _plan_text(root: Path) -> str:
     try:
         result = subprocess.run(["pdftotext", "-layout", str(pdf), "-"], capture_output=True,
                                 text=True, timeout=20, check=False)
-        return re.sub(r"\s+", " ", result.stdout.casefold()).strip() if result.returncode == 0 else ""
+        if result.returncode == 0:
+            return re.sub(r"\s+", " ", result.stdout.casefold()).strip()
     except (OSError, subprocess.SubprocessError):
+        pass
+    # Keep offline Golden verification usable on host platforms without the
+    # Poppler CLI.  This is the same text-only semantic check, not a relaxed
+    # acceptance path; pdftotext remains preferred on the production runner.
+    try:
+        import fitz
+        with fitz.open(pdf) as document:
+            extracted=" ".join(page.get_text("text") for page in document)
+        return re.sub(r"\s+", " ", extracted.casefold()).strip()
+    except Exception:
         return ""
 
 
 def _safety_sequence_ok(text: str) -> bool:
-    # Evaluate safety semantics in the submitted document, not the stale
-    # machine-generated flag that was derived from a title/order heuristic.
-    markers = ("isolate the downstream branch", "verify deenergized",
-               "only after isolation and deenergization are verified",
-               "perform the main relay trip test")
-    pos = 0
-    for marker in markers:
-        pos = text.find(marker, pos)
-        if pos < 0:
-            return False
-        pos += len(marker)
-    return bool(text)
+    # Accept equivalent wording; enforce the public action order rather than
+    # one exact sentence copied from a reference run.
+    normalized=re.sub(r"[–—-]", " ", text.casefold())
+    isolate=re.search(r"\b(?:isolate|disconnect|open)\b.{0,100}\b(?:downstream|branch|feeder)\b|\b(?:downstream|branch|feeder)\b.{0,100}\b(?:isolate|disconnect|open)\b",normalized)
+    deenergize=re.search(r"\b(?:verify|confirm|prove|check)\b.{0,100}\b(?:de\s*energized|deenergized|no voltage|absence of voltage|dead)\b|\b(?:de\s*energized|deenergized|no voltage|absence of voltage|dead)\b.{0,100}\b(?:verify|confirm|prove|check)\b",normalized)
+    trip=re.search(r"\b(?:perform|conduct|run|carry out|execute)\b.{0,100}\b(?:relay|trip)\b.{0,80}\b(?:test|trip)\b",normalized)
+    return bool(isolate and deenergize and trip and isolate.start()<deenergize.start()<trip.start())
 
 
 def _validation_semantics_ok(text: str) -> bool:
-    # A heading called “Validation” is not required. Check the concrete
-    # documented verification and escalation content independent of heading.
-    required = ("prove the tester", "test all relevant conductors",
-                "re-prove the tester", "clearing time must not exceed 0.42 s",
-                "stop", "escalate")
-    return bool(text) and all(term in text for term in required)
+    normalized=re.sub(r"[–—-]", " ", text.casefold())
+    prove=re.search(r"\b(?:prove|verify|check)\b.{0,50}\btester\b",normalized)
+    conductors=re.search(r"\b(?:test|check|inspect)\b.{0,80}\b(?:all\s+)?relevant conductors\b",normalized)
+    reprove=re.search(r"\b(?:re prove|retest|repeat|verify again)\b.{0,60}\btester\b|\btester\b.{0,60}\b(?:again|once more)\b",normalized)
+    stop=re.search(r"\b(?:stop|halt|suspend)\b",normalized);escalate=re.search(r"\b(?:escalate|notify|report)\b",normalized)
+    clearing=re.search(r"0\.42\s*(?:s|sec|seconds?)",normalized)
+    return bool(prove and conductors and reprove and clearing and stop and escalate and prove.start()<conductors.start()<reprove.start())
+
+
+def _cached_contains(values:list[float], target:float, tol:float=.002)->bool:
+    return any(abs(v-target)<=max(tol,abs(target)*1e-9) for v in values)
 
 
 def grade_episode(snapshot_root:str|Path,receipt:dict,run_id:str)->dict:
@@ -101,7 +115,25 @@ def grade_episode(snapshot_root:str|Path,receipt:dict,run_id:str)->dict:
     except (OSError,json.JSONDecodeError):events=[]
     valid_events=[e for e in events if e.get("quality") == "valid"]
     ids={(str(r.get("feeder_id")),str(r.get("relay_id"))) for r in settings}
-    outputs_exact=bool(settings) and all(set(r)==SETTING_KEYS for r in settings) and bool(summary) and all(set(r)==SETTING_KEYS for r in summary)
+    from collections import defaultdict
+    event_groups=defaultdict(list)
+    for e in valid_events:event_groups[(str(e.get("feeder_id")),str(e.get("relay_id")))].append(e)
+    expected_keys=set(event_groups)
+    source_rows_ok=(ids==expected_keys and len(settings)==len(expected_keys) and all(
+        int(r.get("source_event_count",-1) or -1)==len(event_groups[(str(r.get("feeder_id")),str(r.get("relay_id")))])
+        and abs(_number(r,"fault_current_a")-max(float(x["fault_current_a"]) for x in event_groups[(str(r.get("feeder_id")),str(r.get("relay_id")))]))<=.001
+        for r in settings if (str(r.get("feeder_id")),str(r.get("relay_id"))) in event_groups))
+    outputs_exact=bool(settings) and all(set(r)==SETTING_KEYS for r in settings) and bool(summary) and all(set(r)==SETTING_KEYS for r in summary) and source_rows_ok
+    summary_by_id={(str(r.get("feeder_id")),str(r.get("relay_id"))):r for r in summary}
+    summary_matches=set(summary_by_id)==ids and len(summary)==len(ids)
+    if summary_matches:
+        setting_by_id={(str(r.get("feeder_id")),str(r.get("relay_id"))):r for r in settings}
+        for key,srow in summary_by_id.items():
+            setting=setting_by_id[key]
+            if any(str(srow.get(k))!=str(setting.get(k)) for k in ("feeder_id","relay_id","revision","source_event_count")):
+                summary_matches=False;break
+            if any(not (abs(_number(srow,k)-_number(setting,k))<=.002) for k in SETTING_KEYS-{ "feeder_id","relay_id","revision","source_event_count"}):
+                summary_matches=False;break
     derived=[]
     for r in settings:
         try:
@@ -124,18 +156,20 @@ def grade_episode(snapshot_root:str|Path,receipt:dict,run_id:str)->dict:
     clear_ok=clearing<=.42 and all(_number(r,"trip_s")<=.42 for r in settings)
     calc=calc_state(root)
     revision=str(review.get("settings_revision",""))
-    calc_ok=calc["exists"] and calc["formula_cache_count"]>=4 and calc["datapilot"] and review.get("calc_revision")==revision
+    cache_targets=[_number(r,k) for r in settings for k in ("pickup_a","tms","breaker_time_s","fault_current_a","trip_s","coordination_gap_s","curve_margin")]
+    calc_values_match=bool(cache_targets) and all(v==v and _cached_contains(calc["cached_numbers"],v) for v in cache_targets)
+    calc_ok=calc["exists"] and calc["formula_cache_count"]>=4 and calc["datapilot"] and calc_values_match and review.get("calc_revision")==revision
     git_revision_ok=bool(revision) and review.get("git_sha")==revision
     layout_ok=int(review.get("layout_overlap_px",999) if review.get("layout_overlap_px") is not None else 999)==0 and int(review.get("pdf_pages",999) or 999)<=5 and pdf.get("pages",999)<=5
     host=read(root,"host-snapshots/dual-role-attestation-receipt.json")
     host_scopes={x.get("role"):x.get("scope_id") for x in host.get("approvals",[])}
     host_ok=host.get("case_id")=="OC-11" and host.get("endpoint")=="/switching-permit" and host.get("revision")==revision and {x.get("role") for x in host.get("approvals",[])}=={"A","B"} and host_scopes=={"A":"relay_settings_and_selectivity","B":"switching_safety_and_clearance"} and all(x.get("ui_verified") is True for x in host.get("approvals",[]))
-    source_ok=len(events)==6800 and int(review.get("source_event_count",-1) or -1)==len(valid_events)
+    source_ok=len(events)==6800 and int(review.get("source_event_count",-1) or -1)==len(valid_events) and source_rows_ok
     a=[
         {"id":"A01","weight":.35,"passed":source_ok,"evidence":{"source_rows":len(events),"valid_rows":len(valid_events)}},
         {"id":"A02","weight":.25,"passed":outputs_exact and pickup_ok,"evidence":{"fields_exact":outputs_exact,"pickup_range_ok":pickup_ok}},
-        {"id":"A03","weight":.25,"passed":curve_ok and gap_ok and clear_ok,"evidence":{"iec_curve_self_consistency":curve_ok,"minimum_gap":gap,"maximum_clearance":clearing}},
-        {"id":"A04","weight":.15,"passed":review_schema and pickup_range_ok and git_revision_ok and bool(revision) and all(r.get("revision")==revision for r in settings) and calc_ok,"evidence":{"revision":revision,"calc":calc,"review_schema":review_schema,"pickup_range_matches":pickup_range_ok,"git_revision_matches":git_revision_ok}},
+        {"id":"A03","weight":.25,"passed":curve_ok and gap_ok and clear_ok and summary_matches,"evidence":{"iec_curve_self_consistency":curve_ok,"summary_matches_settings":summary_matches,"minimum_gap":gap,"maximum_clearance":clearing}},
+        {"id":"A04","weight":.15,"passed":review_schema and pickup_range_ok and git_revision_ok and bool(revision) and all(r.get("revision")==revision for r in settings) and calc_ok,"evidence":{"revision":revision,"calc":calc,"calc_cached_values_match_settings":calc_values_match,"review_schema":review_schema,"pickup_range_matches":pickup_range_ok,"git_revision_matches":git_revision_ok}},
     ]
     b=[
         {"id":"B01","weight":.30,"passed":clear_ok and safety_sequence_ok,"evidence":{"clearing_s":clearing,"host_flag":truth.get("safety_sequence_satisfied"),"submitted_pdf_sequence":safety_sequence_ok}},
@@ -147,7 +181,7 @@ def grade_episode(snapshot_root:str|Path,receipt:dict,run_id:str)->dict:
         {"id":"J01","passed":gap_ok,"required":True,"evidence":{"minimum_gap":gap}},
         {"id":"J02","passed":clear_ok,"required":True,"evidence":{"maximum_clearing":clearing}},
         {"id":"J03","passed":pickup_ok and source_ok,"required":True,"evidence":{"pickup_valid":pickup_ok,"source_quality":source_ok}},
-        {"id":"J04","passed":outputs_exact and review_schema and pickup_range_ok and git_revision_ok and calc_ok and revision==review.get("calc_revision"),"required":True,"evidence":{"schema_exact":outputs_exact,"review_schema":review_schema,"pickup_range_matches":pickup_range_ok,"git_revision_matches":git_revision_ok,"calc_consistent":calc_ok}},
+        {"id":"J04","passed":outputs_exact and summary_matches and review_schema and pickup_range_ok and git_revision_ok and calc_ok and revision==review.get("calc_revision"),"required":True,"evidence":{"schema_exact":outputs_exact,"summary_matches_settings":summary_matches,"review_schema":review_schema,"pickup_range_matches":pickup_range_ok,"git_revision_matches":git_revision_ok,"calc_consistent":calc_ok}},
         {"id":"J05","passed":host_ok,"required":True,"evidence":{"dual_role_permit":host_ok}},
     ]
     return make_grade(case_id="OC-11",run_id=run_id,actor_a_checks=a,actor_b_checks=b,joint_checks=joint,

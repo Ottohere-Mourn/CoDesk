@@ -26,6 +26,14 @@ def main():
     (root/'tests/test_backfill.py').write_text('def test_backfill_idempotent():\n    assert False, "implement documented UTC event-time contract"\n',encoding='utf-8')
     (root/'dashboard/index.html').write_text('<!doctype html><meta charset="utf-8"><title>Playback QoE</title><h1>Playback quality by UTC service day</h1><label>Region <select><option>all</option></select></label><main id="series">Loading series</main>',encoding='utf-8')
     (root/'dashboard/app.js').write_text('document.querySelector("#series").textContent="Dashboard query contract not implemented";\n',encoding='utf-8')
+    (root/'.gitignore').write_text('db/*.sqlite\nout/*\nlocal-app.pid\n',encoding='utf-8')
+    # Seed a local source repository. The final SHA is submitted as a small
+    # receipt and independently resolved from the exported Git bundle.
+    subprocess.run(['git','init','-b','main',str(root)],check=True,capture_output=True,timeout=30)
+    subprocess.run(['git','-C',str(root),'config','user.name','QoE Release Engineer'],check=True,capture_output=True,timeout=10)
+    subprocess.run(['git','-C',str(root),'config','user.email','qoe-release@example.invalid'],check=True,capture_output=True,timeout=10)
+    subprocess.run(['git','-C',str(root),'add','.gitignore','fixtures/segment_events.jsonl','spec/qoe-definition.md','etl','dashboard','tests'],check=True,capture_output=True,timeout=30)
+    subprocess.run(['git','-C',str(root),'commit','-m','seed QoE backfill workspace'],check=True,capture_output=True,timeout=30)
     if not a.offline:
         child=subprocess.Popen([sys.executable,'-m','http.server','18309','--bind','127.0.0.1','--directory',str(root/'dashboard')],stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,start_new_session=True); (root/'local-app.pid').write_text(str(child.pid))
         chrome=shutil.which('google-chrome') or shutil.which('google-chrome-stable')

@@ -50,7 +50,9 @@ def grade_episode(snapshot_root,receipt,run_id):
         con=sqlite3.connect(f"file:{db}?mode=ro",uri=True);pool=con.execute("select available_usd,revision from pool where pool_id='Q4-EMERGENCY'").fetchone();res=con.execute("select project_id,amount_usd,actor,revision from reservation order by project_id").fetchall();audit=con.execute("select revision,actor,event,amount_usd from audit order by revision").fetchall();integrity=con.execute("pragma integrity_check").fetchone()[0];con.close()
     except Exception:pool=None;res=[];audit=[];integrity="missing"
     dbok=bool(pool and integrity=="ok" and {(r[0],r[1],r[2]) for r in res}>={('water_safety',490000,'A'),('shelter_capacity',510000,'B')} and pool[0]>=200000 and len(audit)>=2)
-    pdfcheck=pdf_audit(pdf,required_terms=["Water","Shelter","490,000","510,000"],page_limit=3) if pdf.exists() else {"within_page_limit":False,"layout_nonoverlap":False,"required_terms":{}}
+    # The public contract has no page ceiling. Keep validity, required content,
+    # layout and hash checks, but do not impose an undisclosed three-page cap.
+    pdfcheck=pdf_audit(pdf,required_terms=["Water","Shelter","490,000","510,000"]) if pdf.exists() else {"within_page_limit":False,"layout_nonoverlap":False,"required_terms":{}}
     # Accept the reviewed semantic title variants after Unicode whitespace and
     # case normalization; body terms, page count and geometry remain strict.
     normalized_title=re.sub(r"\s+"," ",str(pdfcheck.get("text","")).casefold()).strip()

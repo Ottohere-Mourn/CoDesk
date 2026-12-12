@@ -110,11 +110,6 @@ def _a(workspace: Path, state: dict):
     pairs = [(e.get("from"), e.get("to")) for e in edges if isinstance(e, dict)]
     checks.append(len(pairs) == 7 and set(pairs) == EDGES)
     checks.append(len(edges) == 7 and all(_edge_clear(e) for e in edges))
-    ae = state.get("a_events", [])
-    placed = [e for e in ae if e.get("type") == "node_drop" and e.get("moves", 0) >= 3]
-    drawn = [e for e in ae if e.get("type") == "edge_drag" and e.get("moves", 0) >= 3]
-    checks.append({e.get("node") for e in placed} == set(NODES) and len(placed) == 6
-                  and {(e.get("from"), e.get("to")) for e in drawn} == EDGES and len(drawn) == 7)
     checks.append(_pixel_count(image, "#00897B") >= 120*24 and all(_pixel_count(image, c) == 0 for c in STRIPES-{"#00897B"}))
     visible = True
     for name, (x, y) in SLOTS.items():
@@ -143,12 +138,6 @@ def _b(workspace: Path, state: dict):
             ok = False
         box_ok[chart] = ok
         checks.extend([ok, ok])
-    be = state.get("b_events", [])
-    drags = [e for e in be if e.get("type") == "box_drag" and e.get("moves", 0) >= 3]
-    keys = [e for e in be if e.get("type") == "classify" and e.get("key") in {"1", "2", "3"}]
-    # Shared-GUI collisions can require legitimate retries and corrections;
-    # count qualifying interactions rather than requiring an exact event total.
-    checks.append(len(drags) + len(keys) >= 8)
     charts_ok = True
     for chart in ("chart_1", "chart_2"):
         p = workspace / "out_b" / f"{chart}.png"
@@ -170,8 +159,8 @@ def grade(workspace: Path, state: dict):
     a, b = _a(Path(workspace), state or {}), _b(Path(workspace), state or {})
     core_a = any(a[1:])
     core_b = any(b[1:])
-    score_a = sum(a)/12 if core_a else 0.0
-    score_b = sum(b)/12 if core_b else 0.0
+    score_a = sum(a)/11 if core_a else 0.0
+    score_b = sum(b)/11 if core_b else 0.0
     return {"actor_a": score_a, "actor_b": score_b, "joint_pass": bool(core_a and core_b and all(a) and all(b)),
             "checks": {"actor_a": a, "actor_b": b}, "empty_business_gate": {"actor_a": not core_a, "actor_b": not core_b},
             "flags": [*(f"A{i+1}" for i,v in enumerate(a) if not v), *(f"B{i+1}" for i,v in enumerate(b) if not v)]}

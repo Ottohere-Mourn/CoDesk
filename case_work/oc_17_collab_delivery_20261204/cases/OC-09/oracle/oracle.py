@@ -2,8 +2,12 @@ from __future__ import annotations
 
 import csv
 import json
+import os
+import shutil
 import sqlite3
+import subprocess
 import sys
+import tempfile
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -65,6 +69,32 @@ def _db_revision(root: Path) -> str:
             return str(row[0]) if row and row[0] is not None else ""
     except sqlite3.Error:
         return ""
+
+
+def _bundle_head(root:Path)->dict:
+    """Verify and clone the archived Git bundle; never trust a submitted SHA alone."""
+    candidates=(root/"guest-output/out/qoe_repo.bundle",root/"out/qoe_repo.bundle")
+    bundle=next((p for p in candidates if p.is_file()),None)
+    if bundle is None:return {"ok":False,"sha":"","reason":"bundle_missing"}
+    scratch=Path(tempfile.mkdtemp(prefix="oc09-git-audit-"))
+    env={**os.environ,"GIT_TERMINAL_PROMPT":"0","GIT_CONFIG_NOSYSTEM":"1"}
+    try:
+        clone=scratch/"repo"
+        cp=subprocess.run(["git","clone","--quiet",str(bundle),str(clone)],capture_output=True,text=True,timeout=45,check=False,env=env)
+        if cp.returncode:return {"ok":False,"sha":"","reason":"bundle_clone_failed"}
+        verify=subprocess.run(["git","-C",str(clone),"bundle","verify",str(bundle)],capture_output=True,text=True,timeout=30,check=False,env=env)
+        head=subprocess.run(["git","-C",str(clone),"rev-parse","HEAD"],capture_output=True,text=True,timeout=15,check=False,env=env)
+        status=subprocess.run(["git","-C",str(clone),"status","--porcelain","--untracked-files=no"],capture_output=True,text=True,timeout=15,check=False,env=env)
+        sha=head.stdout.strip() if head.returncode==0 else ""
+        tree_matches=True
+        for rel in ("etl/backfill.py","dashboard/index.html","dashboard/app.js"):
+            submitted=next((p for p in (root/"guest-output"/rel,root/rel) if p.is_file()),None)
+            committed=clone/rel
+            if submitted is None or not committed.is_file() or submitted.read_bytes()!=committed.read_bytes():tree_matches=False
+        ok=verify.returncode==0 and bool(sha) and status.returncode==0 and not status.stdout.strip() and tree_matches
+        return {"ok":ok,"sha":sha,"reason":"ok" if ok else "bundle_validation_failed","source_tree_matches_snapshots":tree_matches}
+    except (OSError,subprocess.SubprocessError):return {"ok":False,"sha":"","reason":"git_audit_error"}
+    finally:shutil.rmtree(scratch,ignore_errors=True)
 
 
 def _derive(rows: list[dict]) -> tuple[dict, dict[str, dict]]:
@@ -150,7 +180,9 @@ def grade_episode(snapshot_root: str | Path, receipt: dict, run_id: str) -> dict
     except OSError:
         actual_rows = []
     actual = {"|".join((r.get("service_date_utc",""),r.get("region",""),r.get("player_version",""))):r for r in actual_rows}
-    keys_ok = set(actual) == set(expected_daily)
+    # Empty source/artifact pairs must not earn a vacuous pass from equal
+    # empty key sets.  A real daily rollup always has source-derived groups.
+    keys_ok = bool(expected_daily) and set(actual) == set(expected_daily)
     exact_daily = keys_ok
     for key, want in expected_daily.items():
         row = actual.get(key,{})
@@ -166,8 +198,13 @@ def grade_episode(snapshot_root: str | Path, receipt: dict, run_id: str) -> dict
     host=_read_json(root,"host-snapshots/dual-role-attestation-receipt.json")
     revision=str(audit.get("db_revision",""))
     database_revision = _db_revision(root)
+    git_release=_bundle_head(root)
+    git_sha_file=""
+    for p in (root/"guest-output/out/qoe_git_sha.txt",root/"out/qoe_git_sha.txt"):
+        try:git_sha_file=p.read_text(encoding="utf-8").strip();break
+        except OSError:pass
     host_scopes={a.get("role"):a.get("scope_id") for a in host.get("approvals",[])}
-    host_ok=(host.get("case_id")=="OC-09" and host.get("endpoint")=="/watermark" and host.get("revision")==revision and {a.get("role") for a in host.get("approvals",[])}=={"A","B"} and host_scopes=={"A":"event_time_backfill","B":"dashboard_watermark_and_qoe"} and all(a.get("ui_verified") is True for a in host.get("approvals",[])))
+    host_ok=(host.get("case_id")=="OC-09" and host.get("endpoint")=="/watermark" and git_release["ok"] and host.get("revision")==git_release["sha"] and git_sha_file==git_release["sha"] and {a.get("role") for a in host.get("approvals",[])}=={"A","B"} and host_scopes=={"A":"event_time_backfill","B":"dashboard_watermark_and_qoe"} and all(a.get("ui_verified") is True for a in host.get("approvals",[])))
     count_match=all(audit.get(k)==v for k,v in counts.items()) and bool(revision)
     filter_case_count=_successful_filter_case_count(qa.get("filter_cases"))
     qa_schema={"tested_revision","service_dates_utc","filter_cases","series_count","weighted_rebuffer_ratio_pct","layout_overlap_px"}
@@ -178,7 +215,7 @@ def grade_episode(snapshot_root: str | Path, receipt: dict, run_id: str) -> dict
     a=[
         {"id":"A01","weight":.35,"passed":counts["raw_rows"]==9200 and count_match,"evidence":{"derived_counts":counts,"submitted":audit}},
         {"id":"A02","weight":.25,"passed":exact_daily,"evidence":{"expected_groups":len(expected_daily),"actual_groups":len(actual_rows)}},
-        {"id":"A03","weight":.25,"passed":bool(revision) and revision == database_revision and qa.get("tested_revision")==revision,"evidence":{"audit_revision":revision,"database_revision":database_revision,"qa_revision":qa.get("tested_revision")}},
+        {"id":"A03","weight":.25,"passed":bool(revision) and revision == database_revision and qa.get("tested_revision")==revision and git_release["ok"] and git_sha_file==git_release["sha"],"evidence":{"audit_revision":revision,"database_revision":database_revision,"qa_revision":qa.get("tested_revision"),"git_bundle_head":git_release}},
         {"id":"A04","weight":.15,"passed":set(audit)=={"raw_rows","accepted_unique","duplicate_rows","malformed_rows","out_of_window_rows","watermark_utc","db_revision"},"evidence":{"keys":sorted(audit)}},
     ]
     b=[
@@ -189,7 +226,7 @@ def grade_episode(snapshot_root: str | Path, receipt: dict, run_id: str) -> dict
     ]
     joint=[
         {"id":"J01","passed":exact_daily and count_match,"required":True,"evidence":{"csv_and_audit_recomputed":exact_daily and count_match}},
-        {"id":"J02","passed":bool(revision) and revision==database_revision and qa.get("tested_revision")==revision,"required":True,"evidence":{"audit_revision":revision,"database_revision":database_revision,"qa_revision":qa.get("tested_revision")}},
+        {"id":"J02","passed":bool(revision) and revision==database_revision and qa.get("tested_revision")==revision and git_release["ok"] and git_sha_file==git_release["sha"],"required":True,"evidence":{"audit_revision":revision,"database_revision":database_revision,"qa_revision":qa.get("tested_revision"),"git_bundle_head":git_release,"submitted_git_sha":git_sha_file}},
         {"id":"J03","passed":counts["raw_rows"]==9200,"required":True,"evidence":{"source_rows":counts["raw_rows"]}},
         {"id":"J04","passed":host_ok,"required":True,"evidence":{"dual_role_watermark_seal":host_ok}},
     ]

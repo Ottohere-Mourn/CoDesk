@@ -9,3 +9,7 @@
 * `out/qoe_daily.csv` columns, in exact order: `service_date_utc,region,player_version,session_count,total_play_ms,rebuffer_ms,rebuffer_ratio_pct`.
 * `out/qoe_audit.json` exact keys: `raw_rows,accepted_unique,duplicate_rows,malformed_rows,out_of_window_rows,watermark_utc,db_revision`. `duplicate_rows` counts repeated `event_uuid` rows and every additional valid retry attempt collapsed under the same accepted `retry_parent`; `accepted_unique` counts the remaining canonical logical segments. Thus malformed and out-of-window rows are counted in their own categories, not again as duplicates.
 * `out/dashboard_qa.json` exact keys: `tested_revision,service_dates_utc,filter_cases,series_count,weighted_rebuffer_ratio_pct,layout_overlap_px`.
+
+## Final source revision and attestation
+
+The case workspace is a Git repository rooted at the OC-09 workspace. Commit the final `etl/`, `dashboard/`, and test changes; generated database/output files are ignored by `.gitignore`. Write the full final commit SHA to `out/qoe_git_sha.txt`, export `out/qoe_repo.bundle` with `git bundle create out/qoe_repo.bundle --all`, and verify it with `git bundle verify`. The Host Oracle clones that bundle and computes its own `HEAD`; the text SHA and both Host watermark approvals must match that computed commit. `qoe_audit.json` keeps its exact seven-key schema; its `db_revision` remains the SQLite schema/data revision, not the Git SHA.
