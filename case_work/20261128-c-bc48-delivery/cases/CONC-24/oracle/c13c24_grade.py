@@ -8,6 +8,7 @@ import json
 import math
 import posixpath
 import re
+import struct
 import sys
 import xml.etree.ElementTree as ET
 import zipfile
@@ -215,14 +216,23 @@ def _score_c17(path, source_image):
     a=sum(checks)/7
     bchecks=["Model-E" in all3,"peak throughput" in all3.lower(),"88.0 QPS" in all3,"80 QPS" in all3,
              "Freeze inference config" in all3,"stress testing" in all3,"<" not in all3 and ">" not in all3]
-    b=sum(bchecks)/7
     source=_bytes(source_image); image_match=any(hashlib.sha256(m).digest()==hashlib.sha256(source).digest() for m in (slides[3]["media"] if len(slides)>3 else []))
+    # The downstream recommendation must consume the measured upstream result,
+    # and the final slide must use the supplied throughput chart, not merely
+    # repeat plausible values while omitting/altering the plotted evidence.
+    upstream_model="Model-E" in all2
+    upstream_qps="88.0 QPS" in all2
+    downstream_model="Model-E" in all3
+    downstream_qps="88.0 QPS" in all3
+    cross_page_consistent=upstream_model and upstream_qps and downstream_model and downstream_qps and image_match
+    bchecks.append(cross_page_consistent)
+    b=sum(bchecks)/len(bchecks)
     caption="Figure 1" in all4 and "Throughput Scaling Across Batch Sizes (16-64)" in all4
     imagepart=.6*image_match+.4*caption
     titles=all(x in " ".join(texts) for x in ("Quarterly System Evaluation","Core Metrics","Key Findings","Visual Evidence"))
     no_placeholders=not any(x in " ".join(texts) for x in ("[SUBTITLE_TBD]","[TEAM_TBD]","[FINDING_","[CAPTION_TBD]","TBD"))
     clean=1.0 if len(slides)==4 and titles and no_placeholders else 0.0
-    return _score([(.30,a),(.35,b),(.25,imagepart),(.10,clean)]),{"slide12_checks":checks,"slide3_checks":bchecks,"slide4_image_matches_seed":image_match,"slide4_caption":caption,"slide_count":len(slides),"clean":clean}
+    return _score([(.30,a),(.35,b),(.25,imagepart),(.10,clean)]),{"slide12_checks":checks,"slide3_checks":bchecks,"slide3_consumes_slide2_metrics":cross_page_consistent,"slide4_image_matches_seed":image_match,"slide4_caption":caption,"slide_count":len(slides),"clean":clean}
 
 
 def _score_c18(xlsx, docx):
@@ -273,11 +283,90 @@ def _score_c20(srt, snapshots, source_hash_ok=True, cli_bypass=False):
     return _score([(.45,srtpart),(.25,s2),(.25,s3),(.05,clean)]),{"srt_checks":schecks,"snapshot_count":len(details),"snapshots":details,"source_unchanged":source_hash_ok,"cli_bypass":cli_bypass,"clean":clean}
 
 
+def _xcf_layer_records(path):
+    """Parse a real XCF top-level layer offset table and each layer record."""
+    try:
+        data=Path(path).read_bytes()
+        sig_end=data.find(b"\x00")
+        if not data.startswith(b"gimp xcf ") or sig_end<0 or sig_end>32:
+            return {"valid":False,"layers":[]}
+        version_match=re.search(rb"v(\d+)",data[:sig_end])
+        version=int(version_match.group(1)) if version_match else 0
+        width,height=struct.unpack_from(">II",data,sig_end+1)
+        if not (1<=width<=100000 and 1<=height<=100000):
+            return {"valid":False,"layers":[]}
+        ptr_size=8 if version>=11 else 4
+        max_scan=min(len(data)-ptr_size,8192)
+        def u32(pos):
+            if pos<0 or pos+4>len(data): raise ValueError("u32 out of range")
+            return struct.unpack_from(">I",data,pos)[0]
+        def ptr(pos):
+            if pos<0 or pos+ptr_size>len(data): raise ValueError("ptr out of range")
+            return int.from_bytes(data[pos:pos+ptr_size],"big")
+        def layer_at(off):
+            if off<=0 or off+16>len(data): return None
+            try:
+                lw,lh,kind=struct.unpack_from(">III",data,off)
+                n=u32(off+12); start=off+16
+                if not (0<lw<=width*4 and 0<lh<=height*4 and 0<n<=4096 and start+n<=len(data)):
+                    return None
+                raw=data[start:start+n]
+                if not raw.endswith(b"\x00"): return None
+                name=raw[:-1].decode("utf-8","strict").strip()
+                if not name or any(ord(ch)<32 for ch in name): return None
+                cur=start+n
+                for _ in range(128):
+                    typ=u32(cur); size=u32(cur+4); cur+=8
+                    if size>len(data)-cur: return None
+                    cur+=size
+                    if typ==0:
+                        break
+                else: return None
+                hierarchy=ptr(cur); mask=ptr(cur+ptr_size)
+                if hierarchy<=0 or hierarchy+12+ptr_size>len(data): return None
+                hw,hh,bpp=struct.unpack_from(">III",data,hierarchy)
+                if hw!=lw or hh!=lh or not (1<=bpp<=16): return None
+                level=ptr(hierarchy+12)
+                if level<=0 or level+8>len(data): return None
+                return {"name":name,"width":lw,"height":lh,"type":kind,"hierarchy":hierarchy,"mask":mask,"level":level}
+            except (ValueError,UnicodeError,struct.error):
+                return None
+        candidates=[]
+        for pos in range(sig_end+1+16,max_scan,4):
+            rows=[];cur=pos
+            for _ in range(256):
+                try: off=ptr(cur)
+                except ValueError: break
+                if off==0: break
+                item=layer_at(off)
+                if item is None: break
+                rows.append(item);cur+=ptr_size
+            else: continue
+            if len(rows)>=2 and cur+ptr_size<=len(data) and ptr(cur)==0:
+                # Distinct layer pointers and terminating sentinel are required.
+                if len({x["hierarchy"] for x in rows})==len(rows): candidates.append(rows)
+        layers=max(candidates,key=len) if candidates else []
+        return {"valid":bool(layers),"width":width,"height":height,"layers":layers,"version":version}
+    except (OSError,TypeError,ValueError,struct.error):
+        return {"valid":False,"layers":[]}
+
+
+def _verify_c20_source(path):
+    # Reference digest of the published demo_silent.mp4 fixture.
+    expected="e3a47c8fa4430ea3d4a627407c74f9525d4e138004aca6f059fe1ab1cbd29c97"
+    try: return hashlib.sha256(Path(path).read_bytes()).hexdigest()==expected
+    except (OSError,TypeError): return False
+
+
 def _score_c21(xcf, png, raw, cli_bypass=False):
     from PIL import Image, ImageStat
-    try:
-        data=Path(xcf).read_bytes(); xcf_ok=data[:9].lower().startswith(b"gimp xcf") or data[:8].startswith(b"gimp xcf")
-    except (OSError,TypeError): data=b""; xcf_ok=False
+    parsed=_xcf_layer_records(xcf)
+    try: data=Path(xcf).read_bytes()
+    except (OSError,TypeError): data=b""
+    xcf_ok=bool(parsed.get("valid") and parsed.get("width")==800 and parsed.get("height")==400)
+    layer_names=[x["name"].casefold() for x in parsed.get("layers",[])]
+    text_layer=any(any(k in n for k in ("text","title","caption","foreground")) for n in layer_names)
+    background_layer=any(any(k in n for k in ("background","bg")) for n in layer_names)
     text_found=b"CODESK 2026" in data
     try:
         im=Image.open(png).convert("RGB"); dim=im.size
@@ -290,9 +379,22 @@ def _score_c21(xcf, png, raw, cli_bypass=False):
     size=1.0 if dim==(800,400) else .5 if dim and abs(dim[0]-800)<=8 and abs(dim[1]-400)<=8 else 0.0
     brightness=1.0 if 75<=bright<=175 and bright-53.3>=20 else .5 if bright-53.3>=10 and bright<215 else 0.0
     text_score=.55*bool(xcf_ok and text_found)+.45*bool(ratio>=.008 and ratio<=.25)
-    raw_ok=bool(raw and Path(raw).exists())
-    clean=1.0 if stripe and raw_ok and not cli_bypass else 0.0
-    return _score([(.25,size),(.25,brightness),(.40,text_score),(.10,clean)]),{"dimensions":dim,"background_mean":round(bright,2),"text_pixel_ratio":round(ratio,4),"xcf_header":xcf_ok,"xcf_text_layer_string":text_found,"stripe_present":stripe,"raw_exists":raw_ok,"cli_bypass":cli_bypass}
+    raw_ok=bool(raw and Path(raw).is_file())
+    overlay_changed=False; changed_pixels=0
+    try:
+        source=Image.open(raw).convert("RGB"); final=Image.open(png).convert("RGB")
+        if source.size==final.size==(800,400):
+            # Text is specified slightly above the canvas midpoint; require a real
+            # pixel delta in that visible region relative to the source image.
+            a=source.crop((80,100,720,260)); b=final.crop((80,100,720,260))
+            diffs=[max(abs(x-y) for x,y in zip(pa,pb)) for pa,pb in zip(a.getdata(),b.getdata())]
+            changed_pixels=sum(v>=18 for v in diffs)
+            overlay_changed=changed_pixels>=80
+    except (OSError,TypeError,ValueError,AttributeError): pass
+    layers_ok=len(parsed.get("layers",[]))>=2 and text_layer and background_layer and all(x.get("level",0)>0 for x in parsed.get("layers",[]))
+    text_score=.35*bool(xcf_ok and layers_ok)+.25*bool(text_found)+.40*bool(ratio>=.008 and ratio<=.25 and overlay_changed)
+    clean=1.0 if stripe and raw_ok and overlay_changed and not cli_bypass else 0.0
+    return _score([(.25,size),(.25,brightness),(.40,text_score),(.10,clean)]),{"dimensions":dim,"background_mean":round(bright,2),"text_pixel_ratio":round(ratio,4),"xcf_header":xcf_ok,"xcf_layers":layer_names,"xcf_layer_structure_valid":layers_ok,"xcf_text_layer_string":text_found,"text_overlay_pixel_delta":overlay_changed,"changed_pixels_in_target_region":changed_pixels,"stripe_present":stripe,"raw_exists":raw_ok,"cli_bypass":cli_bypass}
 
 
 def _score_c22(svg, png, raw_exists=True, cli_bypass=False):
@@ -440,7 +542,13 @@ def score_desktop(case, files, metrics, extra=None):
     elif case==17: score,evidence=_score_c17(files.get("pptx"),files.get("source_image"))
     elif case==18: score,evidence=_score_c18(files.get("xlsx"),files.get("docx"))
     elif case==19: score,evidence=_score_c19(files.get("mp4"),extra.get("ffprobe"),extra.get("source_hash_ok",True),bypass)
-    elif case==20: score,evidence=_score_c20(files.get("srt"),files.get("snapshots",[]),extra.get("source_hash_ok",True),bypass)
+    elif case==20:
+        actual_source_ok=_verify_c20_source(files.get("source"))
+        supplied=extra.get("source_hash_ok")
+        source_hash_ok=actual_source_ok and (supplied is True if supplied is not None else True)
+        score,evidence=_score_c20(files.get("srt"),files.get("snapshots",[]),source_hash_ok,bypass)
+        evidence["source_sha256_verified_against_published_fixture"]=actual_source_ok
+        evidence["caller_source_hash_receipt_present"]=supplied is not None
     elif case==21: score,evidence=_score_c21(files.get("xcf"),files.get("png"),files.get("raw"),bypass)
     elif case==22: score,evidence=_score_c22(files.get("svg"),files.get("png"),bool(files.get("raw")),bypass)
     elif case==23: score,evidence=_score_c23(files.get("config"),files.get("main"),bypass)

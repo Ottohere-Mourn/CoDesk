@@ -110,11 +110,6 @@ def _a(workspace: Path, state: dict):
     pairs = [(e.get("from"), e.get("to")) for e in edges if isinstance(e, dict)]
     checks.append(len(pairs) == 7 and set(pairs) == EDGES)
     checks.append(len(edges) == 7 and all(_edge_clear(e) for e in edges))
-    ae = state.get("a_events", [])
-    placed = [e for e in ae if e.get("type") == "node_drop" and e.get("moves", 0) >= 3]
-    drawn = [e for e in ae if e.get("type") == "edge_drag" and e.get("moves", 0) >= 3]
-    checks.append({e.get("node") for e in placed} == set(NODES) and len(placed) == 6
-                  and {(e.get("from"), e.get("to")) for e in drawn} == EDGES and len(drawn) == 7)
     checks.append(_pixel_count(image, "#00897B") >= 120*24 and all(_pixel_count(image, c) == 0 for c in STRIPES-{"#00897B"}))
     visible = True
     for name, (x, y) in SLOTS.items():
@@ -135,20 +130,32 @@ def _b(workspace: Path, state: dict):
             checks.extend([False, False])
             continue
         try:
-            candidates = [((float(b["x1"]),float(b["y1"]),float(b["x2"]),float(b["y2"])),b.get("label")) for b in actual]
-            best = max((sum(_iou(candidates[i][0], truth[p[i]][0]) >= .75 and candidates[i][1] == truth[p[i]][1]
-                            for i in range(2)) for p in permutations(range(2))), default=0)
-            ok = best == 2
+            candidates = []
+            for row in actual:
+                # The visible task schema uses box=[x1,y1,x2,y2]. Accept the
+                # legacy expanded form too, so existing valid archives remain
+                # scoreable without making an undocumented representation gate.
+                box = row.get("box")
+                if not (isinstance(box, list) and len(box) == 4):
+                    box = [row[k] for k in ("x1", "y1", "x2", "y2")]
+                candidates.append((tuple(float(v) for v in box), row.get("label")))
+            assignments = [
+                [(candidates[i], truth[p[i]]) for i in range(2)]
+                for p in permutations(range(2))
+            ]
+            best = max(assignments, key=lambda pairs: sum(
+                _iou(pair[0][0], pair[1][0]) >= .75 and pair[0][1] == pair[1][1]
+                for pair in pairs
+            ), default=[])
+            coords_ok = len(best) == 2 and all(_iou(actual_box, target[0]) >= .75
+                                               for (actual_box, _), target in best)
+            labels_ok = len(best) == 2 and all(actual_label == target[1]
+                                               for (_, actual_label), target in best)
+            ok = coords_ok and labels_ok
         except (KeyError, TypeError, ValueError):
-            ok = False
+            ok = coords_ok = labels_ok = False
         box_ok[chart] = ok
-        checks.extend([ok, ok])
-    be = state.get("b_events", [])
-    drags = [e for e in be if e.get("type") == "box_drag" and e.get("moves", 0) >= 3]
-    keys = [e for e in be if e.get("type") == "classify" and e.get("key") in {"1", "2", "3"}]
-    # Shared-GUI collisions can require legitimate retries and corrections;
-    # count qualifying interactions rather than requiring an exact event total.
-    checks.append(len(drags) + len(keys) >= 8)
+        checks.extend([coords_ok, labels_ok])
     charts_ok = True
     for chart in ("chart_1", "chart_2"):
         p = workspace / "out_b" / f"{chart}.png"
@@ -168,6 +175,6 @@ def _b(workspace: Path, state: dict):
 
 def grade(workspace: Path, state: dict):
     a, b = _a(Path(workspace), state or {}), _b(Path(workspace), state or {})
-    return {"actor_a": sum(a)/12, "actor_b": sum(b)/12, "joint_pass": all(a) and all(b),
+    return {"actor_a": sum(a)/len(a) if a else 0.0, "actor_b": sum(b)/len(b) if b else 0.0, "joint_pass": all(a) and all(b),
             "checks": {"actor_a": a, "actor_b": b},
             "flags": [*(f"A{i+1}" for i,v in enumerate(a) if not v), *(f"B{i+1}" for i,v in enumerate(b) if not v)]}

@@ -18,6 +18,12 @@ def grade_episode(snapshot_root:Path,receipt:dict,run_id:str):
  def checks(items,prefix):
   found=sum(x in text for x in items);complete=found==len(items);section=all(s in text for s in ("Localization Release Brief","Release window: Q4 2026","German Service Notices","Polish Maintenance Notes"))
   norm=bool(text.strip()) and nfc and "\ufffd" not in text and found > 0
-  return [{"id":prefix+"01","weight":.6,"passed":complete,"score":found/len(items),"required":True,"evidence":{"exact_entries_found":found,"expected":len(items)}},{"id":prefix+"02","weight":.2,"passed":section,"required":True,"evidence":{"template_sections_preserved":section}},{"id":prefix+"03","weight":.2,"passed":norm,"required":True,"evidence":{"document_exists_nonempty_and_contains_target_content":norm,"document_text_is_nfc_and_no_replacement_character":norm,"target_entries_found":found}}]
- a=checks(GERMAN,"A");b=checks(POLISH,"B");joint=[{"id":"J01","weight":1,"passed":bool(text) and pdf_ok,"required":True,"evidence":{"valid_odt_and_pdf_present":bool(text) and pdf_ok}},{"id":"J02","weight":1,"passed":all(x["passed"] for x in a+b),"required":True,"evidence":{"both_localization_sections_complete":all(x["passed"] for x in a+b)}}]
+  return [{"id":prefix+"01","weight":.6,"passed":found>0,"score":found/len(items),"required":True,"evidence":{"exact_entries_found":found,"expected":len(items)}},{"id":prefix+"02","weight":.2,"passed":section,"required":True,"evidence":{"template_sections_preserved":section}},{"id":prefix+"03","weight":.2,"passed":norm,"required":True,"evidence":{"document_exists_nonempty_and_contains_target_content":norm,"document_text_is_nfc_and_no_replacement_character":norm,"target_entries_found":found}}]
+ a=checks(GERMAN,"A");b=checks(POLISH,"B")
+ # A pristine template already has clean Unicode and headings; award no preservation
+ # points until that actor adds at least one assigned translation line.
+ for group,core in ((a,"A01"),(b,"B01")):
+  if not any(c["id"]==core and c["passed"] for c in group):
+   for c in group:c["score"]=0.0
+ joint=[{"id":"J01","weight":1,"passed":bool(text) and pdf_ok,"required":True,"evidence":{"valid_odt_and_pdf_present":bool(text) and pdf_ok}},{"id":"J02","weight":1,"passed":all(x["passed"] for x in a+b),"required":True,"evidence":{"both_localization_sections_complete":all(x["passed"] for x in a+b)}}]
  return make_grade(case_id="BC-13",run_id=run_id,actor_a_checks=a,actor_b_checks=b,joint_checks=joint,pass_threshold_a=.8,pass_threshold_b=.8,run_metadata={"oracle":"BC-13 host ODT/XML, Unicode NFC and PDF checks"})

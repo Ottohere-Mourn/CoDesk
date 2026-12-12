@@ -19,6 +19,11 @@ def validate(root,role):
    with Image.open(path) as image:w,h=image.size;image.verify()
   except (OSError,UnidentifiedImageError):issues.append(f"Output is not a readable image: {name}");continue
   if (w,h)!=(spec["width"],spec["height"]):issues.append(f"Wrong output dimensions for {name}: {w}x{h}")
+  try:
+   with Image.open(path) as im:
+    rgb=im.convert("RGB");pixels=list(rgb.crop((0,int(h*.94),w,h)).getdata());xs=[i%w for i,(r,g,b) in enumerate(pixels) if min(r,g,b)>=205 and max(r,g,b)-min(r,g,b)<=55]
+    if len(xs)<25 or max(xs)-min(xs)<24:issues.append(f"Visible watermark pixels missing from the bottom 6% for {name}")
+  except (OSError,UnidentifiedImageError):pass
   if entry.get("watermark")!=spec["watermark"]:issues.append(f"Watermark label missing for {name}")
   if entry.get("sha256")!=digest(path):issues.append(f"Manifest checksum mismatch for {name}")
   if entry.get("status")!="ready":issues.append(f"Asset status is not ready for {name}")
