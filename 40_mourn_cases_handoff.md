@@ -1,5 +1,7 @@
 # CoDesk 40 题主力集交接说明（正式封板版）
 
+> 逐题题面、文件路径、评分检查点与轨迹详情见：[40_mourn_cases_catalog.md](40_mourn_cases_catalog.md)。
+
 - 发布分支：`codex/our-selected40-hardened-20261212`
 - 代码与清单封板 Commit：`3e79ebce67c326104b1d2001e1cffce39b126594`
 - 权威清单：`cases/selected_40_main_cases.json`（40 题；其中 28 题 Oracle 已加固并完成 Golden 样本验证）。
